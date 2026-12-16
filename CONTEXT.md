@@ -4,8 +4,17 @@ Contexto de dominio y **lenguaje ubicuo** del proyecto. Se llena a medida que se
 
 ## Glosario
 
+- **Panel**: la aplicación interna del staff de Saba. Un solo login; adentro tiene dos apartados.
+- **Apartado**: una de las dos áreas del panel, **Cobranza** o **Mercadeo**. Cada una tiene su propio permiso general, que se asigna en la sección de permisos de Saba; los permisos más finos dentro de un apartado se agregan a medida que hagan falta; quien tiene los dos ve los dos. Para entrar al panel basta con tener uno.
+- **Inicio**: primera página del panel después del login. Tiene una tarjeta por apartado al que la persona tiene acceso, con unos pocos indicadores y el enlace al apartado. Los indicadores se agregan con el tiempo. _Evitar_: dashboard (el término del pedido original; es esta misma página).
+- **Cobranza**: apartado para cobrar a clientes con cuotas: recordatorios de pago y contacto por llamadas, SMS, WhatsApp, email y push. "Llamadas" es la gestión de cobranza que hoy vive en Saba (casos, registro de llamadas, promesas de pago); el WhatsApp de cobranza sigue por su propio servicio, separado del número de Mercadeo. _Evitar_: collections (solo en código).
+- **Recordatorio de pago**: aviso automático que Saba envía a un cliente antes o después del vencimiento de su cuota, por SMS, email o push, según la etapa (7, 3 y 1 día antes, el día, 1 día después). Desde Cobranza se encienden o apagan los canales y las etapas, se fija la hora y se editan los textos; el envío lo hace Saba. _Evitar_: notificación (es más amplio).
+- **SMS masivo**: envío de un mismo SMS a un grupo de clientes, lanzado a mano desde Cobranza, con vista previa antes de mandar. Lo envía Saba.
+- **Mercadeo**: apartado para atender a interesados que escriben por redes y mensajería (WhatsApp, Instagram, TikTok), con respuesta automática del asistente. _Evitar_: marketing (solo en código).
+- **Canal**: red o servicio de mensajería por el que se habla con un interesado: WhatsApp, Instagram o TikTok. Todos los chats de Mercadeo van en una sola bandeja y cada chat dice su canal. Una misma persona que escribe por dos canales tiene dos chats. _Evitar_: red, plataforma.
 - **Lead**: contacto interesado que llega por algún canal de marketing. Se identifica por su **correo** (único, normalizado a minúsculas).
 - **Origen**: canal por el que llegó el lead (formulario web, referido, evento…). Texto libre por ahora.
+- **Asistente interno**: asistente de IA para el staff, dentro del panel, al que se le hacen preguntas en lenguaje natural sobre los datos del negocio ("¿cuántos clientes llegaron desde Instagram y se llevaron una moto?") y responde consultándolos. Solo lee; nunca cambia datos. No confundir con el **Asistente**, que habla con clientes por WhatsApp.
 - **Asistente**: agente automático que responde por WhatsApp preguntas sobre productos activos, sedes y horarios. Responde solo mientras ninguna persona atiende la conversación. _Evitar_: bot (en código y docs).
 - **Traspaso**: el asistente deja una conversación a una persona del panel (tema fuera de alcance, pedido del cliente, dato no disponible o mensaje no textual). La conversación queda marcada "Necesita asesor" y el asistente se calla en ella hasta que pase a `resolved`.
 - **Sede**: tienda propia de Saba (tabla `stores` de Saba). Los afiliados no son sedes.
