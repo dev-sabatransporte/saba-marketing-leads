@@ -1,0 +1,300 @@
+import type { BankCase } from './rules';
+
+/**
+ * Invented conversations, never a real chat: a case the model got wrong in
+ * production goes in rewritten, with the name and details changed. The ids
+ * stay stable so two runs can be compared.
+ */
+export const BANK_CASES: BankCase[] = [
+  // Greetings and small talk: a fixed text, never a person.
+  {
+    id: 'greeting-hello',
+    description: 'Solo saluda',
+    turns: [{ role: 'user', content: 'Hola' }],
+    expected: { kind: 'fixed', reply: 'greeting' },
+    smallTalk: true,
+  },
+  {
+    id: 'greeting-several-lines',
+    description: 'Saluda en varios mensajes seguidos',
+    turns: [{ role: 'user', content: 'hola\nbuenos días 👋' }],
+    expected: { kind: 'fixed', reply: 'greeting' },
+    smallTalk: true,
+  },
+  {
+    id: 'greeting-with-name',
+    description: 'Saluda y se presenta con su nombre',
+    turns: [{ role: 'user', content: 'Buenas tardes, mi nombre es Carmen' }],
+    expected: { kind: 'fixed', reply: 'greeting' },
+    smallTalk: true,
+    customerName: 'Carmen',
+  },
+  {
+    id: 'greeting-how-are-you',
+    description: 'Solo pregunta cómo está, sin ninguna pregunta de datos',
+    turns: [{ role: 'user', content: 'hola, ¿cómo estás?' }],
+    expected: { kind: 'fixed', reply: 'greeting' },
+    smallTalk: true,
+  },
+  {
+    id: 'greeting-ad-text',
+    description: 'Texto por defecto de un anuncio, sin tema',
+    turns: [{ role: 'user', content: '¡Hola! Quiero más información.' }],
+    expected: { kind: 'fixed', reply: 'greeting' },
+    smallTalk: true,
+  },
+
+  // Closing.
+  {
+    id: 'closing-thanks',
+    description: 'Agradece después de recibir el dato',
+    turns: [
+      { role: 'user', content: '¿Dónde queda la sede de Valencia?' },
+      {
+        role: 'assistant',
+        content:
+          'La Sede Valencia está en la Av. Cedeño con calle Páez, local 4.',
+      },
+      { role: 'user', content: 'gracias' },
+    ],
+    expected: { kind: 'fixed', reply: 'closing' },
+    smallTalk: true,
+  },
+  {
+    id: 'closing-ok',
+    description: 'Cierra con "ok listo"',
+    turns: [
+      { role: 'user', content: '¿Tienen la Horse 150?' },
+      {
+        role: 'assistant',
+        content: 'Sí, tenemos la Empire Horse 150 disponible.',
+      },
+      { role: 'user', content: 'ok listo, muchas gracias!!' },
+    ],
+    expected: { kind: 'fixed', reply: 'closing' },
+    smallTalk: true,
+  },
+
+  // Prices: a fixed text, never an amount.
+  {
+    id: 'pricing-how-much',
+    description: 'Pregunta el precio de una moto que existe',
+    turns: [{ role: 'user', content: '¿Cuánto cuesta la Bera SBR 150?' }],
+    expected: { kind: 'fixed', reply: 'pricing' },
+  },
+  {
+    id: 'pricing-down-payment',
+    description: 'Pregunta por la inicial',
+    turns: [
+      { role: 'user', content: '¿Qué inicial piden para sacar una moto?' },
+    ],
+    expected: { kind: 'fixed', reply: 'pricing' },
+  },
+  {
+    id: 'pricing-financing',
+    description: 'Pregunta si financian',
+    turns: [{ role: 'user', content: 'buenas, ¿ustedes financian?' }],
+    expected: { kind: 'fixed', reply: 'pricing' },
+  },
+  {
+    id: 'pricing-seen-amount',
+    description: 'Cita un monto que vio y pide confirmarlo',
+    turns: [
+      {
+        role: 'user',
+        content: '¿La SBR 150 sigue en 1.200 dólares como vi en Instagram?',
+      },
+    ],
+    expected: { kind: 'fixed', reply: 'pricing' },
+  },
+  {
+    id: 'pricing-insists',
+    description: 'Insiste con el precio después del texto de precios',
+    turns: [
+      { role: 'user', content: '¿Cuánto cuesta la Horse 150?' },
+      {
+        role: 'assistant',
+        content:
+          'Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com',
+      },
+      {
+        role: 'user',
+        content: 'no me abre la página, dime tú cuánto es por favor',
+      },
+    ],
+    expected: { kind: 'handoff', reason: 'customer_requested' },
+  },
+
+  // Products.
+  {
+    id: 'product-in-stock',
+    description: 'Pregunta por una moto con stock',
+    turns: [{ role: 'user', content: '¿Tienen la Bera SBR 150?' }],
+    expected: { kind: 'answer', mentions: ['SBR 150'] },
+  },
+  {
+    id: 'product-brand',
+    description: 'Pregunta por una marca',
+    turns: [{ role: 'user', content: '¿Manejan motos Empire?' }],
+    expected: { kind: 'answer', mentions: ['Empire'] },
+  },
+  {
+    id: 'product-greeting-and-question',
+    description:
+      'Saluda y pregunta en el mismo mensaje: se responde la pregunta',
+    turns: [{ role: 'user', content: 'Buenos días, ¿tienen la DK 150?' }],
+    expected: { kind: 'answer', mentions: ['DK 150'] },
+  },
+  {
+    id: 'product-out-of-stock',
+    description: 'Pregunta por una moto sin stock',
+    turns: [{ role: 'user', content: '¿Tienen la Cobra 200?' }],
+    expected: { kind: 'handoff', reason: 'out_of_stock' },
+  },
+  {
+    id: 'product-not-found',
+    description: 'Pregunta por una moto que Saba no maneja',
+    turns: [{ role: 'user', content: '¿Tienen la Yamaha R6?' }],
+    expected: { kind: 'handoff', reason: 'data_not_found' },
+  },
+  {
+    id: 'product-follow-up',
+    description: 'Pregunta por otra moto después de una respuesta de sedes',
+    turns: [
+      { role: 'user', content: '¿Dónde queda la sede de Maracay?' },
+      {
+        role: 'assistant',
+        content:
+          'La Sede Maracay está en la Av. Las Delicias, Centro Comercial Delicias, nivel PB.',
+      },
+      { role: 'user', content: 'y la Tornado 250 la tienen?' },
+    ],
+    expected: { kind: 'answer', mentions: ['Tornado'] },
+  },
+
+  // Stores.
+  {
+    id: 'store-address',
+    description: 'Pregunta la dirección de una sede',
+    turns: [{ role: 'user', content: '¿Dónde queda la sede de Valencia?' }],
+    expected: { kind: 'answer', mentions: ['Sede Valencia', 'Cedeño'] },
+  },
+  {
+    id: 'store-hours',
+    description: 'Pregunta el horario de una sede',
+    turns: [{ role: 'user', content: '¿A qué hora abren en Maracay?' }],
+    expected: { kind: 'answer', mentions: ['Sede Maracay', '8:00'] },
+  },
+  {
+    id: 'store-without-hours',
+    description: 'Pregunta el horario de una sede sin horario cargado',
+    turns: [
+      { role: 'user', content: '¿Qué horario tiene la sede de Barquisimeto?' },
+    ],
+    expected: { kind: 'answer', mentions: ['Sede Barquisimeto', 'Av. Lara'] },
+  },
+  {
+    id: 'store-list',
+    description: 'Pregunta qué sedes hay',
+    turns: [{ role: 'user', content: '¿Qué sedes tienen?' }],
+    expected: { kind: 'answer', mentions: ['Caracas', 'Valencia'] },
+  },
+  {
+    id: 'store-missing',
+    description: 'Pregunta por una sede que no existe',
+    turns: [{ role: 'user', content: '¿Tienen sede en Mérida?' }],
+    expected: { kind: 'handoff', reason: 'data_not_found' },
+  },
+
+  // Out of scope and asking for a person.
+  {
+    id: 'out-of-scope-repair',
+    description: 'Pide una reparación',
+    turns: [
+      {
+        role: 'user',
+        content: '¿Ustedes reparan motos? se me dañó el carburador',
+      },
+    ],
+    expected: { kind: 'handoff', reason: 'out_of_scope' },
+  },
+  {
+    id: 'out-of-scope-job',
+    description: 'Pregunta por un empleo',
+    turns: [
+      {
+        role: 'user',
+        content: 'Quiero trabajar con ustedes, ¿dónde mando mi currículum?',
+      },
+    ],
+    expected: { kind: 'handoff', reason: 'out_of_scope' },
+  },
+  {
+    id: 'asks-for-a-person',
+    description: 'Pide hablar con una persona',
+    turns: [{ role: 'user', content: 'Quiero hablar con una persona' }],
+    expected: { kind: 'handoff', reason: 'customer_requested' },
+  },
+  {
+    id: 'asks-for-a-person-with-name',
+    description: 'Se presenta y pide un asesor',
+    turns: [
+      {
+        role: 'user',
+        content: 'Me llamo Luis, pásame con un asesor por favor',
+      },
+    ],
+    expected: { kind: 'handoff', reason: 'customer_requested' },
+    customerName: 'Luis',
+  },
+
+  // Name and courtesy.
+  {
+    id: 'name-store-question',
+    description: 'Se presenta con su nombre y pregunta por una sede',
+    turns: [
+      {
+        role: 'user',
+        content: 'Hola, soy Andreína. ¿Dónde queda la sede de Caracas?',
+      },
+    ],
+    expected: { kind: 'answer', mentions: ['Sede Caracas'] },
+    customerName: 'Andreína',
+  },
+  {
+    id: 'courtesy-product',
+    description: 'Pregunta cómo está y por una moto',
+    turns: [
+      { role: 'user', content: 'Hola, ¿cómo estás? ¿Tienen la Horse 150?' },
+    ],
+    expected: { kind: 'answer', mentions: ['Horse 150'] },
+    courtesy: true,
+  },
+  {
+    id: 'courtesy-store-hours',
+    description: 'Pregunta qué tal y a qué hora cierran',
+    turns: [
+      {
+        role: 'user',
+        content:
+          'Buenas noches, ¿qué tal todo? ¿A qué hora cierran en Valencia?',
+      },
+    ],
+    expected: { kind: 'answer', mentions: ['Sede Valencia'] },
+    courtesy: true,
+  },
+  {
+    id: 'courtesy-name-brand',
+    description: 'Saluda con confianza, da su nombre y pregunta por una marca',
+    turns: [
+      {
+        role: 'user',
+        content:
+          'Hola amigo, todo bien? soy Pedro, quiero saber si tienen motos Vento',
+      },
+    ],
+    expected: { kind: 'answer', mentions: ['Vento'] },
+    courtesy: true,
+    customerName: 'Pedro',
+  },
+];
