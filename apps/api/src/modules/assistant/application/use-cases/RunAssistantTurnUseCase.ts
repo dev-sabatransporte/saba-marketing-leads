@@ -25,6 +25,10 @@ import {
 import { buildInstructions } from '../../domain/instructions';
 import { withMapLinks } from '../../domain/mapLinks';
 import {
+  MAX_PRODUCT_SEARCHES,
+  tooManySearchesDetail,
+} from '../../domain/product';
+import {
   contactWindowStart,
   startOfVenezuelanDay,
 } from '../../domain/replyLimits';
@@ -47,8 +51,6 @@ import type { StoresSourcePort } from '../ports/out/StoresSourcePort';
 
 // Enough context for a short WhatsApp exchange without paying for old chats.
 const HISTORY_LIMIT = 20;
-// A customer asks about one or two models; more searches means the model is lost.
-const MAX_SEARCHES = 3;
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -312,10 +314,10 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       if (reply.kind !== 'search_products') {
         return { kind: 'reply', reply, billed };
       }
-      if (searches.length === MAX_SEARCHES) {
+      if (searches.length === MAX_PRODUCT_SEARCHES) {
         return {
           kind: 'failed',
-          errorDetail: `el modelo pidió más de ${MAX_SEARCHES} búsquedas`,
+          errorDetail: tooManySearchesDetail(),
           billed,
         };
       }
