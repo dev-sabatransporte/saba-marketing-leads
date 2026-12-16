@@ -20,6 +20,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "dev:info": "tsx scripts/devInfo.ts",
+    "bank": "tsx scripts/conversationBank/run.ts",
+    "bank:compare": "tsx scripts/conversationBank/compare.ts",
     "db:rollback": "tsx scripts/rollback.ts",
     "db:reset": "npm run db:rollback -- --all && npm run db:migrate"
   },
