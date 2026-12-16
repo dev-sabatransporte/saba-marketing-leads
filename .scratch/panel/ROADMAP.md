@@ -37,16 +37,38 @@ Reemplaza el alcance del mapa #55 (cerrado sin resolver), con un cambio: **el Wh
 
 | # | Épica | Incluye | Depende de |
 |---|---|---|---|
-| 0 | **Base del panel** | Permisos de Cobranza y Mercadeo en el catálogo de Saba + migración de las casillas; entrar con cualquiera; navegación por apartado; Inicio con tarjetas (Mercadeo usa lo que ya existe). | — |
-| 1 | **Cobranza · Recordatorios de pago** | Endpoints en Saba (canales, reglas, plantillas, historial); pantallas SMS, email y push; tarjeta de Cobranza en Inicio (enviados y fallidos de hoy); apagar pantallas viejas de Saba. | 0 |
-| 2 | **Cobranza · SMS masivo** | Permiso propio; vista previa y envío vía Saba. | 0 |
-| 3 | **Mercadeo · Reubicación** | Chats, asistente, leads y ajustes bajo el apartado Mercadeo con su permiso; vínculo manual chat → cliente de Saba (guarda el canal de origen para el Asistente interno). | 0 |
+| 0 | **Base del panel** (#70) | Permisos de Cobranza y Mercadeo en el catálogo de Saba + migración de las casillas; entrar con cualquiera; navegación por apartado; Inicio con tarjetas (Mercadeo usa lo que ya existe). | — |
+| 1 | **Cobranza · Recordatorios de pago** (#75) | Endpoints en Saba (canales, reglas, plantillas, historial); pantallas SMS, email y push; tarjeta de Cobranza en Inicio (enviados y fallidos de hoy); apagar pantallas viejas de Saba. | 0 |
+| 2 | **Cobranza · SMS masivo** (#84) | Permiso propio; vista previa y envío vía Saba. | 0 |
+| 3 | **Mercadeo · Vínculo con clientes** | La reubicación de chats, asistente, leads y ajustes bajo Mercadeo se hace en #73. Queda: vínculo manual chat → cliente de Saba (guarda el canal de origen para el Asistente interno). | 0 |
 | 4 | **Cobranza · Llamadas** | Casos, llamadas y promesas traídos desde Saba. Necesita su propio grilling. | 0 |
 | 5 | **Mercadeo · Bandeja multicanal** | Chats multicanal; Instagram; investigación de TikTok. | 3, conexión con Meta |
 | 6 | **Asistente interno** | ADR de acceso a datos; preguntas en lenguaje natural. | todo lo anterior |
 
-Las épicas 0–2 están listas para tickets. La 3 casi (falta definir el vínculo manual). La 4, 5 y 6 necesitan su propio grilling antes de partirse en tickets.
+Las épicas 0–2 tienen tickets publicados (abajo). La 3 casi (falta definir el vínculo manual). La 4, 5 y 6 necesitan su propio grilling antes de partirse en tickets.
 
 ## Tocar en Saba
 
 Cada épica de Cobranza necesita endpoints nuevos en Saba (`/api/marketing/*` o un prefijo neutro), con la service key. Esos tickets se publican con prefijo `[Saba]`, como #34 y #39.
+
+## Tickets publicados (2026-12-16)
+
+**Épica 0 · Base del panel** — #70
+- #71 [Saba] Permisos del panel en el catálogo de permisos
+- #72 El panel deja entrar con acceso a Cobranza o a Mercadeo ← #71
+- #73 Navegación por apartado: Cobranza y Mercadeo ← #72
+- #74 Inicio con una tarjeta por apartado ← #73
+
+**Épica 1 · Cobranza · Recordatorios de pago** — #75
+- #76 [Saba] Endpoints de configuración de recordatorios de pago ← #71
+- #77 [Saba] Endpoints de historial y próximos recordatorios ← #71
+- #78 Recordatorios por SMS en Cobranza ← #76, #73
+- #79 Recordatorios por email en Cobranza ← #78
+- #80 Recordatorios por push en Cobranza ← #78
+- #81 Historial y próximos recordatorios en Cobranza ← #77, #78
+- #82 Indicadores de recordatorios en la tarjeta de Cobranza ← #77, #74
+- #83 [Saba] Apagar las pantallas viejas de recordatorios ← #78, #79, #80, #81
+
+**Épica 2 · Cobranza · SMS masivo** — #84
+- #85 [Saba] Permiso y endpoints de SMS masivo para el panel ← #71
+- #86 SMS masivo en Cobranza ← #85, #73
