@@ -1,15 +1,8 @@
 import type { Store } from './instructions';
-
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+import { escapeRegExp, foldText } from './text';
 
 function nameMatcher(name: string): RegExp | null {
-  const folded = escapeRegExp(fold(name.trim()));
+  const folded = escapeRegExp(foldText(name.trim()));
   return folded
     ? new RegExp(`(?<![\\p{L}\\p{N}])${folded}(?![\\p{L}\\p{N}])`, 'gu')
     : null;
@@ -20,7 +13,7 @@ function nameMatcher(name: string): RegExp | null {
  * also count as naming "Catia".
  */
 function namedStores(text: string, stores: Store[]): Store[] {
-  let rest = fold(text);
+  let rest = foldText(text);
   const named = new Set<Store>();
   const longestFirst = [...stores].sort(
     (a, b) => b.name.length - a.name.length
