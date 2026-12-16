@@ -26,6 +26,10 @@ export const conversationSummarySchema = z.object({
   unreadCount: z.number().int(),
   lastMessageAt: z.string().nullable(),
   lastMessagePreview: z.string().nullable(),
+  /** The assistant handed it to a person and nobody has picked it up yet. */
+  needsAgent: z.boolean(),
+  /** Whether the assistant answers in this chat (off after a person replies or a handoff). */
+  assistantEnabled: z.boolean(),
   /** Until when free text replies are possible; `null` if the customer never wrote. */
   windowExpiresAt: z.string().nullable(),
 });
@@ -41,7 +45,7 @@ export type TConversationsResponse = z.infer<
 export const chatMessageSchema = z.object({
   id: z.string(),
   direction: z.enum(['inbound', 'outbound']),
-  source: z.enum(['customer', 'system', 'phone', 'history']),
+  source: z.enum(['customer', 'system', 'phone', 'history', 'assistant']),
   type: z.string(),
   body: z.string().nullable(),
   status: z.enum(messageStatuses).nullable(),
@@ -76,3 +80,7 @@ export const sendMessageSchema = z.object({
     ),
 });
 export type TSendMessage = z.infer<typeof sendMessageSchema>;
+
+/** Turns the assistant on or off in one conversation. */
+export const assistantSwitchSchema = z.object({ enabled: z.boolean() });
+export type TAssistantSwitch = z.infer<typeof assistantSwitchSchema>;

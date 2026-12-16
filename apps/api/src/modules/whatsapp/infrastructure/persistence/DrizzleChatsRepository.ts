@@ -1,5 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  sql,
+} from 'drizzle-orm';
 import {
   type ApiDb,
   DRIZZLE_CLIENT,
@@ -28,6 +38,9 @@ const conversationColumns = {
   waId: whatsappContacts.waId,
   profileName: whatsappContacts.profileName,
   sabaProfileId: whatsappContacts.sabaProfileId,
+  handoffRequestedAt: whatsappConversations.handoffRequestedAt,
+  assignedTo: whatsappConversations.assignedTo,
+  assistantPausedAt: whatsappConversations.assistantPausedAt,
 };
 
 const messageColumns = {
@@ -49,6 +62,9 @@ function toConversation(row: {
   lastMessageAt: Date | null;
   lastMessagePreview: string | null;
   lastInboundAt: Date | null;
+  handoffRequestedAt: Date | null;
+  assignedTo: string | null;
+  assistantPausedAt: Date | null;
   contactId: string;
   waId: string | null;
   profileName: string | null;
@@ -67,6 +83,9 @@ function toConversation(row: {
     lastMessageAt: row.lastMessageAt,
     lastMessagePreview: row.lastMessagePreview,
     lastInboundAt: row.lastInboundAt,
+    handoffRequestedAt: row.handoffRequestedAt,
+    assignedTo: row.assignedTo,
+    assistantPausedAt: row.assistantPausedAt,
   };
 }
 
@@ -89,7 +108,11 @@ export class DrizzleChatsRepository implements ChatsRepositoryPort {
         whatsappContacts,
         eq(whatsappContacts.id, whatsappConversations.contactId)
       )
-      .orderBy(sql`${whatsappConversations.lastMessageAt} desc nulls last`)
+      // Chats the assistant handed over go first: someone has to pick them up.
+      .orderBy(
+        sql`${whatsappConversations.handoffRequestedAt} is not null desc`,
+        sql`${whatsappConversations.lastMessageAt} desc nulls last`
+      )
       .limit(limit);
     return rows.map(toConversation);
   }
@@ -130,7 +153,7 @@ export class DrizzleChatsRepository implements ChatsRepositoryPort {
         .values({
           conversationId: message.conversationId,
           direction: 'outbound',
-          source: 'system',
+          source: message.source,
           type: 'text',
           body: message.body,
           sentBy: message.sentBy,
@@ -139,11 +162,20 @@ export class DrizzleChatsRepository implements ChatsRepositoryPort {
         })
         .returning(messageColumns);
       if (!created) throw new Error('no se guardó el mensaje');
+      const c = whatsappConversations;
       await tx
-        .update(whatsappConversations)
+        .update(c)
         .set({
           lastMessageAt: message.waTimestamp,
           lastMessagePreview: previewOf(message.body),
+          // A person writing turns the assistant off in this chat, so it does
+          // not talk over them; whoever turned it off first stays recorded.
+          ...(message.source === 'system'
+            ? {
+                assistantPausedAt: sql`coalesce(${c.assistantPausedAt}, ${message.waTimestamp.toISOString()}::timestamptz)`,
+                assistantPausedBy: sql`coalesce(${c.assistantPausedBy}, ${message.sentBy}::uuid)`,
+              }
+            : {}),
           updatedAt: new Date(),
         })
         .where(eq(whatsappConversations.id, message.conversationId));
@@ -200,6 +232,98 @@ export class DrizzleChatsRepository implements ChatsRepositoryPort {
       .orderBy(desc(whatsappMessages.waTimestamp))
       .limit(1);
     return row?.wamid ?? null;
+  }
+
+  /** Keeps the first reason: a later failure does not hide why it was handed over. */
+  async requestHandoff(
+    conversationId: string,
+    reason: string,
+    at: Date
+  ): Promise<void> {
+    await this.db
+      .update(whatsappConversations)
+      .set({ handoffRequestedAt: at, handoffReason: reason, updatedAt: at })
+      .where(
+        and(
+          eq(whatsappConversations.id, conversationId),
+          isNull(whatsappConversations.handoffRequestedAt)
+        )
+      );
+  }
+
+  async turnAssistantOff(
+    conversationId: string,
+    by: string,
+    at: Date
+  ): Promise<boolean> {
+    const updated = await this.db
+      .update(whatsappConversations)
+      .set({ assistantPausedAt: at, assistantPausedBy: by, updatedAt: at })
+      .where(eq(whatsappConversations.id, conversationId))
+      .returning({ id: whatsappConversations.id });
+    return updated.length > 0;
+  }
+
+  /**
+   * The assistant takes the chat back: off switch, handoff mark and
+   * assignment go, and the chat counts as opened now, so earlier replies by a
+   * person no longer keep it silent.
+   */
+  async turnAssistantOn(conversationId: string, at: Date): Promise<boolean> {
+    const updated = await this.db
+      .update(whatsappConversations)
+      .set({
+        assistantPausedAt: null,
+        assistantPausedBy: null,
+        handoffRequestedAt: null,
+        handoffReason: null,
+        assignedTo: null,
+        assignedAt: null,
+        openedAt: at,
+        updatedAt: at,
+      })
+      .where(eq(whatsappConversations.id, conversationId))
+      .returning({ id: whatsappConversations.id });
+    return updated.length > 0;
+  }
+
+  async personRepliedSinceOpened(conversationId: string): Promise<boolean> {
+    const [reply] = await this.db
+      .select({ id: whatsappMessages.id })
+      .from(whatsappMessages)
+      .innerJoin(
+        whatsappConversations,
+        eq(whatsappConversations.id, whatsappMessages.conversationId)
+      )
+      .where(
+        and(
+          eq(whatsappMessages.conversationId, conversationId),
+          inArray(whatsappMessages.source, ['system', 'phone']),
+          gte(whatsappMessages.waTimestamp, whatsappConversations.openedAt)
+        )
+      )
+      .limit(1);
+    return reply !== undefined;
+  }
+
+  async assistantRepliedSinceOpened(conversationId: string): Promise<boolean> {
+    const [reply] = await this.db
+      .select({ id: whatsappMessages.id })
+      .from(whatsappMessages)
+      .innerJoin(
+        whatsappConversations,
+        eq(whatsappConversations.id, whatsappMessages.conversationId)
+      )
+      .where(
+        and(
+          eq(whatsappMessages.conversationId, conversationId),
+          eq(whatsappMessages.source, 'assistant'),
+          ne(whatsappMessages.status, 'failed'),
+          gte(whatsappMessages.waTimestamp, whatsappConversations.openedAt)
+        )
+      )
+      .limit(1);
+    return reply !== undefined;
   }
 
   async markAsRead(conversationId: string): Promise<boolean> {

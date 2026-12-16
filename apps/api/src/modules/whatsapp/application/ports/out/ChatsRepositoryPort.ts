@@ -1,11 +1,15 @@
 import type { ChatMessage, ConversationSummary } from '../../../domain/Chats';
 
-export interface NewOutboundMessage {
+/** Who writes: a person from the panel, or the assistant (no person behind it). */
+export type OutboundSender =
+  | { source: 'system'; sentBy: string }
+  | { source: 'assistant'; sentBy: null };
+
+export type NewOutboundMessage = OutboundSender & {
   conversationId: string;
   body: string;
-  sentBy: string;
   waTimestamp: Date;
-}
+};
 
 export interface ChatsRepositoryPort {
   listConversations(limit: number): Promise<ConversationSummary[]>;
@@ -21,6 +25,24 @@ export interface ChatsRepositoryPort {
     detail: string
   ): Promise<void>;
   markAsRead(conversationId: string): Promise<boolean>;
+  /** `false` if the conversation does not exist. */
+  turnAssistantOff(
+    conversationId: string,
+    by: string,
+    at: Date
+  ): Promise<boolean>;
+  /** Clears the off switch, the handoff mark and the assignment. `false` if it does not exist. */
+  turnAssistantOn(conversationId: string, at: Date): Promise<boolean>;
+  /** A message from the panel or the phone since the chat was (re)opened. */
+  personRepliedSinceOpened(conversationId: string): Promise<boolean>;
+  /** A reply by the assistant that did not fail, since the chat was (re)opened. */
+  assistantRepliedSinceOpened(conversationId: string): Promise<boolean>;
+  /** Marks the chat "Necesita asesor"; no-op if it already is. */
+  requestHandoff(
+    conversationId: string,
+    reason: string,
+    at: Date
+  ): Promise<void>;
   /** `wamid` of the last message the customer sent; `null` if they never wrote. */
   lastInboundWamid(conversationId: string): Promise<string | null>;
   /** `undefined` if the message does not exist; `null` if it exists but has no file. */

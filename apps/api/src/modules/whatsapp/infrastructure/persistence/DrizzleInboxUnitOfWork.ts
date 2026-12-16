@@ -114,8 +114,8 @@ class DrizzleInboxScope implements InboxTxScope {
   async insertInboundMessage(
     conversationId: string,
     message: InboundMessage
-  ): Promise<boolean> {
-    const inserted = await this.tx
+  ): Promise<string | null> {
+    const [inserted] = await this.tx
       .insert(whatsappMessages)
       .values({
         conversationId,
@@ -129,7 +129,7 @@ class DrizzleInboxScope implements InboxTxScope {
       })
       .onConflictDoNothing({ target: whatsappMessages.wamid })
       .returning({ id: whatsappMessages.id });
-    return inserted.length > 0;
+    return inserted?.id ?? null;
   }
 
   async registerInbound(
@@ -151,6 +151,9 @@ class DrizzleInboxScope implements InboxTxScope {
             }
           : {}),
         unreadCount: sql`${c.unreadCount} + 1`,
+        // Reopened: it starts at this message. New: the insert's clock is the
+        // database's, so it is aligned to the first message's own time.
+        openedAt: sql`case when ${c.status} = 'resolved' then ${moment} else least(${c.openedAt}, ${moment}) end`,
         status: 'open',
         updatedAt: new Date(),
       })

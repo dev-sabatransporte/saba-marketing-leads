@@ -1,0 +1,64 @@
+import type { HandoffReason } from './handoff';
+
+export type RunOutcome = 'answered' | 'handoff' | 'error';
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+}
+
+/** Each call to the model is billed: a turn with a search makes two or more. */
+export function addUsage(
+  total: TokenUsage | null,
+  usage: TokenUsage
+): TokenUsage {
+  if (!total) return usage;
+  return {
+    inputTokens: total.inputTokens + usage.inputTokens,
+    outputTokens: total.outputTokens + usage.outputTokens,
+    cacheReadTokens: total.cacheReadTokens + usage.cacheReadTokens,
+    cacheWriteTokens: total.cacheWriteTokens + usage.cacheWriteTokens,
+  };
+}
+
+/** A tool the model used in a turn; `resultCount` is `null` if Saba did not answer. */
+export interface ToolCall {
+  tool: 'search_products';
+  query: string;
+  resultCount: number | null;
+}
+
+/** One assistant turn, for reviewing how it is doing and what it costs. */
+export interface NewAssistantRun {
+  conversationId: string;
+  inboundMessageIds: string[];
+  sentMessageId: string | null;
+  outcome: RunOutcome;
+  reason: string | null;
+  errorDetail: string | null;
+  model: string | null;
+  usage: TokenUsage | null;
+  toolCalls: ToolCall[];
+  latencyMs: number;
+  /** From the assistant's clock: the reply limits are counted against it. */
+  createdAt: Date;
+}
+
+/**
+ * What the team sees behind a message the assistant sent: its searches and,
+ * if it handed over, why. Never the error detail: that is for operators.
+ */
+export type MessageExplanation =
+  | { outcome: 'answered'; toolCalls: ToolCall[] }
+  | { outcome: 'handoff'; reason: HandoffReason; toolCalls: ToolCall[] };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Long enough to review a quarter; past it, the runs only take up space. */
+export const RUN_RETENTION_DAYS = 90;
+
+/** Runs created before this moment are purged. */
+export function runRetentionCutoff(now: Date): Date {
+  return new Date(now.getTime() - RUN_RETENTION_DAYS * DAY_MS);
+}

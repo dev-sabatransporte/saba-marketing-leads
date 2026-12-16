@@ -26,6 +26,11 @@ function toConversation(c: ConversationSummary): TConversationSummary {
     unreadCount: c.unreadCount,
     lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
     lastMessagePreview: c.lastMessagePreview,
+    needsAgent: c.handoffRequestedAt !== null,
+    assistantEnabled:
+      c.assistantPausedAt === null &&
+      c.handoffRequestedAt === null &&
+      c.assignedTo === null,
     windowExpiresAt: windowExpiresAt(c.lastInboundAt)?.toISOString() ?? null,
   };
 }

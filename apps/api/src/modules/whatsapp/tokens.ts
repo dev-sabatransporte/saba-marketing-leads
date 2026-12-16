@@ -4,6 +4,7 @@ export const WHATSAPP_TOKENS = {
   WebhookSignatureVerifier: Symbol('WebhookSignatureVerifierPort'),
   WebhookEventRepository: Symbol('WebhookEventRepositoryPort'),
   WebhookEventPublisher: Symbol('WebhookEventPublisherPort'),
+  InboundMessagePublisher: Symbol('InboundMessagePublisherPort'),
   VerifyWebhookSubscription: Symbol('VerifyWebhookSubscriptionPort'),
   ReceiveWebhook: Symbol('ReceiveWebhookPort'),
   InboxUnitOfWork: Symbol('InboxUnitOfWork'),
@@ -17,7 +18,9 @@ export const WHATSAPP_TOKENS = {
   ListMessages: Symbol('ListMessagesPort'),
   ReplyToConversation: Symbol('ReplyToConversationPort'),
   MarkAsRead: Symbol('MarkAsReadPort'),
+  ConversationActions: Symbol('ConversationActionsPort'),
   GetMedia: Symbol('GetMediaPort'),
   SendTypingIndicator: Symbol('SendTypingIndicatorPort'),
   GetSabaCustomer: Symbol('GetSabaCustomerPort'),
+  AssistantChannel: Symbol('AssistantChannelPort'),
 } as const;

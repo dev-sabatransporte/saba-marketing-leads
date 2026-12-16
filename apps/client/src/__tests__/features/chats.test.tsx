@@ -1,7 +1,10 @@
 import { HttpResponse, http } from 'msw';
 import React from 'react';
 import { BACKEND_URL } from '@/__tests__/mocks/backendUrl';
-import { sabaCustomerFixture } from '@/__tests__/mocks/handlers/chats.mock';
+import {
+  conversationsFixture,
+  sabaCustomerFixture,
+} from '@/__tests__/mocks/handlers/chats.mock';
 import { ChatsPage } from '@/features/chats/ui/pages/ChatsPage';
 import { server } from '../mocks/server';
 import {
@@ -29,6 +32,65 @@ describe('ChatsPage', () => {
     expect(within(list).getByLabelText('2 sin leer')).toBeInTheDocument();
     // Without a WhatsApp name the phone is shown.
     expect(within(list).getByText('+58 424 999 9999')).toBeInTheDocument();
+  });
+
+  it('warns above the list when the assistant reached its daily limit', async () => {
+    server.use(
+      http.get(`${BACKEND_URL}/v1/assistant/daily-limit`, () =>
+        HttpResponse.json({ success: true, data: { reached: true } })
+      )
+    );
+    render(<ChatsPage />);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'El asistente alcanzó el límite diario y se reanuda mañana; los chats nuevos los atienden ustedes'
+    );
+  });
+
+  it('shows no warning while the assistant has replies left today', async () => {
+    let asked = false;
+    server.use(
+      http.get(`${BACKEND_URL}/v1/assistant/daily-limit`, () => {
+        asked = true;
+        return HttpResponse.json({ success: true, data: { reached: false } });
+      })
+    );
+    render(<ChatsPage />);
+
+    await screen.findByRole('navigation', { name: 'Conversaciones' });
+    await waitFor(() => expect(asked).toBe(true));
+    expect(
+      screen.queryByText(/alcanzó el límite diario/)
+    ).not.toBeInTheDocument();
+  });
+
+  it('marks the chats the assistant handed over as needing an agent', async () => {
+    server.use(
+      http.get(base, () =>
+        HttpResponse.json({
+          success: true,
+          // The API already sends them first.
+          data: conversationsFixture()
+            .reverse()
+            .map((c) => ({
+              ...c,
+              needsAgent: c.id === 'conv-closed',
+            })),
+        })
+      )
+    );
+    render(<ChatsPage />);
+
+    const list = await screen.findByRole('navigation', {
+      name: 'Conversaciones',
+    });
+    const [needsAgent, other] = within(list).getAllByRole('button');
+    expect(
+      within(needsAgent as HTMLElement).getByText('Necesita asesor')
+    ).toBeInTheDocument();
+    expect(
+      within(other as HTMLElement).queryByText('Necesita asesor')
+    ).not.toBeInTheDocument();
   });
 
   it('opens the thread, shows the customer image and marks it as read', async () => {
@@ -148,6 +210,292 @@ describe('ChatsPage', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
+  });
+
+  it('labels the messages the assistant sent', async () => {
+    server.use(
+      http.get(`${base}/:id/messages`, () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            {
+              id: 'a1',
+              direction: 'outbound',
+              source: 'assistant',
+              type: 'text',
+              body: 'Hola, soy el asistente virtual de Saba',
+              status: 'delivered',
+              errorDetail: null,
+              hasMedia: false,
+              waTimestamp: '2026-10-07T15:00:00.000Z',
+            },
+          ],
+        })
+      )
+    );
+    const user = userEvent.setup();
+    render(<ChatsPage />);
+    await user.click(await screen.findByRole('button', { name: /Ana Pérez/ }));
+
+    const thread = await screen.findByRole('list', { name: 'Mensajes' });
+    expect(within(thread).getByText('🤖 Asistente')).toBeInTheDocument();
+    expect(
+      within(thread).getByText('Hola, soy el asistente virtual de Saba')
+    ).toBeInTheDocument();
+  });
+
+  describe('"¿por qué?" of an assistant message', () => {
+    function assistantMessages(): void {
+      server.use(
+        http.get(`${base}/:id/messages`, () =>
+          HttpResponse.json({
+            success: true,
+            data: [
+              {
+                id: 'a1',
+                direction: 'outbound',
+                source: 'assistant',
+                type: 'text',
+                body: 'Sí, tenemos la Moto Eléctrica',
+                status: 'delivered',
+                errorDetail: null,
+                hasMedia: false,
+                waTimestamp: '2026-10-07T15:00:00.000Z',
+              },
+              {
+                id: 'm9',
+                direction: 'outbound',
+                source: 'system',
+                type: 'text',
+                body: 'Hola, soy Ana',
+                status: 'delivered',
+                errorDetail: null,
+                hasMedia: false,
+                waTimestamp: '2026-10-07T15:01:00.000Z',
+              },
+            ],
+          })
+        )
+      );
+    }
+
+    async function openThread() {
+      const user = userEvent.setup();
+      render(<ChatsPage />);
+      await user.click(
+        await screen.findByRole('button', { name: /Ana Pérez/ })
+      );
+      const thread = await screen.findByRole('list', { name: 'Mensajes' });
+      return { user, thread };
+    }
+
+    it('shows what it searched and found, only on assistant messages', async () => {
+      assistantMessages();
+      let asked: string | undefined;
+      server.use(
+        http.get(
+          `${BACKEND_URL}/v1/assistant/messages/:id/explanation`,
+          ({ params }) => {
+            asked = String(params.id);
+            return HttpResponse.json({
+              success: true,
+              data: {
+                outcome: 'answered',
+                handoffReason: null,
+                toolCalls: [
+                  {
+                    tool: 'search_products',
+                    query: 'moto electrica',
+                    resultCount: 3,
+                  },
+                ],
+              },
+            });
+          }
+        )
+      );
+      const { user, thread } = await openThread();
+
+      expect(
+        within(thread).getAllByRole('button', { name: '¿Por qué?' })
+      ).toHaveLength(1);
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(
+        await within(thread).findByText('Buscó productos: «moto electrica»')
+      ).toBeInTheDocument();
+      expect(within(thread).getByText('3 resultados')).toBeInTheDocument();
+      expect(
+        within(thread).getByText('Respondió al cliente')
+      ).toBeInTheDocument();
+      expect(asked).toBe('a1');
+    });
+
+    it('shows the handoff reason and a search Saba did not answer', async () => {
+      assistantMessages();
+      server.use(
+        http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
+          HttpResponse.json({
+            success: true,
+            data: {
+              outcome: 'handoff',
+              handoffReason: 'limit_reached',
+              toolCalls: [
+                {
+                  tool: 'search_products',
+                  query: 'SBR 150',
+                  resultCount: null,
+                },
+              ],
+            },
+          })
+        )
+      );
+      const { user, thread } = await openThread();
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(
+        await within(thread).findByText(
+          /Traspasó a un asesor: limite_alcanzado/
+        )
+      ).toBeInTheDocument();
+      expect(within(thread).getByText('Saba no respondió')).toBeInTheDocument();
+    });
+
+    it('says an answer without searches came from the stores and hours it has loaded', async () => {
+      assistantMessages();
+      server.use(
+        http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
+          HttpResponse.json({
+            success: true,
+            data: { outcome: 'answered', handoffReason: null, toolCalls: [] },
+          })
+        )
+      );
+      const { user, thread } = await openThread();
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(
+        await within(thread).findByText(
+          'Usó la información de sedes y horarios que tiene cargada.'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('shows only the reason for a handoff without searches', async () => {
+      assistantMessages();
+      server.use(
+        http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
+          HttpResponse.json({
+            success: true,
+            data: {
+              outcome: 'handoff',
+              handoffReason: 'pricing',
+              toolCalls: [],
+            },
+          })
+        )
+      );
+      const { user, thread } = await openThread();
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(
+        await within(thread).findByText(
+          /Traspasó a un asesor: preguntó por precio/
+        )
+      ).toBeInTheDocument();
+      expect(within(thread).queryByText(/Usó la información/)).toBeNull();
+      expect(within(thread).queryByText(/Buscó/)).toBeNull();
+    });
+
+    it('shows the API error when there is no detail', async () => {
+      assistantMessages();
+      server.use(
+        http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
+          HttpResponse.json(
+            {
+              success: false,
+              code: 'ASSISTANT_MESSAGE_EXPLANATION_NOT_FOUND',
+              error:
+                'No hay detalle de este mensaje: no lo envió el asistente.',
+            },
+            { status: 404 }
+          )
+        )
+      );
+      const { user, thread } = await openThread();
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(await within(thread).findByRole('alert')).toHaveTextContent(
+        'no lo envió el asistente'
+      );
+    });
+  });
+
+  it('turns the assistant off and on in the open chat', async () => {
+    const sent: unknown[] = [];
+    let enabled = true;
+    server.use(
+      http.put(`${base}/:id/assistant`, async ({ request }) => {
+        const body = (await request.json()) as { enabled: boolean };
+        sent.push(body);
+        enabled = body.enabled;
+        return HttpResponse.json({ success: true, data: null });
+      }),
+      http.get(base, () =>
+        HttpResponse.json({
+          success: true,
+          data: conversationsFixture().map((c) => ({
+            ...c,
+            assistantEnabled: c.id === 'conv-open' ? enabled : true,
+          })),
+        })
+      )
+    );
+    const user = userEvent.setup();
+    render(<ChatsPage />);
+    await user.click(await screen.findByRole('button', { name: /Ana Pérez/ }));
+
+    const toggle = await screen.findByRole('switch', { name: /Asistente/ });
+    expect(toggle).toBeChecked();
+
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+
+    expect(sent).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+
+  it('shows the assistant off in a chat a person took over', async () => {
+    server.use(
+      http.get(base, () =>
+        HttpResponse.json({
+          success: true,
+          data: conversationsFixture().map((c) => ({
+            ...c,
+            assistantEnabled: false,
+          })),
+        })
+      )
+    );
+    const user = userEvent.setup();
+    render(<ChatsPage />);
+    await user.click(await screen.findByRole('button', { name: /Ana Pérez/ }));
+
+    expect(
+      await screen.findByRole('switch', { name: /Asistente/ })
+    ).not.toBeChecked();
   });
 
   it('sends the reply and clears the composer', async () => {

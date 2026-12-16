@@ -1,0 +1,800 @@
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  AssistantModelPort,
+  ModelReply,
+} from '../../modules/assistant/application/ports/out/AssistantModelPort';
+import type { ChannelChat } from '../../modules/assistant/application/ports/out/ChatChannelPort';
+import type { StoresSnapshot } from '../../modules/assistant/application/ports/out/StoresSourcePort';
+import { RunAssistantTurnUseCase } from '../../modules/assistant/application/use-cases/RunAssistantTurnUseCase';
+import {
+  CatalogUnavailableError,
+  ModelUnavailableError,
+} from '../../modules/assistant/domain/AssistantErrors';
+import type { NewAssistantRun } from '../../modules/assistant/domain/AssistantRun';
+import {
+  type AssistantSettings,
+  DEFAULT_ASSISTANT_SETTINGS,
+} from '../../modules/assistant/domain/AssistantSettings';
+import {
+  CLOSING_REPLY,
+  type FixedReply,
+  GREETING_REPLY,
+  PRICING_REPLY,
+} from '../../modules/assistant/domain/fixedReplies';
+import {
+  HANDOFF_NOTICE,
+  handoffNotice,
+} from '../../modules/assistant/domain/handoff';
+import type { Product } from '../../modules/assistant/domain/product';
+
+const NOW = new Date('2026-10-21T15:00:00Z');
+const USAGE = {
+  inputTokens: 40,
+  outputTokens: 20,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+};
+const ANSWER_TEXT = 'Catia queda en la Av. Sucre.';
+const ANSWER: ModelReply = {
+  kind: 'answer',
+  text: ANSWER_TEXT,
+  model: 'claude-sonnet-5-5',
+  usage: USAGE,
+};
+const BERA: Product = {
+  name: 'Moto Bera SBR 150',
+  model: 'SBR 150',
+  brand: 'Bera',
+  categories: ['Motos'],
+  inStock: true,
+};
+const SEARCH: ModelReply = {
+  kind: 'search_products',
+  callId: 'toolu_1',
+  query: 'bera sbr',
+  model: 'claude-sonnet-5-5',
+  usage: USAGE,
+};
+const IMAGE = {
+  id: 'img-1',
+  source: 'customer',
+  type: 'image',
+  body: null,
+  status: null,
+} as const;
+const CHAT: ChannelChat = {
+  waId: '584140000001',
+  lastInboundAt: new Date(NOW.getTime() - 60_000),
+  handoffRequestedAt: null,
+  assigned: false,
+  personReplied: false,
+  assistantRepliedSinceOpened: true,
+  assistantPaused: false,
+  messages: [
+    {
+      id: 'in-1',
+      source: 'customer',
+      type: 'text',
+      body: 'hola',
+      status: null,
+    },
+    {
+      id: 'in-2',
+      source: 'customer',
+      type: 'text',
+      body: '¿dónde queda Catia?',
+      status: null,
+    },
+  ],
+};
+
+function setup({
+  chat = CHAT,
+  chatWhenSending = chat,
+  stores = { stores: [], misconfigured: false },
+  reply = vi.fn(async (): Promise<ModelReply> => ANSWER),
+  search = vi.fn(async (_query: string): Promise<Product[]> => [BERA]),
+  send = vi.fn(async (_id: string, _body: string) => ({ id: 'out-1' })),
+  record = vi.fn(async (_run: NewAssistantRun): Promise<void> => undefined),
+  countReplies = vi.fn(async (): Promise<number> => 0),
+  simpleReplies = true,
+  limits = {},
+}: {
+  chat?: ChannelChat;
+  /** What the chat looks like once the model has answered. */
+  chatWhenSending?: ChannelChat;
+  stores?: StoresSnapshot;
+  reply?: (
+    input: Parameters<AssistantModelPort['reply']>[0]
+  ) => Promise<ModelReply>;
+  search?: (query: string) => Promise<Product[]>;
+  send?: (id: string, body: string) => Promise<{ id: string }>;
+  record?: (run: NewAssistantRun) => Promise<void>;
+  countReplies?: (filter: {
+    since: Date;
+    conversationId?: string;
+  }) => Promise<number>;
+  simpleReplies?: boolean;
+  limits?: Partial<
+    Pick<AssistantSettings, 'perContactDailyLimit' | 'dailyReplyLimit'>
+  >;
+} = {}) {
+  const requestHandoff = vi.fn(async (): Promise<void> => undefined);
+  const showTyping = vi.fn(async (_id: string): Promise<void> => undefined);
+  const useCase = new RunAssistantTurnUseCase(
+    {
+      get: async () => ({
+        ...DEFAULT_ASSISTANT_SETTINGS,
+        enabled: true,
+        simpleReplies,
+        ...limits,
+      }),
+    },
+    {
+      read: vi.fn(async () => chatWhenSending).mockResolvedValueOnce(chat),
+      sendAsAssistant: send,
+      requestHandoff,
+      showTyping,
+    },
+    { current: async () => stores },
+    { search },
+    { reply },
+    {
+      record,
+      countReplies,
+      explainSentMessage: async () => null,
+      tally: async () => {
+        throw new Error('a turn never tallies');
+      },
+      deleteCreatedBefore: async () => 0,
+    },
+    { now: () => NOW }
+  );
+  const turn = (messageIds = ['in-1', 'in-2']) =>
+    useCase.execute({ conversationId: 'c-1', messageIds });
+  return {
+    turn,
+    reply,
+    search,
+    send,
+    record,
+    countReplies,
+    requestHandoff,
+    showTyping,
+  };
+}
+
+describe('RunAssistantTurnUseCase', () => {
+  it('answers all the messages of the batch once and records the turn', async () => {
+    const { turn, send, record, requestHandoff, reply } = setup();
+
+    expect(await turn()).toBe('answered');
+    expect(vi.mocked(reply).mock.calls[0]?.[0].turns).toEqual([
+      { role: 'user', content: 'hola\n¿dónde queda Catia?' },
+    ]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('c-1', ANSWER_TEXT);
+    expect(requestHandoff).not.toHaveBeenCalled();
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        inboundMessageIds: ['in-1', 'in-2'],
+        sentMessageId: 'out-1',
+        outcome: 'answered',
+        usage: USAGE,
+      })
+    );
+  });
+
+  it.each([true, false])(
+    'asks the model with the brevity rules only when simple replies is %s',
+    async (simpleReplies) => {
+      const { turn, reply } = setup({ simpleReplies });
+
+      await turn();
+      const [input] = vi.mocked(reply).mock.calls[0] ?? [];
+      expect(input?.instructions.includes('en 1 o 2 frases')).toBe(
+        simpleReplies
+      );
+    }
+  );
+
+  it('searches Saba when the model asks, and answers with the result', async () => {
+    const reply = vi
+      .fn<AssistantModelPort['reply']>()
+      .mockResolvedValueOnce(SEARCH)
+      .mockResolvedValueOnce(ANSWER);
+    const { turn, search, send, record } = setup({ reply });
+
+    expect(await turn()).toBe('answered');
+    expect(search).toHaveBeenCalledWith('bera sbr');
+    expect(reply).toHaveBeenCalledTimes(2);
+    expect(reply.mock.calls[1]?.[0].searches).toEqual([
+      { callId: 'toolu_1', query: 'bera sbr', products: [BERA] },
+    ]);
+    expect(send).toHaveBeenCalledWith('c-1', ANSWER_TEXT);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'answered',
+        toolCalls: [
+          { tool: 'search_products', query: 'bera sbr', resultCount: 1 },
+        ],
+        // Both calls to the model are billed.
+        usage: { ...USAGE, inputTokens: 80, outputTokens: 40 },
+      })
+    );
+  });
+
+  it('hands over with error when Saba does not answer the search', async () => {
+    const reply = vi
+      .fn<AssistantModelPort['reply']>()
+      .mockResolvedValue(SEARCH);
+    const { turn, send, requestHandoff, record } = setup({
+      reply,
+      search: vi.fn(async (): Promise<Product[]> => {
+        throw new CatalogUnavailableError(false, 'Saba respondió 429');
+      }),
+    });
+
+    expect(await turn()).toBe('handoff');
+    expect(reply).toHaveBeenCalledTimes(1);
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'error');
+    expect(send).toHaveBeenCalledWith('c-1', HANDOFF_NOTICE);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'handoff',
+        reason: 'error',
+        errorDetail: expect.stringContaining('Saba respondió 429'),
+        toolCalls: [
+          { tool: 'search_products', query: 'bera sbr', resultCount: null },
+        ],
+        usage: USAGE,
+      })
+    );
+  });
+
+  it('hands over with error when the model keeps searching', async () => {
+    const reply = vi
+      .fn<AssistantModelPort['reply']>()
+      .mockResolvedValue(SEARCH);
+    const { turn, search, requestHandoff, record } = setup({ reply });
+
+    expect(await turn()).toBe('handoff');
+    expect(search).toHaveBeenCalledTimes(3);
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'error');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'error',
+        toolCalls: expect.arrayContaining([
+          expect.objectContaining({ tool: 'search_products' }),
+        ]),
+      })
+    );
+  });
+
+  it('keeps the tokens of earlier calls when a later one fails', async () => {
+    const reply = vi
+      .fn<AssistantModelPort['reply']>()
+      .mockResolvedValueOnce(SEARCH)
+      .mockRejectedValueOnce(new ModelUnavailableError('api_error', 'caído'));
+    const { turn, record } = setup({ reply });
+
+    expect(await turn()).toBe('handoff');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'error',
+        model: 'claude-sonnet-5-5',
+        usage: USAGE,
+      })
+    );
+  });
+
+  it('stays silent while the chat waits for a person', async () => {
+    const { turn, reply, send } = setup({
+      chat: { ...CHAT, handoffRequestedAt: NOW },
+    });
+
+    expect(await turn()).toBe('ignored');
+    expect(reply).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['assigned to someone', { assigned: true }],
+    [
+      'answered by a person from the panel or the phone',
+      { personReplied: true },
+    ],
+    ['paused', { assistantPaused: true }],
+  ] as const)('stays silent while the chat is %s', async (_case, attention) => {
+    const { turn, reply, send, requestHandoff } = setup({
+      chat: { ...CHAT, ...attention },
+    });
+
+    expect(await turn()).toBe('ignored');
+    expect(reply).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(requestHandoff).not.toHaveBeenCalled();
+  });
+
+  it('stays silent with a person on it even for an image', async () => {
+    const { turn, requestHandoff, showTyping } = setup({
+      chat: { ...CHAT, personReplied: true, messages: [IMAGE] },
+    });
+
+    expect(await turn(['img-1'])).toBe('ignored');
+    expect(showTyping).not.toHaveBeenCalled();
+    expect(requestHandoff).not.toHaveBeenCalled();
+  });
+
+  it('does not send if a person took the chat while the model was answering', async () => {
+    const { turn, send, requestHandoff, record } = setup({
+      chatWhenSending: { ...CHAT, personReplied: true },
+    });
+
+    expect(await turn()).toBe('ignored');
+    expect(send).not.toHaveBeenCalled();
+    expect(requestHandoff).not.toHaveBeenCalled();
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'error',
+        reason: 'person_took_over',
+        sentMessageId: null,
+        usage: USAGE,
+      })
+    );
+  });
+
+  it('hands over with the reason the model chose, with a fixed notice', async () => {
+    const { turn, send, requestHandoff, record } = setup({
+      reply: vi.fn(
+        async (): Promise<ModelReply> => ({
+          kind: 'handoff',
+          reason: 'customer_requested',
+          model: 'claude-sonnet-5-5',
+          usage: USAGE,
+        })
+      ),
+    });
+
+    expect(await turn()).toBe('handoff');
+    expect(send).toHaveBeenCalledWith('c-1', HANDOFF_NOTICE);
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'customer_requested');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'handoff',
+        reason: 'customer_requested',
+        sentMessageId: 'out-1',
+        usage: USAGE,
+      })
+    );
+  });
+
+  it('tells the customer the model is carried when it is out of stock', async () => {
+    const { turn, send, requestHandoff } = setup({
+      reply: vi.fn(
+        async (): Promise<ModelReply> => ({
+          kind: 'handoff',
+          reason: 'out_of_stock',
+          model: 'claude-sonnet-5-5',
+          usage: USAGE,
+        })
+      ),
+    });
+
+    expect(await turn()).toBe('handoff');
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'out_of_stock');
+    expect(send).toHaveBeenCalledWith('c-1', handoffNotice('out_of_stock'));
+  });
+
+  it.each([
+    ['greeting', GREETING_REPLY],
+    ['closing', CLOSING_REPLY],
+    ['pricing', PRICING_REPLY],
+  ] as const)(
+    'sends the fixed %s text the model picked, as an answer that counts',
+    async (fixed, text) => {
+      const { turn, send, requestHandoff, record } = setup({
+        reply: vi.fn(
+          async (): Promise<ModelReply> => ({
+            kind: 'fixed',
+            reply: fixed,
+            model: 'claude-sonnet-5-5',
+            usage: USAGE,
+          })
+        ),
+      });
+
+      expect(await turn()).toBe('answered');
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith('c-1', text);
+      expect(requestHandoff).not.toHaveBeenCalled();
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outcome: 'answered',
+          reason: fixed,
+          sentMessageId: 'out-1',
+          errorDetail: null,
+          usage: USAGE,
+        })
+      );
+    }
+  );
+
+  it('never sends an answer with an amount: it sends the prices text, without a handoff', async () => {
+    const { turn, send, requestHandoff, record } = setup({
+      reply: vi.fn(
+        async (): Promise<ModelReply> => ({
+          ...ANSWER,
+          text: 'La Bera SBR 150 cuesta $1.200.',
+        })
+      ),
+    });
+
+    expect(await turn()).toBe('answered');
+    expect(requestHandoff).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('c-1', PRICING_REPLY);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'answered',
+        reason: 'pricing',
+        errorDetail: expect.stringContaining('monto'),
+        usage: USAGE,
+      })
+    );
+  });
+
+  it('hands over with error when the fixed text cannot be sent', async () => {
+    const send = vi
+      .fn(async (_id: string, _body: string) => ({ id: 'out-2' }))
+      .mockRejectedValueOnce(new Error('Meta 500'));
+    const { turn, requestHandoff, record } = setup({
+      send,
+      reply: vi.fn(
+        async (): Promise<ModelReply> => ({
+          kind: 'fixed',
+          reply: 'closing',
+          model: 'claude-sonnet-5-5',
+          usage: USAGE,
+        })
+      ),
+    });
+
+    expect(await turn()).toBe('handoff');
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'error');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'handoff',
+        reason: 'error',
+        errorDetail: expect.stringContaining('Meta 500'),
+      })
+    );
+  });
+
+  describe('the first reply since the chat (re)opened', () => {
+    const FIRST = { ...CHAT, assistantRepliedSinceOpened: false };
+    // NOW is 11:00 in Venezuela.
+    const INTRO =
+      'Buenos días, te responde el asistente virtual de Saba Transporte 🤖.';
+    const fixedReply = (fixed: FixedReply) =>
+      vi.fn(
+        async (): Promise<ModelReply> => ({
+          kind: 'fixed',
+          reply: fixed,
+          model: 'claude-sonnet-5-5',
+          usage: USAGE,
+        })
+      );
+
+    it('puts the introduction before the answer, in the same paragraph', async () => {
+      const { turn, send } = setup({ chat: FIRST });
+
+      expect(await turn()).toBe('answered');
+      expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${ANSWER_TEXT}`);
+    });
+
+    it.each([
+      ['greeting', GREETING_REPLY],
+      ['closing', CLOSING_REPLY],
+      ['pricing', PRICING_REPLY],
+    ] as const)('puts it before the fixed %s text', async (fixed, text) => {
+      const { turn, send } = setup({ chat: FIRST, reply: fixedReply(fixed) });
+
+      await turn();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${text}`);
+    });
+
+    it('puts it before the prices text that replaces an answer with an amount', async () => {
+      const { turn, send } = setup({
+        chat: FIRST,
+        reply: vi.fn(
+          async (): Promise<ModelReply> => ({
+            ...ANSWER,
+            text: 'Cuesta $1.200.',
+          })
+        ),
+      });
+
+      await turn();
+      expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${PRICING_REPLY}`);
+    });
+
+    it("puts it before a handoff notice, the model's or the code's", async () => {
+      const chosen = setup({
+        chat: FIRST,
+        reply: vi.fn(
+          async (): Promise<ModelReply> => ({
+            kind: 'handoff',
+            reason: 'customer_requested',
+            model: 'claude-sonnet-5-5',
+            usage: USAGE,
+          })
+        ),
+      });
+      await chosen.turn();
+      expect(chosen.send).toHaveBeenCalledWith(
+        'c-1',
+        `${INTRO} ${HANDOFF_NOTICE}`
+      );
+
+      const image = setup({ chat: { ...FIRST, messages: [IMAGE] } });
+      await image.turn(['img-1']);
+      expect(image.send).toHaveBeenCalledWith(
+        'c-1',
+        `${INTRO} ${HANDOFF_NOTICE}`
+      );
+    });
+
+    it('keeps it on the notice when the reply with it could not be sent', async () => {
+      const send = vi
+        .fn(async (_id: string, _body: string) => ({ id: 'out-2' }))
+        .mockRejectedValueOnce(new Error('Meta 500'));
+      const { turn } = setup({ chat: FIRST, send });
+
+      expect(await turn()).toBe('handoff');
+      expect(send).toHaveBeenLastCalledWith(
+        'c-1',
+        `${INTRO} ${HANDOFF_NOTICE}`
+      );
+    });
+
+    it('later replies go without it', async () => {
+      const { turn, send } = setup({ reply: fixedReply('greeting') });
+
+      await turn();
+      expect(send).toHaveBeenCalledWith('c-1', GREETING_REPLY);
+    });
+  });
+
+  it('hands over a message that is not text without asking the model', async () => {
+    const { turn, reply, requestHandoff, showTyping } = setup({
+      chat: { ...CHAT, messages: [IMAGE] },
+    });
+
+    expect(await turn(['img-1'])).toBe('handoff');
+    expect(reply).not.toHaveBeenCalled();
+    expect(showTyping).not.toHaveBeenCalled();
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'non_text');
+  });
+
+  it('hands over a batch with an image among the texts', async () => {
+    const { turn, reply, requestHandoff, record } = setup({
+      chat: { ...CHAT, messages: [...CHAT.messages, IMAGE] },
+    });
+
+    expect(await turn(['in-1', 'in-2', 'img-1'])).toBe('handoff');
+    expect(reply).not.toHaveBeenCalled();
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'non_text');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ inboundMessageIds: ['in-1', 'in-2', 'img-1'] })
+    );
+  });
+
+  it('shows it is typing before asking the model', async () => {
+    const order: string[] = [];
+    const { turn, showTyping } = setup({
+      reply: vi.fn(async (): Promise<ModelReply> => {
+        order.push('model');
+        return ANSWER;
+      }),
+    });
+    showTyping.mockImplementation(async () => {
+      order.push('typing');
+    });
+
+    await turn();
+
+    expect(showTyping).toHaveBeenCalledWith('c-1');
+    expect(order).toEqual(['typing', 'model']);
+  });
+
+  it('sends no notice if the chat could not be marked', async () => {
+    const { turn, send, requestHandoff } = setup({
+      stores: { stores: null, misconfigured: true },
+    });
+    requestHandoff.mockRejectedValue(new Error('base caída'));
+
+    await expect(turn()).rejects.toThrow('base caída');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('hands over with error when Saba rejects the assistant key', async () => {
+    const { turn, reply, requestHandoff } = setup({
+      stores: { stores: null, misconfigured: true },
+    });
+
+    expect(await turn()).toBe('handoff');
+    expect(reply).not.toHaveBeenCalled();
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'error');
+  });
+
+  it.each([true, false])(
+    'never sends a reply cut at the output cap (simple replies %s)',
+    async (simpleReplies) => {
+      const { turn, reply, send, record } = setup({
+        simpleReplies,
+        reply: vi.fn(async (): Promise<ModelReply> => {
+          throw new ModelUnavailableError('truncated', 'tope de salida', {
+            model: 'claude-sonnet-5-5',
+            usage: USAGE,
+          });
+        }),
+      });
+
+      expect(await turn()).toBe('handoff');
+      expect(reply).toHaveBeenCalledWith(
+        expect.objectContaining({ simpleReplies })
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith('c-1', HANDOFF_NOTICE);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outcome: 'handoff',
+          reason: 'error',
+          errorDetail: 'truncated: tope de salida',
+          usage: USAGE,
+        })
+      );
+    }
+  );
+
+  it('hands over with error on a refusal, keeping the tokens billed', async () => {
+    const { turn, send, record } = setup({
+      reply: vi.fn(async (): Promise<ModelReply> => {
+        throw new ModelUnavailableError('refusal', 'se negó', {
+          model: 'claude-sonnet-5-5',
+          usage: USAGE,
+        });
+      }),
+    });
+
+    expect(await turn()).toBe('handoff');
+    expect(send).toHaveBeenCalledWith('c-1', HANDOFF_NOTICE);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'handoff',
+        reason: 'error',
+        errorDetail: 'refusal: se negó',
+        usage: USAGE,
+      })
+    );
+  });
+
+  it('marks the chat for a person even if the notice cannot be sent', async () => {
+    const send = vi.fn(async (): Promise<{ id: string }> => {
+      throw new Error('Meta rechazó el envío');
+    });
+    const { turn, requestHandoff, record } = setup({ send });
+
+    expect(await turn()).toBe('handoff');
+    expect(requestHandoff).toHaveBeenCalledWith('c-1', 'error');
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'handoff',
+        reason: 'error',
+        sentMessageId: null,
+        usage: USAGE,
+      })
+    );
+  });
+
+  it('never logs a reply that went out as failed', async () => {
+    const record = vi.fn(async (): Promise<void> => {
+      throw new Error('base caída');
+    });
+    const { turn, send } = setup({ record });
+
+    await expect(turn()).rejects.toThrow('base caída');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  describe('reply limits', () => {
+    /** Replies today (no conversation) and to this contact in the last 24 h. */
+    function counting(today: number, contact: number) {
+      return vi.fn(
+        async ({ conversationId }: { since: Date; conversationId?: string }) =>
+          conversationId ? contact : today
+      );
+    }
+
+    it('counts today from midnight in Venezuela and the contact over 24 h', async () => {
+      const countReplies = counting(0, 0);
+      const { turn } = setup({ countReplies });
+
+      expect(await turn()).toBe('answered');
+      // NOW is 11:00 in Caracas.
+      expect(countReplies).toHaveBeenCalledWith({
+        since: new Date('2026-10-21T04:00:00Z'),
+      });
+      expect(countReplies).toHaveBeenCalledWith({
+        since: new Date('2026-10-20T15:00:00Z'),
+        conversationId: 'c-1',
+      });
+    });
+
+    it('answers the contact one below the limit', async () => {
+      const { turn } = setup({
+        countReplies: counting(0, 19),
+        limits: { perContactDailyLimit: 20 },
+      });
+
+      expect(await turn()).toBe('answered');
+    });
+
+    it('hands over with limit_reached once the contact got its replies', async () => {
+      const { turn, reply, send, requestHandoff, record } = setup({
+        countReplies: counting(0, 20),
+        limits: { perContactDailyLimit: 20 },
+      });
+
+      expect(await turn()).toBe('handoff');
+      expect(reply).not.toHaveBeenCalled();
+      expect(requestHandoff).toHaveBeenCalledWith('c-1', 'limit_reached');
+      expect(send).toHaveBeenCalledWith('c-1', HANDOFF_NOTICE);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outcome: 'handoff',
+          reason: 'limit_reached',
+          createdAt: NOW,
+        })
+      );
+    });
+
+    it("stays silent once the day's limit is reached: no notice, no handoff, no run", async () => {
+      const { turn, reply, send, requestHandoff, record } = setup({
+        countReplies: counting(300, 0),
+        limits: { dailyReplyLimit: 300 },
+      });
+
+      expect(await turn()).toBe('daily_limit');
+      expect(reply).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+      expect(requestHandoff).not.toHaveBeenCalled();
+      expect(record).not.toHaveBeenCalled();
+    });
+
+    it("the day's limit wins over the contact's: it never sends a notice", async () => {
+      const { turn, send } = setup({
+        countReplies: counting(300, 20),
+        limits: { dailyReplyLimit: 300, perContactDailyLimit: 20 },
+      });
+
+      expect(await turn()).toBe('daily_limit');
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("stays silent for a message that is not text too once the day's limit is reached", async () => {
+      const { turn, send } = setup({
+        chat: { ...CHAT, messages: [IMAGE] },
+        countReplies: counting(300, 0),
+        limits: { dailyReplyLimit: 300 },
+      });
+
+      expect(await turn(['img-1'])).toBe('daily_limit');
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
+});

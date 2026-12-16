@@ -8,10 +8,12 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  assistantSwitchSchema,
   chatSabaCustomersResponseSchema,
   conversationsResponseSchema,
   emptyResponseSchema,
@@ -35,6 +37,7 @@ import { createZodDto } from '../../../../shared/utils/createZodDto';
 import type { AuthenticatedUser } from '../../../auth/domain/AuthSession';
 import { InvalidSessionException } from '../../../auth/domain/exceptions/InvalidSessionException';
 import { CurrentUser } from '../../../auth/infrastructure/web/CurrentUser';
+import type { ConversationActionsPort } from '../../application/ports/in/ConversationActionsPort';
 import type { GetSabaCustomerPort } from '../../application/ports/in/GetSabaCustomerPort';
 import type { ListConversationsPort } from '../../application/ports/in/ListConversationsPort';
 import type { ListMessagesPort } from '../../application/ports/in/ListMessagesPort';
@@ -50,6 +53,7 @@ import {
 } from './ChatsPresenter';
 
 class SendMessageDto extends createZodDto(sendMessageSchema) {}
+class AssistantSwitchDto extends createZodDto(assistantSwitchSchema) {}
 
 // For now `marketing:access` covers the whole inbox; fine-grained permissions
 // (`whatsapp_chats.*`) are pending in the plan.
@@ -66,6 +70,8 @@ export class ChatsController {
     private readonly reply: ReplyToConversationPort,
     @Inject(WHATSAPP_TOKENS.MarkAsRead)
     private readonly markAsRead: MarkAsReadPort,
+    @Inject(WHATSAPP_TOKENS.ConversationActions)
+    private readonly actions: ConversationActionsPort,
     @Inject(WHATSAPP_TOKENS.SendTypingIndicator)
     private readonly sendTypingIndicator: SendTypingIndicatorPort,
     @Inject(WHATSAPP_TOKENS.GetSabaCustomer)
@@ -118,6 +124,23 @@ export class ChatsController {
   @ZodApiResponse(HttpStatus.OK, emptyResponseSchema)
   async read(@Param('id', ParseUUIDPipe) id: string): Promise<TEmptyResponse> {
     await this.markAsRead.execute(id);
+    return { success: true, data: null };
+  }
+
+  @Put(':id/assistant')
+  @ApiOperation({
+    summary: 'Activa o desactiva el asistente en esta conversación',
+    description:
+      'Al activarlo se quitan la marca "Necesita asesor" y la asignación, y el asistente responde desde el siguiente mensaje del cliente. Responder desde el panel lo desactiva solo.',
+  })
+  @ZodApiBody(assistantSwitchSchema)
+  @ZodApiResponse(HttpStatus.OK, emptyResponseSchema)
+  async setAssistant(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: AssistantSwitchDto,
+    @CurrentUser() user: AuthenticatedUser
+  ): Promise<TEmptyResponse> {
+    await this.actions.setAssistantEnabled(id, body.enabled, user.id);
     return { success: true, data: null };
   }
 

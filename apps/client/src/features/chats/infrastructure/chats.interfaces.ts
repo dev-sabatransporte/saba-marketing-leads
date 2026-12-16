@@ -1,4 +1,7 @@
 import type {
+  TAssistantDailyLimit,
+  TAssistantMessageExplanation,
+  TAssistantSwitch,
   TChatMessage,
   TChatSabaCustomers,
   TConversationSummary,
@@ -15,6 +18,18 @@ export interface ChatsApi {
     data: TSendMessage
   ): Promise<Safe<TChatMessage>>;
   markAsRead(conversationId: string): Promise<Safe<null>>;
+  setAssistant(
+    conversationId: string,
+    data: TAssistantSwitch
+  ): Promise<Safe<null>>;
   sendTypingIndicator(conversationId: string): Promise<Safe<null>>;
   getSabaCustomer(conversationId: string): Promise<Safe<TChatSabaCustomers>>;
+}
+
+/** Port: what the chats need from the assistant, to warn the team and explain its messages. */
+export interface AssistantStatusApi {
+  getDailyLimit(): Promise<Safe<TAssistantDailyLimit>>;
+  getMessageExplanation(
+    messageId: string
+  ): Promise<Safe<TAssistantMessageExplanation>>;
 }

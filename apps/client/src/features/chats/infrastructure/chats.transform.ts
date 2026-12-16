@@ -1,9 +1,11 @@
 import type {
+  TAssistantMessageExplanation,
   TChatMessage,
   TChatSabaCustomers,
   TConversationSummary,
 } from '@repo/schemas';
 import type { Conversation, Message } from '../domain/chat.model';
+import type { MessageExplanation } from '../domain/messageExplanation.model';
 import type { ChatSabaCustomers } from '../domain/sabaCustomer.model';
 
 /** The browser requests it from the BFF, which adds the session; never from Meta directly. */
@@ -23,6 +25,8 @@ export function toConversationDomain(dto: TConversationSummary): Conversation {
     unreadCount: dto.unreadCount,
     lastMessageAt: date(dto.lastMessageAt),
     lastMessagePreview: dto.lastMessagePreview,
+    needsAgent: dto.needsAgent,
+    assistantEnabled: dto.assistantEnabled,
     windowExpiresAt: date(dto.windowExpiresAt),
   };
 }
@@ -53,6 +57,18 @@ export function toSabaCustomerDomain(
         ...s,
         createdAt: new Date(s.createdAt),
       })),
+    })),
+  };
+}
+
+export function toMessageExplanationDomain(
+  dto: TAssistantMessageExplanation
+): MessageExplanation {
+  return {
+    handoffReason: dto.outcome === 'handoff' ? dto.handoffReason : null,
+    searches: dto.toolCalls.map(({ query, resultCount }) => ({
+      query,
+      resultCount,
     })),
   };
 }

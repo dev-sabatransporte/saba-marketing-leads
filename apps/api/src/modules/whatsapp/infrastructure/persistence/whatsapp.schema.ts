@@ -60,6 +60,20 @@ export const whatsappConversations = pgTable(
       .default('open'),
     assignedTo: uuid('assigned_to'),
     assignedAt: timestamp('assigned_at', { withTimezone: true }),
+    // Set when the assistant hands the chat to a person ("Necesita asesor"):
+    // the assistant stays silent while it is set.
+    handoffRequestedAt: timestamp('handoff_requested_at', {
+      withTimezone: true,
+    }),
+    handoffReason: text('handoff_reason'),
+    // When it was opened or last reopened by the customer: a person's reply
+    // from before that no longer means someone is attending the chat.
+    openedAt: timestamp('opened_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // A person paused the assistant in this chat; cleared when it is resolved.
+    assistantPausedAt: timestamp('assistant_paused_at', { withTimezone: true }),
+    assistantPausedBy: uuid('assistant_paused_by'),
     lastMessageAt: timestamp('last_message_at', { withTimezone: true }),
     // The 24 h window is computed from here: only live inbound messages move it.
     lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
@@ -95,8 +109,9 @@ export const whatsappMessages = pgTable(
     // NULL while the send is pending: Meta assigns the wamid when it accepts it.
     wamid: text('wamid').unique(),
     direction: text('direction', { enum: ['inbound', 'outbound'] }).notNull(),
+    // `assistant`: written by the WhatsApp assistant (module `assistant`), `sent_by` NULL.
     source: text('source', {
-      enum: ['customer', 'system', 'phone', 'history'],
+      enum: ['customer', 'system', 'phone', 'history', 'assistant'],
     }).notNull(),
     // Meta type (text, image, audio, template, …): open because Meta keeps adding types.
     type: text('type').notNull(),
@@ -124,7 +139,7 @@ export const whatsappMessages = pgTable(
     ),
     check(
       'whatsapp_messages_source_check',
-      sql`${table.source} IN ('customer', 'system', 'phone', 'history')`
+      sql`${table.source} IN ('customer', 'system', 'phone', 'history', 'assistant')`
     ),
     check(
       'whatsapp_messages_status_check',

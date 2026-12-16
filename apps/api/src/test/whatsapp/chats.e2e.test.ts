@@ -185,6 +185,35 @@ describe('WhatsApp chats (API)', () => {
     });
   });
 
+  it('puts the chats the assistant handed over first, marked as needing an agent', async () => {
+    const recent = await createChat({
+      waId: '584140000002',
+      lastInboundAt: ONE_HOUR_AGO,
+    });
+    const handedOver = await createChat({
+      waId: '584140000001',
+      lastInboundAt: TWO_DAYS_AGO,
+    });
+    await getTestDb()
+      .update(whatsappConversations)
+      .set({ handoffRequestedAt: ONE_HOUR_AGO, handoffReason: 'pricing' })
+      .where(eq(whatsappConversations.id, handedOver));
+
+    const res = await request(app.getHttpServer()).get(
+      '/whatsapp/conversations'
+    );
+
+    expect(
+      res.body.data.map((c: { id: string; needsAgent: boolean }) => [
+        c.id,
+        c.needsAgent,
+      ])
+    ).toEqual([
+      [handedOver, true],
+      [recent, false],
+    ]);
+  });
+
   it('returns the messages in chronological order and 404 if the conversation does not exist', async () => {
     const id = await createChat({ lastInboundAt: ONE_HOUR_AGO });
     await getTestDb()
@@ -312,6 +341,100 @@ describe('WhatsApp chats (API)', () => {
 
     expect(res.status).toBe(400);
     expect(sendText).not.toHaveBeenCalled();
+  });
+
+  it('turns the assistant off in a chat, recording who and when', async () => {
+    const id = await createChat({ lastInboundAt: ONE_HOUR_AGO });
+
+    const res = await request(app.getHttpServer())
+      .put(`/whatsapp/conversations/${id}/assistant`)
+      .send({ enabled: false });
+
+    expect(res.status).toBe(200);
+    const [conversation] = await getTestDb()
+      .select()
+      .from(whatsappConversations)
+      .where(eq(whatsappConversations.id, id));
+    expect(conversation).toMatchObject({
+      assistantPausedAt: NOW,
+      assistantPausedBy: AGENT.id,
+    });
+    const list = await request(app.getHttpServer()).get(
+      '/whatsapp/conversations'
+    );
+    expect(list.body.data[0]).toMatchObject({ assistantEnabled: false });
+  });
+
+  it('turns it back on: clears the off switch, the handoff mark and the assignment', async () => {
+    const id = await createChat({ lastInboundAt: ONE_HOUR_AGO });
+    await getTestDb()
+      .update(whatsappConversations)
+      .set({
+        assignedTo: AGENT.id,
+        assignedAt: ONE_HOUR_AGO,
+        assistantPausedAt: ONE_HOUR_AGO,
+        assistantPausedBy: AGENT.id,
+        handoffRequestedAt: ONE_HOUR_AGO,
+        handoffReason: 'pricing',
+      })
+      .where(eq(whatsappConversations.id, id));
+
+    const res = await request(app.getHttpServer())
+      .put(`/whatsapp/conversations/${id}/assistant`)
+      .send({ enabled: true });
+
+    expect(res.status).toBe(200);
+    const [conversation] = await getTestDb()
+      .select()
+      .from(whatsappConversations)
+      .where(eq(whatsappConversations.id, id));
+    expect(conversation).toMatchObject({
+      assignedTo: null,
+      assignedAt: null,
+      assistantPausedAt: null,
+      assistantPausedBy: null,
+      handoffRequestedAt: null,
+      handoffReason: null,
+      // Earlier replies by a person no longer keep it silent.
+      openedAt: NOW,
+    });
+    const list = await request(app.getHttpServer()).get(
+      '/whatsapp/conversations'
+    );
+    expect(list.body.data[0]).toMatchObject({ assistantEnabled: true });
+  });
+
+  it('a reply from the panel turns the assistant off in that chat', async () => {
+    const id = await createChat({ lastInboundAt: ONE_HOUR_AGO });
+    sendText.mockResolvedValue('wamid.PANEL');
+
+    await request(app.getHttpServer())
+      .post(`/whatsapp/conversations/${id}/messages`)
+      .send({ body: 'Hola, te atiende Ana' });
+
+    const [conversation] = await getTestDb()
+      .select()
+      .from(whatsappConversations)
+      .where(eq(whatsappConversations.id, id));
+    expect(conversation).toMatchObject({
+      assistantPausedAt: NOW,
+      assistantPausedBy: AGENT.id,
+    });
+  });
+
+  it('rejects a body without enabled and answers 404 for a chat that does not exist', async () => {
+    const id = await createChat({ lastInboundAt: ONE_HOUR_AGO });
+    const bad = await request(app.getHttpServer())
+      .put(`/whatsapp/conversations/${id}/assistant`)
+      .send({});
+    expect(bad.status).toBe(400);
+
+    const missing = await request(app.getHttpServer())
+      .put(
+        '/whatsapp/conversations/00000000-0000-4000-8000-000000000000/assistant'
+      )
+      .send({ enabled: true });
+    expect(missing.status).toBe(404);
   });
 
   it('marks the conversation as read', async () => {

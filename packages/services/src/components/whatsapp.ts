@@ -4,6 +4,7 @@ import {
   emptyResponseSchema,
   messageResponseSchema,
   messagesResponseSchema,
+  type TAssistantSwitch,
   type TChatMessage,
   type TChatSabaCustomers,
   type TConversationSummary,
@@ -62,6 +63,20 @@ export class WhatsAppService {
     return await this.httpClient.post(
       `${this.basePath}/${encodeURIComponent(conversationId)}/read`,
       undefined,
+      undefined,
+      options,
+      emptyResponseSchema
+    );
+  }
+
+  async setAssistant(
+    conversationId: string,
+    data: TAssistantSwitch,
+    options?: HttpRequestOptions
+  ): Promise<Safe<null>> {
+    return await this.httpClient.put(
+      `${this.basePath}/${encodeURIComponent(conversationId)}/assistant`,
+      data,
       undefined,
       options,
       emptyResponseSchema

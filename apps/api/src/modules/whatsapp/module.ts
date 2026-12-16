@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SabaCustomersModule } from '../sabaCustomers/module';
 import { SABA_CUSTOMERS_TOKENS } from '../sabaCustomers/tokens';
+import { ConversationActionsUseCase } from './application/use-cases/ConversationActionsUseCase';
 import { GetMediaUseCase } from './application/use-cases/GetMediaUseCase';
 import { GetSabaCustomerUseCase } from './application/use-cases/GetSabaCustomerUseCase';
 import { ListConversationsUseCase } from './application/use-cases/ListConversationsUseCase';
@@ -12,6 +13,8 @@ import { ReplyToConversationUseCase } from './application/use-cases/ReplyToConve
 import { ReprocessPendingUseCase } from './application/use-cases/ReprocessPendingUseCase';
 import { SendTypingIndicatorUseCase } from './application/use-cases/SendTypingIndicatorUseCase';
 import { VerifyWebhookSubscriptionUseCase } from './application/use-cases/VerifyWebhookSubscriptionUseCase';
+import { WhatsAppAssistantChannel } from './infrastructure/assistant/WhatsAppAssistantChannel';
+import { CqrsInboundMessagePublisher } from './infrastructure/bus/CqrsInboundMessagePublisher';
 import { CqrsWebhookEventPublisher } from './infrastructure/bus/CqrsWebhookEventPublisher';
 import { ProcessWebhookEventHandler } from './infrastructure/bus/ProcessWebhookEventHandler';
 import { WebhookReprocessorService } from './infrastructure/bus/WebhookReprocessorService';
@@ -47,6 +50,10 @@ import { WHATSAPP_TOKENS } from './tokens';
     {
       provide: WHATSAPP_TOKENS.WebhookEventPublisher,
       useClass: CqrsWebhookEventPublisher,
+    },
+    {
+      provide: WHATSAPP_TOKENS.InboundMessagePublisher,
+      useClass: CqrsInboundMessagePublisher,
     },
     VerifyWebhookSubscriptionUseCase,
     {
@@ -109,6 +116,11 @@ import { WHATSAPP_TOKENS } from './tokens';
     GetMediaUseCase,
     { provide: WHATSAPP_TOKENS.GetMedia, useExisting: GetMediaUseCase },
     MarkAsReadUseCase,
+    ConversationActionsUseCase,
+    {
+      provide: WHATSAPP_TOKENS.ConversationActions,
+      useExisting: ConversationActionsUseCase,
+    },
     { provide: WHATSAPP_TOKENS.MarkAsRead, useExisting: MarkAsReadUseCase },
     SendTypingIndicatorUseCase,
     {
@@ -116,6 +128,12 @@ import { WHATSAPP_TOKENS } from './tokens';
       useExisting: SendTypingIndicatorUseCase,
     },
     WebhookReprocessorService,
+    {
+      provide: WHATSAPP_TOKENS.AssistantChannel,
+      useClass: WhatsAppAssistantChannel,
+    },
   ],
+  // The only port other modules get: the assistant reads and writes chats through it.
+  exports: [WHATSAPP_TOKENS.AssistantChannel],
 })
 export class WhatsAppModule {}

@@ -17,13 +17,16 @@ export interface Conversation {
   unreadCount: number;
   lastMessageAt: Date | null;
   lastMessagePreview: string | null;
+  needsAgent: boolean;
+  /** Whether the assistant answers here (off after a person replies or a handoff). */
+  assistantEnabled: boolean;
   windowExpiresAt: Date | null;
 }
 
 export interface Message {
   id: string;
   direction: 'inbound' | 'outbound';
-  source: 'customer' | 'system' | 'phone' | 'history';
+  source: 'customer' | 'system' | 'phone' | 'history' | 'assistant';
   type: string;
   body: string | null;
   status: MessageStatus | null;
