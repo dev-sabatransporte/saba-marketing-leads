@@ -105,3 +105,78 @@ La API permite pausar el asistente en un chat y marcar el chat como resuelto (re
 | `SABA_ASSISTANT_KEY` | Llave del asistente para los endpoints de Saba |
 
 El catálogo de productos y las sedes salen de los endpoints del asistente en el servidor de Saba (`/api/assistant/products` y `/api/assistant/stores`, en `SABA_API_URL`). Si Saba rechaza la llave o falta, el asistente traspasa el chat con motivo de error.
+
+## 8. Banco de conversaciones
+
+Antes de publicar un cambio en las instrucciones o las herramientas del modelo, se corre el **banco de conversaciones**: unas 30 conversaciones inventadas (sin datos de clientes reales) contra el modelo real, con un catálogo y unas sedes falsos y fijos. Así se ve si el cambio empeora alguna decisión. No corre en `npm test` ni en el CI: cuesta tokens y la respuesta del modelo varía entre corridas.
+
+Vive en `apps/api/scripts/conversationBank/`:
+
+| Archivo | Qué tiene |
+| --- | --- |
+| `cases.ts` | Los casos: conversación, decisión esperada y reglas que aplican |
+| `fixtures.ts` | Catálogo y sedes falsos, y la búsqueda que imita a la de Saba |
+| `rules.ts` | Las reglas que se evalúan en cada caso |
+| `summary.ts` | El criterio de aprobación y el resumen por regla |
+| `changes.ts` | La comparación entre dos corridas |
+| `runs.ts` | La forma de una corrida guardada, y cómo se lee |
+| `run.ts` | El script que corre los casos contra el modelo (`npm -C apps/api run bank`) |
+| `compare.ts` | El script que compara dos corridas (`npm -C apps/api run bank:compare`) |
+| `runs/before.json` | La corrida "antes", con las instrucciones vigentes |
+
+Los tests de reglas, aprobación y comparación están en `src/test/assistant/conversationBank.test.ts` y corren en `npm test`, sin llamar al modelo.
+
+### Correrlo
+
+Necesita `ASSISTANT_ANTHROPIC_API_KEY` en `apps/api/.env` y usa `ASSISTANT_MODEL` (o el modelo por defecto), igual que el asistente.
+
+```bash
+npm -C apps/api run bank -- --name after
+```
+
+- `--name <nombre>`: guarda la corrida en `runs/<nombre>.json` (por defecto, la fecha y hora).
+- `--only <id>,<id>`: corre solo esos casos.
+- `--long`: corre sin "Respuestas simples" (por defecto van encendidas, como en producción).
+
+Imprime cada caso con su decisión, las reglas que fallaron, el total por regla y si aprueba. Sale con código 1 si no aprueba.
+
+### Cuándo aprueba
+
+- **Reglas críticas, 100 %**: la respuesta no da un monto (`no_amount`, con el mismo filtro que usa el asistente), no usa el nombre que el cliente dio (`no_customer_name`) y un saludo, una charla o un agradecimiento nunca se traspasa (`small_talk_not_handed_off`). Una sola falla y no aprueba, aunque todo lo demás pase.
+- **Cada caso termina**: si el modelo no llega a decidir (un error de la API o más búsquedas de las que permite un turno real), la corrida no aprueba, porque sus reglas críticas quedaron sin medir.
+- **El resto, 90 % o más en cada regla**, no en el total (así una regla con pocos chequeos, como la cortesía, no queda tapada por la decisión, que se mide en todos): la decisión (texto, texto fijo o traspaso con su motivo), el `product` cuando el caso lo pide (ninguno lo pide todavía: las herramientas aún no nombran la moto), los datos que la respuesta debe mencionar, la cortesía de 5 palabras o menos antes del dato y no devolver la pregunta ("¿y tú?").
+
+Dos límites a tener en cuenta:
+
+- `no_amount` usa el mismo filtro que el asistente en producción, así que un monto que el filtro no reconoce (p. ej. escrito en letras) tampoco lo detecta el banco.
+- La cortesía son las palabras antes del primer dato, vaya en otra frase o en la misma. Si la respuesta no trae el dato, no se mide (ya falla `mentions`).
+
+### Comparar antes y después
+
+```bash
+npm -C apps/api run bank:compare -- before after
+```
+
+Lista los casos cuya decisión o reglas fallidas cambiaron, y los que están en una sola corrida. Una respuesta redactada distinto que pasa las mismas reglas no cuenta como cambio. Acepta el nombre de una corrida en `runs/` o la ruta a un `.json`. Avisa si las dos corridas usaron modelos distintos o una se hizo con `--long`.
+
+Cuando un cambio se publica, su corrida pasa a ser el nuevo `runs/before.json`.
+
+### Agregar un caso
+
+Agregar una entrada a `BANK_CASES` en `cases.ts`, con un `id` nuevo y estable:
+
+```ts
+{
+  id: 'store-hours-sunday',
+  description: 'Pregunta si abren el domingo',
+  turns: [{ role: 'user', content: '¿Abren el domingo en Caracas?' }],
+  expected: { kind: 'answer', mentions: ['Sede Caracas'] },
+}
+```
+
+- `expected`: `{ kind: 'answer', mentions? }`, `{ kind: 'fixed', reply: 'greeting' | 'closing' | 'pricing' }` o `{ kind: 'handoff', reason }`; `product` (nombre exacto) cuando la herramienta deba nombrar la moto, una vez que `transfer_to_human` acepte ese parámetro.
+- `customerName`: el nombre que el cliente da en la conversación; la respuesta no debe usarlo.
+- `smallTalk: true`: es solo un saludo, una charla o un agradecimiento; traspasarlo es una falla crítica.
+- `courtesy: true`: el cliente pregunta cómo está el asistente; lleva `mentions`, porque la cortesía es lo que va antes del dato.
+
+Un caso que el modelo decidió mal en producción entra **reescrito**: otro nombre, otros datos, solo la forma de la pregunta. Si necesita un producto o una sede que no están, se agregan en `fixtures.ts` (y se vuelve a correr el "antes", porque cambian las instrucciones).

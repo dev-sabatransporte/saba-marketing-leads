@@ -15,7 +15,8 @@
       "!**/.turbo/**",
       "!**/node_modules/",
       "!infra/bin/**",
-      "!infra/node_modules/**"
+      "!infra/node_modules/**",
+      "!**/conversationBank/runs/**"
     ]
   },
   "formatter": {

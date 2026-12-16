@@ -29,7 +29,7 @@ const SEARCH_PRODUCTS = {
       query: {
         type: 'string',
         description:
-          'Nombre, modelo, marca o categoría, p. ej. "bera sbr 150" o "motos".',
+          'Nombre, modelo, marca o categoría, p. ej. "bera sbr 150" o "scooter".',
       },
     },
     required: ['query'],

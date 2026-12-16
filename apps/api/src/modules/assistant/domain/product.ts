@@ -6,3 +6,10 @@ export interface Product {
   categories: string[];
   inStock: boolean;
 }
+
+// A customer asks about one or two models; more searches means the model is lost.
+export const MAX_PRODUCT_SEARCHES = 3;
+
+export function tooManySearchesDetail(): string {
+  return `el modelo pidió más de ${MAX_PRODUCT_SEARCHES} búsquedas`;
+}
