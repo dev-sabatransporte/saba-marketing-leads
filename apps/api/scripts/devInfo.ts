@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { Resolver } from 'node:dns';
+import { request } from 'node:https';
+import type { LookupFunction } from 'node:net';
 import { resolve } from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { allowedOrigins } from '../src/infrastructure/bootstrap/allowedOrigins';
@@ -10,15 +13,18 @@ import {
 import {
   findQuickTunnelUrl,
   shouldOpenTunnel,
+  tunnelConnectionEvent,
   whatsAppWebhookUrl,
 } from '../src/infrastructure/bootstrap/tunnelUrl';
 import {
   CHECKING_WEBHOOK,
   classifyWebhookProbe,
   MISSING_VERIFY_TOKEN,
+  TUNNEL_NOT_CONNECTED,
   type WebhookProbe,
   type WebhookStatus,
   webhookVerificationUrl,
+  withProgress,
 } from '../src/infrastructure/bootstrap/webhookStatus';
 import { resolveDatabaseUrl } from '../src/infrastructure/database/databaseUrl';
 import { loadSabaApiConfig } from '../src/infrastructure/saba/sabaApi';
@@ -41,11 +47,14 @@ const TUNNEL_TIMEOUT_MS = 30_000;
 const CHECK_PENDING_MS = 5_000;
 const CHECK_READY_MS = 30_000;
 const PROBE_TIMEOUT_MS = 8_000;
+// A quick tunnel that is not up after this will not come up on its own.
+const GIVE_UP_MS = 120_000;
 // Turbo's TUI emulates a terminal per task: clearing it keeps a single box.
 const CLEAR_SCREEN = '\u001b[2J\u001b[3J\u001b[H';
 const port = Number(process.env.PORT) || 8080;
 
 const warnings: string[] = [];
+let tunnelConnected = false;
 function attempt<T>(read: () => T): T | undefined {
   try {
     return read();
@@ -87,8 +96,13 @@ function openTunnel(): Promise<string | undefined> {
 
     // cloudflared logs everything, the URL included, to stderr.
     tunnel.stderr.on('data', (chunk: Buffer) => {
-      const url = findQuickTunnelUrl(chunk.toString());
+      const output = chunk.toString();
+      const url = findQuickTunnelUrl(output);
       if (url) settle(url);
+      for (const line of output.split('\n')) {
+        const event = tunnelConnectionEvent(line);
+        if (event) tunnelConnected = event === 'connected';
+      }
     });
     tunnel.on('error', () =>
       settle(
@@ -108,26 +122,55 @@ function openTunnel(): Promise<string | undefined> {
   });
 }
 
-async function probeWebhook(
+// Asked of public DNS: the system resolver caches the "does not exist" of a
+// quick tunnel looked up before Cloudflare published it, for minutes.
+const publicDns = new Resolver();
+publicDns.setServers(['1.1.1.1', '8.8.8.8']);
+const lookupPublicly: LookupFunction = (hostname, options, callback) => {
+  publicDns.resolve4(hostname, (error, addresses) => {
+    const address = addresses?.[0];
+    if (error || !address) {
+      callback(error ?? new Error(`sin IP para ${hostname}`), '', 4);
+    } else if (options.all) {
+      callback(null, [{ address, family: 4 }]);
+    } else {
+      callback(null, address, 4);
+    }
+  });
+};
+
+function probeWebhook(
   webhookUrl: string,
   verifyToken: string,
   challenge: string
-): Promise<WebhookProbe | null> {
-  try {
-    const response = await fetch(
+): Promise<WebhookProbe> {
+  return new Promise((done) => {
+    const probe = request(
       webhookVerificationUrl(webhookUrl, verifyToken, challenge),
-      { redirect: 'manual', signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) }
+      { lookup: lookupPublicly, timeout: PROBE_TIMEOUT_MS },
+      (response) => {
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk: string) => {
+          body += chunk;
+        });
+        response.on('end', () =>
+          done({ status: response.statusCode ?? 0, body })
+        );
+      }
     );
-    return { status: response.status, body: await response.text() };
-  } catch {
-    // DNS of a brand-new quick tunnel takes a few seconds to resolve.
-    return null;
-  }
+    probe.on('timeout', () => probe.destroy(new Error('sin respuesta')));
+    probe.on('error', (error: NodeJS.ErrnoException) =>
+      done({ error: error.code ?? error.message })
+    );
+    probe.end();
+  });
 }
 
 async function checkWebhook(webhookUrl: string): Promise<WebhookStatus> {
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
   if (!verifyToken) return MISSING_VERIFY_TOKEN;
+  if (!tunnelConnected) return TUNNEL_NOT_CONNECTED;
   const challenge = randomUUID();
   return classifyWebhookProbe(
     await probeWebhook(webhookUrl, verifyToken, challenge),
@@ -166,9 +209,22 @@ async function main(): Promise<void> {
   }
 
   let shown = CHECKING_WEBHOOK;
+  let pendingSince = Date.now();
+  let tries = 0;
   print(shown);
   const check = async (): Promise<void> => {
-    const status = await checkWebhook(webhookUrl);
+    tries += 1;
+    const checked = await checkWebhook(webhookUrl);
+    if (checked.tone === 'ok') {
+      pendingSince = Date.now();
+      tries = 0;
+    }
+    const status = withProgress(
+      checked,
+      tries,
+      Date.now() - pendingSince,
+      GIVE_UP_MS
+    );
     if (status.text !== shown.text) {
       shown = status;
       print(shown, true);

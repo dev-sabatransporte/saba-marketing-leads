@@ -1,8 +1,5 @@
-/** What the dev tunnel answered to a subscription check like Meta's, or `null` if nothing did. */
-export interface WebhookProbe {
-  status: number;
-  body: string;
-}
+/** What the dev tunnel answered to a subscription check like Meta's, or why nothing did. */
+export type WebhookProbe = { status: number; body: string } | { error: string };
 
 export type WebhookStatusTone = 'ok' | 'pending' | 'error';
 
@@ -21,6 +18,11 @@ export const MISSING_VERIFY_TOKEN: WebhookStatus = {
   text: 'falta WHATSAPP_VERIFY_TOKEN en apps/api/.env',
 };
 
+export const TUNNEL_NOT_CONNECTED: WebhookStatus = {
+  tone: 'pending',
+  text: 'cloudflared todavía no se conecta a Cloudflare…',
+};
+
 /** The same GET Meta sends when "Verificar y guardar" is pressed. */
 export function webhookVerificationUrl(
   webhookUrl: string,
@@ -37,23 +39,25 @@ export function webhookVerificationUrl(
 /**
  * Whether Meta can verify the webhook right now, read from what the tunnel
  * answered. Cloudflare answers 530 when no `cloudflared` is connected for the
- * hostname (a quick tunnel that lost its connection does not come back) and
- * 502 when `cloudflared` is up but nothing listens behind it.
+ * hostname and 502 when `cloudflared` is up but nothing listens behind it.
  */
 export function classifyWebhookProbe(
-  probe: WebhookProbe | null,
+  probe: WebhookProbe,
   challenge: string
 ): WebhookStatus {
-  if (!probe) {
-    return { tone: 'pending', text: 'el túnel todavía no responde…' };
+  if ('error' in probe) {
+    return {
+      tone: 'pending',
+      text: `el túnel todavía no responde (${probe.error})…`,
+    };
   }
   if (probe.status === 200 && probe.body === challenge) {
     return { tone: 'ok', text: '✓ listo para verificar en Meta' };
   }
   if (probe.status === 530) {
     return {
-      tone: 'error',
-      text: 'túnel caído: reinicia npm run dev y pega la URL nueva en Meta',
+      tone: 'pending',
+      text: 'Cloudflare todavía no ve el túnel (HTTP 530)…',
     };
   }
   if (probe.status === 502 || probe.status === 503 || probe.status === 504) {
@@ -66,4 +70,29 @@ export function classifyWebhookProbe(
     };
   }
   return { tone: 'error', text: `respuesta inesperada (HTTP ${probe.status})` };
+}
+
+/**
+ * While it is still pending, says how long it has been trying, so a stuck
+ * check does not look like a frozen screen. Past `giveUpAfterMs` it stops
+ * being "wait a bit" and asks for a restart.
+ */
+export function withProgress(
+  status: WebhookStatus,
+  attempt: number,
+  elapsedMs: number,
+  giveUpAfterMs: number
+): WebhookStatus {
+  if (status.tone !== 'pending') return status;
+  const seconds = Math.round(elapsedMs / 1000);
+  if (elapsedMs >= giveUpAfterMs) {
+    return {
+      tone: 'error',
+      text: `${status.text.replace(/…$/, '')} tras ${seconds} s: reinicia npm run dev`,
+    };
+  }
+  return {
+    tone: 'pending',
+    text: `${status.text} intento ${attempt}, ${seconds} s`,
+  };
 }
