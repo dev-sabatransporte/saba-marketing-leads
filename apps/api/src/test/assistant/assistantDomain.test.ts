@@ -5,12 +5,16 @@ import {
   withinReplyWindow,
 } from '../../modules/assistant/domain/conversation';
 import {
+  emojiCount,
+  withOneEmoji,
+  withoutEmoji,
+} from '../../modules/assistant/domain/emoji';
+import {
   GREETING_REPLY,
   greetingFor,
   introduction,
   PRICING_REPLY,
   withIntroduction,
-  withoutEmoji,
 } from '../../modules/assistant/domain/fixedReplies';
 import {
   FIXED_TEXTS,
@@ -190,6 +194,55 @@ describe('buildInstructions', () => {
 });
 
 describe('toModelTurns', () => {
+  it("leaves the introduction, and the customer's name in it, out of the assistant's turns", () => {
+    const morning = new Date('2026-10-22T13:00:00Z');
+    expect(
+      toModelTurns([
+        {
+          id: 'a',
+          source: 'customer',
+          type: 'text',
+          body: 'hola, ¿y Catia?',
+          status: null,
+        },
+        {
+          id: 'b',
+          source: 'assistant',
+          type: 'text',
+          body: withIntroduction(
+            'Catia queda en la Av. Sucre.',
+            morning,
+            'María'
+          ),
+          status: 'sent',
+        },
+        {
+          id: 'c',
+          source: 'assistant',
+          type: 'interactive',
+          body: withIntroduction('¿En qué te puedo ayudar?', morning),
+          options: ['Productos'],
+          status: 'sent',
+        },
+        {
+          id: 'd',
+          source: 'customer',
+          type: 'text',
+          body: '¿y Petare?',
+          status: null,
+        },
+      ])
+    ).toEqual([
+      { role: 'user', content: 'hola, ¿y Catia?' },
+      {
+        role: 'assistant',
+        content:
+          'Catia queda en la Av. Sucre.\n¿En qué te puedo ayudar?\n(Opciones: Productos)',
+      },
+      { role: 'user', content: '¿y Petare?' },
+    ]);
+  });
+
   it('reads the welcome the assistant sent with its options, and a tap as its title', () => {
     const welcome: ChatLine = {
       ...line('assistant', '¿En qué te puedo ayudar?', 'interactive', 'sent'),
@@ -470,6 +523,18 @@ describe('withinReplyWindow', () => {
 });
 
 describe('withMapLinks', () => {
+  it("drops the reply's own emoji when it adds the 📍 line", () => {
+    const store: Store = {
+      name: 'Catia',
+      address: null,
+      mapUrl: 'https://x',
+      publicHours: null,
+    };
+    expect(withMapLinks('¡Claro! 😊 Catia abre a las 8.', [store])).toBe(
+      '¡Claro! Catia abre a las 8.\n\n📍 Catia: https://x'
+    );
+  });
+
   const store = (name: string, mapUrl: string | null): Store => ({
     name,
     address: null,
@@ -581,6 +646,18 @@ describe('fixed replies', () => {
     );
   });
 
+  it('greets the customer by name when there is one, only there', () => {
+    expect(introduction(MORNING, 'María')).toBe(
+      'Buenos días, María, te responde el asistente virtual de Saba Transporte 🤖.'
+    );
+    expect(introduction(MORNING, null)).toBe(introduction(MORNING));
+    expect(
+      withIntroduction('Catia queda en la Av. Sucre.', MORNING, 'Juan')
+    ).toBe(
+      'Buenos días, Juan, te responde el asistente virtual de Saba Transporte 🤖. Catia queda en la Av. Sucre.'
+    );
+  });
+
   it('puts the introduction before a reply, in the same paragraph', () => {
     expect(withIntroduction('Catia queda en la Av. Sucre.', MORNING)).toBe(
       'Buenos días, te responde el asistente virtual de Saba Transporte 🤖. Catia queda en la Av. Sucre.'
@@ -594,6 +671,31 @@ describe('fixed replies', () => {
       )
     ).toBe('Me alegra haberte ayudado. Cuando quieras, me escribes por aquí');
     expect(withoutEmoji('Listo 👍🏽 ❤️')).toBe('Listo');
+  });
+});
+
+describe('emoji', () => {
+  it('counts each emoji once, skin tones and joiners included', () => {
+    expect(emojiCount('Hola')).toBe(0);
+    expect(emojiCount('Listo 👍🏽 ❤️')).toBe(2);
+    expect(emojiCount('Familia 👨‍👩‍👧')).toBe(1);
+  });
+
+  it('keeps the lines of a text when it drops its emoji', () => {
+    expect(
+      withoutEmoji('Catia queda en la Av. Sucre 😊\n\n📍 Catia: https://x')
+    ).toBe('Catia queda en la Av. Sucre\n\nCatia: https://x');
+    expect(withoutEmoji('Tenemos:\n• Horse 150 🏍️\n• Arsen 150')).toBe(
+      'Tenemos:\n• Horse 150\n• Arsen 150'
+    );
+  });
+
+  it('keeps only the first emoji of a text', () => {
+    expect(withOneEmoji('¡Claro! 😊 Sí la tenemos 🏍️ 🔥')).toBe(
+      '¡Claro! 😊 Sí la tenemos'
+    );
+    expect(withOneEmoji('Sin emoji.')).toBe('Sin emoji.');
+    expect(emojiCount(withOneEmoji('👋 hola 👍🏽\n📍 Catia'))).toBe(1);
   });
 
   it('has a fixed text for greetings and prices', () => {

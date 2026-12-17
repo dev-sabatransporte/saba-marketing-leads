@@ -1,4 +1,5 @@
 import type { ChatLine } from '../../../domain/conversation';
+import type { CustomerNameSources } from '../../../domain/customerName';
 import type { HandoffReason } from '../../../domain/handoff';
 
 export interface ChannelChat {
@@ -17,6 +18,8 @@ export interface ChannelChat {
   openedAt: Date;
   /** A person paused the assistant in this chat until it is resolved. */
   assistantPaused: boolean;
+  /** Where the customer's name may come from; only the introduction uses it. */
+  customer: CustomerNameSources;
   /** The most recent ones, in chronological order. */
   messages: ChatLine[];
 }

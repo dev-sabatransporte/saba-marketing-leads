@@ -42,6 +42,12 @@ export class WhatsAppAssistantChannel implements AssistantChannelPort {
         await this.chats.assistantRepliedSinceOpened(conversationId),
       openedAt: conversation.openedAt,
       assistantPaused: conversation.assistantPausedAt !== null,
+      // No chat gets linked yet (`saba_profile_id` is for a future manual
+      // link), and Saba has no service-key lookup of a customer's name.
+      customer: {
+        sabaFullName: null,
+        profileName: conversation.contact.profileName,
+      },
       messages: await this.chats.listMessages(conversationId, historyLimit),
     };
   }

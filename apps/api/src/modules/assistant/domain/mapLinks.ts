@@ -1,3 +1,4 @@
+import { withoutEmoji } from './emoji';
 import type { Store } from './instructions';
 import { escapeRegExp, foldText } from './text';
 
@@ -31,10 +32,11 @@ function namedStores(text: string, stores: Store[]): Store[] {
  * Appends the map link of the store the reply is about. The model never sees
  * or writes the URLs: copied by hand they cost output and come out altered.
  * Naming several means the customer has not picked one yet, so no links.
+ * The 📍 is the message's one emoji: the reply's own goes.
  */
 export function withMapLinks(text: string, stores: Store[] | null): string {
   const named = namedStores(text, stores ?? []);
   const [store] = named;
   if (named.length !== 1 || !store?.mapUrl) return text;
-  return `${text}\n\n📍 ${store.name}: ${store.mapUrl}`;
+  return `${withoutEmoji(text)}\n\n📍 ${store.name}: ${store.mapUrl}`;
 }
