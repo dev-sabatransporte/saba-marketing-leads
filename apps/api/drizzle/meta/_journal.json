@@ -64,6 +64,13 @@
       "when": 1792698331173,
       "tag": "0008_assistant_pending_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797518005937,
+      "tag": "0009_assistant_run_fixed_text",
+      "breakpoints": true
     }
   ]
 }
