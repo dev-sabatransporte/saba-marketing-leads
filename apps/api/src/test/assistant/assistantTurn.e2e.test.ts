@@ -14,6 +14,7 @@ import { BusModule } from '../../bus.module';
 import { DrizzleModule } from '../../infrastructure/database/drizzle.module';
 import { ErrorsModule } from '../../infrastructure/errors/ErrorsModule';
 import { LoggingModule } from '../../infrastructure/logging/LoggingModule';
+import type { GetWeeklySummaryPort } from '../../modules/assistant/application/ports/in/GetWeeklySummaryPort';
 import type { ReplyToDueChatsPort } from '../../modules/assistant/application/ports/in/ReplyToDueChatsPort';
 import type {
   AssistantModelPort,
@@ -148,6 +149,19 @@ function customerMessage(
     ],
   };
 }
+
+/** The customer taps a button of a message the assistant sent. */
+const tapMessage = (
+  id: string,
+  title: string,
+  wamid = 'wamid.TAP',
+  secondsLater = 0
+) =>
+  customerMessage(wamid, {
+    type: 'interactive',
+    interactive: { type: 'button_reply', button_reply: { id, title } },
+    timestamp: String(CUSTOMER_SENT_AT + secondsLater),
+  });
 
 const textMessage = (body: string, wamid = 'wamid.IN1', secondsLater = 0) =>
   customerMessage(wamid, {
@@ -740,6 +754,78 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     });
   });
 
+  describe('taps', () => {
+    it('hands over with customer_requested on "Hablar con asesor", without the model', async () => {
+      await turnOn();
+
+      await receive(tapMessage('welcome_advisor', 'Hablar con asesor'));
+      await expectHandoff('customer_requested');
+
+      expect(reply).not.toHaveBeenCalled();
+      const [tap] = await getTestDb()
+        .select()
+        .from(whatsappMessages)
+        .where(eq(whatsappMessages.source, 'customer'));
+      expect(tap).toMatchObject({
+        type: 'interactive',
+        body: 'Hablar con asesor',
+        replyId: 'welcome_advisor',
+      });
+    });
+
+    it('takes "hablar con asesor" written as is like the tap', async () => {
+      await turnOn();
+
+      await receive(textMessage('hablar con asesor'));
+      await expectHandoff('customer_requested');
+
+      expect(reply).not.toHaveBeenCalled();
+    });
+
+    it('passes "Productos" to the model as text instead of handing it over as non_text', async () => {
+      await turnOn();
+
+      await receive(tapMessage('welcome_products', 'Productos'));
+      const run = await waitForRun();
+
+      expect(run).toMatchObject({ outcome: 'answered', reason: null });
+      expect(reply.mock.calls[0]?.[0].turns).toEqual([
+        { role: 'user', content: 'Productos' },
+      ]);
+      expect(await conversation()).toMatchObject({ handoffReason: null });
+    });
+
+    it('counts the replies to taps in the weekly summary', async () => {
+      await turnOn();
+
+      await receive(tapMessage('welcome_advisor', 'Hablar con asesor'));
+      await waitForRun();
+
+      const summary = await app
+        .get<GetWeeklySummaryPort>(ASSISTANT_TOKENS.GetWeeklySummary)
+        .execute();
+      expect(summary).toMatchObject({ conversations: 1 });
+      expect(summary.handoffsByReason.customer_requested).toBe(1);
+    });
+
+    it('stays silent on a tap while a person has the chat', async () => {
+      const id = await chatStarted();
+      await getTestDb()
+        .update(whatsappConversations)
+        .set({ assignedTo: '11111111-1111-1111-1111-111111111111' })
+        .where(eq(whatsappConversations.id, id));
+
+      await receive(
+        tapMessage('welcome_advisor', 'Hablar con asesor', 'wamid.TAP', 120)
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(sendText).not.toHaveBeenCalled();
+      expect(await conversation()).toMatchObject({ handoffReason: null });
+    });
+  });
+
   it('stays silent after handing over, even if the customer keeps writing', async () => {
     await turnOn();
     reply.mockResolvedValue({
@@ -1267,6 +1353,23 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(reply).not.toHaveBeenCalled();
+      expect(sendText).not.toHaveBeenCalled();
+      expect(await conversation()).toMatchObject({
+        handoffRequestedAt: null,
+        handoffReason: null,
+      });
+      expect(await runs()).toHaveLength(3);
+    });
+
+    it("stays silent on a tap once the day's limit is reached", async () => {
+      await getTestDb()
+        .insert(assistantSettings)
+        .values({ enabled: true, dailyReplyLimit: 3 });
+      await repliesElsewhere(3, now);
+
+      await receive(tapMessage('welcome_advisor', 'Hablar con asesor'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
       expect(sendText).not.toHaveBeenCalled();
       expect(await conversation()).toMatchObject({
         handoffRequestedAt: null,

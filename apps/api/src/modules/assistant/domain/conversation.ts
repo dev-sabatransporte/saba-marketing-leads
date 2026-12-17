@@ -19,6 +19,8 @@ export interface ChatLine {
   status: string | null;
   /** Buttons or list rows offered with an outbound message (type `interactive`). */
   options?: string[] | null;
+  /** The id of the button or list row the customer tapped (type `interactive`). */
+  replyId?: string | null;
 }
 
 /** What the model reads of a line: an assistant message with buttons says which. */
@@ -27,9 +29,18 @@ function contentOf({ body, options }: ChatLine): string {
   return options?.length ? `${text}\n(Opciones: ${options.join(', ')})` : text;
 }
 
-/** Text, or the assistant's own message with buttons; a customer's tap is not yet read. */
-function isReadable({ type, source }: ChatLine): boolean {
-  return type === 'text' || (type === 'interactive' && source === 'assistant');
+/** A customer's tap on a button or list row: it reads as the option's title. */
+export function isTap({ type, source, replyId }: ChatLine): boolean {
+  return type === 'interactive' && source === 'customer' && !!replyId;
+}
+
+/** Text, the assistant's own message with buttons, or a customer's tap. */
+function isReadable(line: ChatLine): boolean {
+  return (
+    line.type === 'text' ||
+    (line.type === 'interactive' && line.source === 'assistant') ||
+    isTap(line)
+  );
 }
 
 export interface ModelTurn {
