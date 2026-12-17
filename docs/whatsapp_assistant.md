@@ -22,7 +22,7 @@ Solo de tres temas:
 - **Muestra "escribiendo…"** en WhatsApp mientras prepara la respuesta.
 - **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas: "Buenos días / Buenas tardes / Buenas noches, te responde el asistente virtual de Saba Transporte 🤖."
 - **Responde directo al dato**, en español, en un mensaje corto y sin formato.
-- **Lista con viñetas** cuando nombra 2 o más productos o sedes: una frase corta de entrada y después uno por línea con "• ", nunca todos en un mismo párrafo. Con "Respuestas simples" la lista cuenta como una frase.
+- **Lista con viñetas** cuando nombra 2 o más productos o sedes: una frase corta de entrada y después uno por línea con "• ", nunca todos en un mismo párrafo. Como mucho 5 líneas, solo nombre y categoría: una lista más larga no cabe en el tope de "Respuestas simples" y la respuesta se cortaría. Con "Respuestas simples" la lista cuenta como una frase.
 
 ### Textos fijos (no consumen tokens)
 

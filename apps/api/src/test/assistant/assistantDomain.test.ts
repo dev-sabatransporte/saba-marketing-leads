@@ -156,6 +156,9 @@ describe('buildInstructions', () => {
       expect(text).toContain(
         'Cuando nombres 2 o más productos o sedes, escribe una frase corta de entrada y después uno por línea, empezando cada línea con "• "'
       );
+      expect(text).toContain(
+        'Como mucho 5 líneas, cada una solo con el nombre y su categoría entre paréntesis'
+      );
     }
   );
 
