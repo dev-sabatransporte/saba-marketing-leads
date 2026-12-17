@@ -17,3 +17,22 @@ export function shouldOpenTunnel(
 export function whatsAppWebhookUrl(tunnelUrl: string): string {
   return `${tunnelUrl}/api/v1/whatsapp/webhook`;
 }
+
+/**
+ * `cloudflared` prints the URL before it reaches Cloudflare: the tunnel only
+ * carries traffic once a connection is registered. `null` if the line says
+ * neither.
+ */
+export function tunnelConnectionEvent(
+  line: string
+): 'connected' | 'disconnected' | null {
+  if (/\bRegistered tunnel connection/.test(line)) return 'connected';
+  if (
+    /Unregistered tunnel connection|Connection terminated|Serve tunnel error/i.test(
+      line
+    )
+  ) {
+    return 'disconnected';
+  }
+  return null;
+}
