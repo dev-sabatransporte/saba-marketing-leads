@@ -62,6 +62,14 @@ El cliente puede **tocar** un botón o una fila de lista. El webhook guarda el *
 - Un toque es un mensaje más: espera a que el cliente termine de escribir, le aplican los límites diarios y el silencio cuando una persona tiene el chat, y sus respuestas cuentan en el resumen semanal.
 - **En el panel** se ve como "👆 Hablar con asesor", también en la vista previa de la lista de chats.
 
+### Botón "Hablar con asesor"
+
+Ajuste del panel (encendido por defecto) para controlar la carga del equipo. Apagado:
+
+- La bienvenida lleva **dos** botones, "Productos" y "Sedes y horarios", y si WhatsApp los rechaza la línea de respaldo es "Escríbeme *Productos* o *Sedes y horarios*".
+- La opción desaparece de todos los botones y listas del asistente. Los botones de motos parecidas y de precios, cuando existan, respetan este ajuste.
+- **Pedir un asesor escribiendo sigue traspasando**, con "el cliente lo pide": tanto "hablar con asesor" tal cual (sin llamar al modelo) como cualquier otra frase ("quiero hablar con un asesor"), que decide el modelo. Un toque en una bienvenida vieja que aún tenía el botón también traspasa.
+
 ### "Respuestas simples"
 
 Ajuste del panel (encendido por defecto): respuestas de 1 o 2 frases, sin listas largas y sin repetir datos ya dados, con un tope bajo de salida para gastar menos.
@@ -117,6 +125,7 @@ Editable con el permiso `assistant:manage`. Cada ajuste muestra quién lo cambi�
 | "Espera (segundos)" | 8 |
 | "Espera máxima (segundos)" | 30 |
 | "Respuestas simples" | Encendido |
+| Botón "Hablar con asesor" | Encendido |
 
 ### Resumen semanal
 
