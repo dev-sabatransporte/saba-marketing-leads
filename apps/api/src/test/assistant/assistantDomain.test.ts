@@ -143,13 +143,32 @@ describe('buildInstructions', () => {
   });
 
   it.each([PLAIN, SIMPLE])(
-    'forbids greeting, introducing itself and small talk, and never asks it to introduce itself (%o)',
+    'forbids greeting, introducing itself and the name, and never asks it to introduce itself (%o)',
     (setting) => {
       const text = buildInstructions(null, setting);
-      expect(text).toMatch(/no saludes, no te presentes/i);
-      expect(text).toMatch(/charla/);
+      expect(text).toMatch(/no saludes ni te presentes/i);
+      expect(text).toContain('No uses el nombre del cliente');
       expect(text).not.toMatch(/presént/i);
       expect(text).not.toMatch(/con amabilidad/i);
+    }
+  );
+
+  it.each([PLAIN, SIMPLE])(
+    'allows a courtesy of up to 5 words only next to a question, without asking back (%o)',
+    (setting) => {
+      const text = buildInstructions(null, setting);
+      expect(text).toMatch(/hasta 5 palabras/);
+      expect(text).toMatch(/sin devolver la pregunta/);
+      expect(text).not.toMatch(/no contestes la charla/i);
+    }
+  );
+
+  it.each([PLAIN, SIMPLE])(
+    'asks for "tú" and at most one emoji (%o)',
+    (setting) => {
+      const text = buildInstructions(null, setting);
+      expect(text).toMatch(/tutea/i);
+      expect(text).toMatch(/a lo sumo un emoji/i);
     }
   );
 
