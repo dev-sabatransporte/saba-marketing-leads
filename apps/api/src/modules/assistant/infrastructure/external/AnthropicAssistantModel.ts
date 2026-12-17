@@ -65,7 +65,7 @@ const NO_INPUT = {
 const GREETING_ONLY = {
   name: 'greeting_only',
   description:
-    'Los mensajes del cliente son solo un saludo o una presentación, sin ninguna pregunta. El sistema le responde con un texto fijo: no escribas nada.',
+    'Los mensajes del cliente son solo un saludo o una presentación, o piden información o ayuda sin nombrar un tema (una moto, una marca, una sede, un horario o precios). El sistema le responde con una bienvenida con opciones: no escribas nada.',
   input_schema: NO_INPUT,
   strict: true,
 };
