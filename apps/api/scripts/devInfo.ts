@@ -60,7 +60,16 @@ function openTunnel(): Promise<string | undefined> {
   return new Promise((done) => {
     const tunnel = spawn(
       'cloudflared',
-      ['tunnel', '--no-autoupdate', '--url', `http://localhost:${port}`],
+      // QUIC (UDP 7844) is blocked on many office and home networks, and
+      // there cloudflared hands out the URL but never connects.
+      [
+        'tunnel',
+        '--no-autoupdate',
+        '--protocol',
+        'http2',
+        '--url',
+        `http://localhost:${port}`,
+      ],
       { stdio: ['ignore', 'pipe', 'pipe'] }
     );
     let settled = false;
