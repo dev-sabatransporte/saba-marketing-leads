@@ -252,6 +252,72 @@ describe('ChatsPage', () => {
     expect(within(thread).queryByText(/no se puede mostrar/i)).toBeNull();
   });
 
+  it('shows the customer tapping an option as "👆 [option]"', async () => {
+    server.use(
+      http.get(`${base}/:id/messages`, () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            {
+              id: 'w2',
+              direction: 'inbound',
+              source: 'customer',
+              type: 'interactive',
+              body: 'Hablar con asesor',
+              status: null,
+              errorDetail: null,
+              hasMedia: false,
+              options: null,
+              waTimestamp: '2026-10-07T15:01:00.000Z',
+            },
+          ],
+        })
+      )
+    );
+    const user = userEvent.setup();
+    render(<ChatsPage />);
+    await user.click(await screen.findByRole('button', { name: /Ana Pérez/ }));
+
+    const thread = await screen.findByRole('list', { name: 'Mensajes' });
+    expect(
+      await within(thread).findByText('👆 Hablar con asesor')
+    ).toBeInTheDocument();
+    expect(within(thread).queryByText(/ver en el celular/i)).toBeNull();
+  });
+
+  it('keeps the notice for an interactive reply without text', async () => {
+    server.use(
+      http.get(`${base}/:id/messages`, () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            {
+              id: 'w3',
+              direction: 'inbound',
+              source: 'customer',
+              type: 'interactive',
+              body: null,
+              status: null,
+              errorDetail: null,
+              hasMedia: false,
+              options: null,
+              waTimestamp: '2026-10-07T15:02:00.000Z',
+            },
+          ],
+        })
+      )
+    );
+    const user = userEvent.setup();
+    render(<ChatsPage />);
+    await user.click(await screen.findByRole('button', { name: /Ana Pérez/ }));
+
+    const thread = await screen.findByRole('list', { name: 'Mensajes' });
+    expect(
+      await within(thread).findByText(/ver en el celular/i)
+    ).toBeInTheDocument();
+    expect(within(thread).queryByText(/👆/)).toBeNull();
+  });
+
   it('labels the messages the assistant sent', async () => {
     server.use(
       http.get(`${base}/:id/messages`, () =>

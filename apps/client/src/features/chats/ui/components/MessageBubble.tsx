@@ -2,7 +2,9 @@ import { cn } from '@repo/ui/lib/utils';
 import { Check, CheckCheck, CircleAlert, Clock } from 'lucide-react';
 import React from 'react';
 import {
+  bodyText,
   formatTime,
+  isTap,
   type Message,
   type MessageStatus,
   mediaShape,
@@ -36,8 +38,11 @@ export function MessageBubble({
   const outbound = message.direction === 'outbound';
   const shape = mediaShape(message);
   const options = optionsLabel(message.options);
-  // The text of a message with buttons is shown as text, with its options below.
-  const notice = shape || options ? null : noticeWithoutText(message.type);
+  // The text of a message with buttons is shown as text, with its options
+  // below; a tap is shown as the option chosen.
+  const notice =
+    shape || options || isTap(message) ? null : noticeWithoutText(message.type);
+  const body = bodyText(message);
   const status = message.status ? STATUSES[message.status] : null;
   const source = SOURCES[message.source];
   const fromAssistant = message.source === 'assistant';
@@ -63,9 +68,7 @@ export function MessageBubble({
           />
         )}
         {notice && <p className="italic opacity-80">{notice}</p>}
-        {message.body && (
-          <p className="whitespace-pre-wrap break-words">{message.body}</p>
-        )}
+        {body && <p className="whitespace-pre-wrap break-words">{body}</p>}
         {options && <p className="mt-1 text-xs opacity-80">{options}</p>}
         <p className="mt-1 flex items-center justify-end gap-1 text-xs opacity-70">
           {fromAssistant && (
