@@ -183,6 +183,19 @@ describe('WhatsAppAssistantChannel (against Postgres)', () => {
     });
   });
 
+  it('says when the chat was opened or last reopened', async () => {
+    const conversationId = await createChat(TEN_MINUTES_AGO);
+    expect((await channel().read(conversationId, 20))?.openedAt).toEqual(
+      TEN_MINUTES_AGO
+    );
+
+    await getTestDb()
+      .update(whatsappConversations)
+      .set({ openedAt: NOW })
+      .where(eq(whatsappConversations.id, conversationId));
+    expect((await channel().read(conversationId, 20))?.openedAt).toEqual(NOW);
+  });
+
   it('forgets a person reply from before the chat was reopened', async () => {
     const conversationId = await createChat(TEN_MINUTES_AGO);
     await getTestDb().insert(whatsappMessages).values({

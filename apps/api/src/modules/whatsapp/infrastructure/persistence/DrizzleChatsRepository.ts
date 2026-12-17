@@ -41,6 +41,7 @@ const conversationColumns = {
   handoffRequestedAt: whatsappConversations.handoffRequestedAt,
   assignedTo: whatsappConversations.assignedTo,
   assistantPausedAt: whatsappConversations.assistantPausedAt,
+  openedAt: whatsappConversations.openedAt,
 };
 
 const messageColumns = {
@@ -65,6 +66,7 @@ function toConversation(row: {
   handoffRequestedAt: Date | null;
   assignedTo: string | null;
   assistantPausedAt: Date | null;
+  openedAt: Date;
   contactId: string;
   waId: string | null;
   profileName: string | null;
@@ -86,6 +88,7 @@ function toConversation(row: {
     handoffRequestedAt: row.handoffRequestedAt,
     assignedTo: row.assignedTo,
     assistantPausedAt: row.assistantPausedAt,
+    openedAt: row.openedAt,
   };
 }
 

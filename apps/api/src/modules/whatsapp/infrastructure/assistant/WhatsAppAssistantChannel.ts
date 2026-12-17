@@ -37,6 +37,7 @@ export class WhatsAppAssistantChannel implements AssistantChannelPort {
       personReplied: await this.chats.personRepliedSinceOpened(conversationId),
       assistantRepliedSinceOpened:
         await this.chats.assistantRepliedSinceOpened(conversationId),
+      openedAt: conversation.openedAt,
       assistantPaused: conversation.assistantPausedAt !== null,
       messages: await this.chats.listMessages(conversationId, historyLimit),
     };
