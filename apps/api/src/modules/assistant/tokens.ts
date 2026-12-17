@@ -1,6 +1,7 @@
 export const ASSISTANT_TOKENS = {
   Config: Symbol('AssistantConfig'),
   Clock: Symbol('AssistantClockPort'),
+  Random: Symbol('AssistantRandomPort'),
   Logger: Symbol('AssistantLogger'),
   Model: Symbol('AssistantModelPort'),
   Stores: Symbol('StoresSourcePort'),

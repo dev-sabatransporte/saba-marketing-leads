@@ -18,6 +18,7 @@ import { AssistantRunsPurger } from './infrastructure/bus/AssistantRunsPurger';
 import { AnthropicAssistantModel } from './infrastructure/external/AnthropicAssistantModel';
 import { HttpSabaAssistantProducts } from './infrastructure/external/HttpSabaAssistantProducts';
 import { HttpSabaAssistantStores } from './infrastructure/external/HttpSabaAssistantStores';
+import { MathRandom } from './infrastructure/external/MathRandom';
 import { SystemClock } from './infrastructure/external/SystemClock';
 import { DrizzleAssistantRunsRepository } from './infrastructure/persistence/DrizzleAssistantRunsRepository';
 import { DrizzleAssistantSettingsRepository } from './infrastructure/persistence/DrizzleAssistantSettingsRepository';
@@ -42,6 +43,7 @@ import { ASSISTANT_TOKENS } from './tokens';
       useFactory: () => loadAssistantConfig(),
     },
     { provide: ASSISTANT_TOKENS.Clock, useClass: SystemClock },
+    { provide: ASSISTANT_TOKENS.Random, useClass: MathRandom },
     { provide: ASSISTANT_TOKENS.Logger, useExisting: StructuredLogger },
     { provide: ASSISTANT_TOKENS.Model, useClass: AnthropicAssistantModel },
     { provide: ASSISTANT_TOKENS.Stores, useClass: HttpSabaAssistantStores },

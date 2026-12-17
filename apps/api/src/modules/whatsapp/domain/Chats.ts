@@ -20,6 +20,8 @@ export interface ConversationSummary {
   /** A Saba `profiles` id; `null` while nobody took the chat. */
   assignedTo: string | null;
   assistantPausedAt: Date | null;
+  /** When the customer opened or last reopened the chat. */
+  openedAt: Date;
 }
 
 export interface ChatMessage {

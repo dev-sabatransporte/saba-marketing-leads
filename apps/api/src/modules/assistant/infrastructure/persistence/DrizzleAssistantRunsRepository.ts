@@ -20,9 +20,23 @@ import type {
   MessageExplanation,
   NewAssistantRun,
 } from '../../domain/AssistantRun';
+import {
+  FIXED_TEXTS,
+  type FixedText,
+  type FixedTextChoice,
+} from '../../domain/fixedTexts';
 import { isHandoffReason } from '../../domain/handoff';
 import type { RunsTally } from '../../domain/weeklySummary';
 import { assistantRuns } from './assistant.schema';
+
+/** A text the code no longer has is left out rather than mislabelled. */
+function toFixedTextChoice(
+  text: string | null,
+  variant: number | null
+): FixedTextChoice | null {
+  const known = FIXED_TEXTS.find((fixed) => fixed === text);
+  return known && variant !== null ? { text: known, variant } : null;
+}
 
 @Injectable()
 export class DrizzleAssistantRunsRepository
@@ -44,6 +58,8 @@ export class DrizzleAssistantRunsRepository
       cacheReadTokens: run.usage?.cacheReadTokens ?? null,
       cacheWriteTokens: run.usage?.cacheWriteTokens ?? null,
       toolCalls: run.toolCalls,
+      fixedText: run.fixedText?.text ?? null,
+      fixedTextVariant: run.fixedText?.variant ?? null,
       latencyMs: run.latencyMs,
       createdAt: run.createdAt,
     });
@@ -71,6 +87,30 @@ export class DrizzleAssistantRunsRepository
     return row?.replies ?? 0;
   }
 
+  async lastFixedTextVariant({
+    conversationId,
+    text,
+    since,
+  }: {
+    conversationId: string;
+    text: FixedText;
+    since: Date;
+  }): Promise<number | null> {
+    const [row] = await this.db
+      .select({ variant: assistantRuns.fixedTextVariant })
+      .from(assistantRuns)
+      .where(
+        and(
+          eq(assistantRuns.conversationId, conversationId),
+          eq(assistantRuns.fixedText, text),
+          gte(assistantRuns.createdAt, since)
+        )
+      )
+      .orderBy(desc(assistantRuns.createdAt))
+      .limit(1);
+    return row?.variant ?? null;
+  }
+
   async explainSentMessage(
     messageId: string
   ): Promise<MessageExplanation | null> {
@@ -79,6 +119,8 @@ export class DrizzleAssistantRunsRepository
         outcome: assistantRuns.outcome,
         reason: assistantRuns.reason,
         toolCalls: assistantRuns.toolCalls,
+        fixedText: assistantRuns.fixedText,
+        fixedTextVariant: assistantRuns.fixedTextVariant,
       })
       .from(assistantRuns)
       .where(eq(assistantRuns.sentMessageId, messageId))
@@ -86,13 +128,17 @@ export class DrizzleAssistantRunsRepository
       .limit(1);
     if (!row) return null;
     const { toolCalls } = row;
-    if (row.outcome === 'answered') return { outcome: 'answered', toolCalls };
+    const fixedText = toFixedTextChoice(row.fixedText, row.fixedTextVariant);
+    if (row.outcome === 'answered') {
+      return { outcome: 'answered', toolCalls, fixedText };
+    }
     // Only answers and handoffs send a message; a reason outside the list
     // would be an old row, shown as the generic one.
     return {
       outcome: 'handoff',
       reason: isHandoffReason(row.reason) ? row.reason : 'error',
       toolCalls,
+      fixedText,
     };
   }
 

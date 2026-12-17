@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   findQuickTunnelUrl,
   shouldOpenTunnel,
+  tunnelConnectionEvent,
   whatsAppWebhookUrl,
 } from '../../infrastructure/bootstrap/tunnelUrl';
 
@@ -40,5 +41,34 @@ describe('whatsAppWebhookUrl', () => {
     expect(whatsAppWebhookUrl('https://a-b.trycloudflare.com')).toBe(
       'https://a-b.trycloudflare.com/api/v1/whatsapp/webhook'
     );
+  });
+});
+
+describe('tunnelConnectionEvent', () => {
+  it('sees when the tunnel reaches Cloudflare', () => {
+    expect(
+      tunnelConnectionEvent(
+        '2026-12-17T15:14:43Z INF Registered tunnel connection connIndex=0 location=ord14 protocol=http2'
+      )
+    ).toBe('connected');
+  });
+
+  it('sees when it loses that connection', () => {
+    expect(
+      tunnelConnectionEvent(
+        '2026-12-17T15:20:00Z INF Unregistered tunnel connection connIndex=0'
+      )
+    ).toBe('disconnected');
+    expect(
+      tunnelConnectionEvent(
+        '2026-12-17T15:20:00Z ERR Serve tunnel error error="timeout: no recent network activity"'
+      )
+    ).toBe('disconnected');
+  });
+
+  it('ignores everything else cloudflared logs', () => {
+    expect(
+      tunnelConnectionEvent('INF Starting metrics server on 127.0.0.1:20241')
+    ).toBeNull();
   });
 });

@@ -72,6 +72,10 @@ export const assistantRuns = pgTable(
     cacheWriteTokens: integer('cache_write_tokens'),
     // What it searched and how many results came back, for the "¿por qué?".
     toolCalls: jsonb('tool_calls').$type<ToolCall[]>().notNull().default([]),
+    // The fixed text sent and its variation (from 1): "¿por qué?" shows it, and
+    // the next one of the same text in the chat avoids repeating it.
+    fixedText: text('fixed_text'),
+    fixedTextVariant: integer('fixed_text_variant'),
     latencyMs: integer('latency_ms').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -87,6 +91,10 @@ export const assistantRuns = pgTable(
       table.createdAt.desc()
     ),
     index('assistant_runs_created_idx').on(table.createdAt),
+    check(
+      'assistant_runs_fixed_text_check',
+      sql`(${table.fixedText} IS NULL) = (${table.fixedTextVariant} IS NULL)`
+    ),
   ]
 );
 

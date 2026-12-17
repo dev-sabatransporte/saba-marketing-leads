@@ -12,6 +12,8 @@ export interface AssistantChat {
   personReplied: boolean;
   /** The assistant answered since the chat was (re)opened, so it introduced itself already. */
   assistantRepliedSinceOpened: boolean;
+  /** When the customer opened or last reopened the chat. */
+  openedAt: Date;
   /** A person paused the assistant in this chat. */
   assistantPaused: boolean;
   /** The most recent ones, in chronological order. */

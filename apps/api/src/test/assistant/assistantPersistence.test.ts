@@ -101,6 +101,7 @@ describe('assistant persistence (against Postgres)', () => {
         { tool: 'search_products', query: 'bera 150', resultCount: 2 },
         { tool: 'search_products', query: 'bera', resultCount: null },
       ],
+      fixedText: null,
       latencyMs: 1500,
       createdAt: new Date('2026-10-21T15:00:00Z'),
     });
@@ -144,6 +145,7 @@ describe('assistant persistence (against Postgres)', () => {
         model: null,
         usage: null,
         toolCalls: [],
+        fixedText: null,
         latencyMs: 10,
         createdAt: new Date(createdAt),
       });
@@ -157,5 +159,72 @@ describe('assistant persistence (against Postgres)', () => {
     const since = new Date('2026-10-21T10:00:00Z');
     expect(await runs.countReplies({ since })).toBe(3);
     expect(await runs.countReplies({ since, conversationId: mine })).toBe(2);
+  });
+
+  it('finds the last variation of a fixed text a chat got since a moment', async () => {
+    const runs = new DrizzleAssistantRunsRepository(getTestDb());
+    const mine = crypto.randomUUID();
+    const other = crypto.randomUUID();
+    const sent = (
+      conversationId: string,
+      fixedText: { text: 'closing' | 'handoff_notice'; variant: number } | null,
+      createdAt: string
+    ) =>
+      runs.record({
+        conversationId,
+        inboundMessageIds: [crypto.randomUUID()],
+        sentMessageId: crypto.randomUUID(),
+        outcome: 'answered',
+        reason: null,
+        errorDetail: null,
+        model: null,
+        usage: null,
+        toolCalls: [],
+        fixedText,
+        latencyMs: 10,
+        createdAt: new Date(createdAt),
+      });
+    await sent(mine, { text: 'closing', variant: 3 }, '2026-10-21T09:00:00Z');
+    await sent(mine, { text: 'closing', variant: 1 }, '2026-10-21T11:00:00Z');
+    await sent(mine, { text: 'closing', variant: 2 }, '2026-10-21T12:00:00Z');
+    await sent(
+      mine,
+      { text: 'handoff_notice', variant: 1 },
+      '2026-10-21T13:00:00Z'
+    );
+    await sent(mine, null, '2026-10-21T14:00:00Z');
+    await sent(other, { text: 'closing', variant: 3 }, '2026-10-21T15:00:00Z');
+
+    const last = (since: string, text: 'closing' | 'pricing' = 'closing') =>
+      runs.lastFixedTextVariant({
+        conversationId: mine,
+        text,
+        since: new Date(since),
+      });
+    expect(await last('2026-10-21T10:00:00Z')).toBe(2);
+    // Reopened after it: the count starts again.
+    expect(await last('2026-10-21T12:30:00Z')).toBeNull();
+    expect(await last('2026-10-21T10:00:00Z', 'pricing')).toBeNull();
+
+    const [stored] = await getTestDb()
+      .select({
+        fixedText: assistantRuns.fixedText,
+        fixedTextVariant: assistantRuns.fixedTextVariant,
+      })
+      .from(assistantRuns)
+      .limit(1);
+    expect(stored).toEqual({ fixedText: 'closing', fixedTextVariant: 3 });
+  });
+
+  it('never stores a fixed text without its variation', async () => {
+    await expect(
+      getTestDb().insert(assistantRuns).values({
+        conversationId: crypto.randomUUID(),
+        inboundMessageIds: [],
+        outcome: 'answered',
+        latencyMs: 1,
+        fixedText: 'closing',
+      })
+    ).rejects.toThrow();
   });
 });

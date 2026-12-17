@@ -4,6 +4,7 @@ import { Skeleton } from '@repo/ui/components/skeleton';
 import React from 'react';
 import { useMessageExplanation } from '../../application/queries/useMessageExplanation.query';
 import {
+  fixedTextLabel,
   outcomeLabel,
   resultsLabel,
 } from '../../domain/messageExplanation.model';
@@ -36,11 +37,13 @@ export function MessageExplanation({
             </ul>
           ) : (
             // Stores and hours travel in its instructions, not as a search:
-            // an answer without searches could only use them.
-            !data.handoffReason && (
+            // an answer of its own without searches could only use them.
+            !data.handoffReason &&
+            !data.fixedText && (
               <p>Usó la información de sedes y horarios que tiene cargada.</p>
             )
           )}
+          {data.fixedText && <p>{fixedTextLabel(data.fixedText)}</p>}
           <p className="font-medium">{outcomeLabel(data)}</p>
         </div>
       )}

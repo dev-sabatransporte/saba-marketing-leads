@@ -1,4 +1,5 @@
 import { ASSISTANT_HANDOFF_REASONS } from '@repo/schemas';
+import { type FixedText, variantsOf } from './fixedTexts';
 
 /** Why the assistant hands a chat to a person (stored with the chat and the run). */
 export const HANDOFF_REASONS = ASSISTANT_HANDOFF_REASONS;
@@ -20,24 +21,29 @@ export const MODEL_HANDOFF_REASONS = [
 ] as const satisfies readonly HandoffReason[];
 export type ModelHandoffReason = (typeof MODEL_HANDOFF_REASONS)[number];
 
-/** Fixed text, not the model's: the customer never sees a technical detail. */
-export const HANDOFF_NOTICE =
-  'Te paso con un asesor de Saba, en breve te escribe por aquí.';
-
-const OUT_OF_STOCK_NOTICE =
-  'Ese modelo sí lo manejamos, pero ahora mismo no tenemos stock. Te paso con un asesor de Saba, en breve te escribe por aquí.';
-
-/** What the customer reads when the chat goes to a person. */
-export function handoffNotice(reason: HandoffReason): string {
-  return reason === 'out_of_stock' ? OUT_OF_STOCK_NOTICE : HANDOFF_NOTICE;
+/**
+ * What the customer reads when the chat goes to a person: a fixed text, not
+ * the model's, so they never see a technical detail.
+ */
+export function handoffNoticeFor(reason: HandoffReason): FixedText {
+  return reason === 'out_of_stock' ? 'out_of_stock_notice' : 'handoff_notice';
 }
 
-/** Also with the introduction in front, as the first reply of a chat. */
+// Wordings no longer sent but still in the history of old chats. Rewording
+// a notice means moving its old text here, or old chats stop being cut at it.
+const OLD_NOTICES = [
+  'Te paso con un asesor de Saba, en breve te escribe por aquí.',
+  'Ese modelo sí lo manejamos, pero ahora mismo no tenemos stock. Te paso con un asesor de Saba, en breve te escribe por aquí.',
+];
+const NOTICES = [
+  ...variantsOf('handoff_notice'),
+  ...variantsOf('out_of_stock_notice'),
+  ...OLD_NOTICES,
+];
+
+/** Any variation, also with the introduction in front (the first reply of a chat). */
 export function isHandoffNotice(body: string | null): boolean {
-  return (
-    !!body &&
-    (body.endsWith(HANDOFF_NOTICE) || body.endsWith(OUT_OF_STOCK_NOTICE))
-  );
+  return !!body && NOTICES.some((notice) => body.endsWith(notice));
 }
 
 // A currency sign or name, or a number next to a payment word. Plain numbers

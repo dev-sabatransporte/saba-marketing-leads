@@ -5,8 +5,6 @@ import {
   withinReplyWindow,
 } from '../../modules/assistant/domain/conversation';
 import {
-  CLOSING_REPLY,
-  fixedReplyText,
   GREETING_REPLY,
   greetingFor,
   introduction,
@@ -14,8 +12,14 @@ import {
   withIntroduction,
 } from '../../modules/assistant/domain/fixedReplies';
 import {
-  HANDOFF_NOTICE,
-  handoffNotice,
+  FIXED_TEXTS,
+  pickVariant,
+  variantsOf,
+  wordingOf,
+} from '../../modules/assistant/domain/fixedTexts';
+import {
+  handoffNoticeFor,
+  isHandoffNotice,
   mentionsAnAmount,
 } from '../../modules/assistant/domain/handoff';
 import {
@@ -240,7 +244,7 @@ describe('toModelTurns after a handoff', () => {
         line('customer', 'hola'),
         line('assistant', 'Hola, ¿en qué te ayudo?'),
         line('customer', 'Asesor'),
-        line('assistant', HANDOFF_NOTICE),
+        line('assistant', variantsOf('handoff_notice')[1] ?? ''),
         line('customer', 'Hola'),
       ])
     ).toEqual([{ role: 'user', content: 'Hola' }]);
@@ -250,7 +254,10 @@ describe('toModelTurns after a handoff', () => {
     expect(
       toModelTurns([
         line('customer', 'asesor'),
-        line('assistant', withIntroduction(HANDOFF_NOTICE, new Date())),
+        line(
+          'assistant',
+          withIntroduction(variantsOf('handoff_notice')[0] ?? '', new Date())
+        ),
         line('customer', 'hola'),
       ])
     ).toEqual([{ role: 'user', content: 'hola' }]);
@@ -260,22 +267,124 @@ describe('toModelTurns after a handoff', () => {
     expect(
       toModelTurns([
         line('customer', '¿tienen la Bera SBR?'),
-        line('assistant', handoffNotice('out_of_stock')),
+        line('assistant', variantsOf('out_of_stock_notice')[1] ?? ''),
         line('customer', 'gracias'),
       ])
     ).toEqual([{ role: 'user', content: 'gracias' }]);
   });
 });
 
-describe('handoffNotice', () => {
-  it('says the model is carried when it is out of stock', () => {
-    expect(handoffNotice('out_of_stock')).toContain('lo manejamos');
-    expect(handoffNotice('out_of_stock')).toContain('asesor');
+describe('handoffNoticeFor', () => {
+  it('uses the out-of-stock notice when the model is out of stock', () => {
+    expect(handoffNoticeFor('out_of_stock')).toBe('out_of_stock_notice');
   });
 
   it('is the plain notice for every other reason', () => {
-    expect(handoffNotice('pricing')).toBe(HANDOFF_NOTICE);
-    expect(handoffNotice('error')).toBe(HANDOFF_NOTICE);
+    expect(handoffNoticeFor('pricing')).toBe('handoff_notice');
+    expect(handoffNoticeFor('error')).toBe('handoff_notice');
+  });
+});
+
+describe('isHandoffNotice', () => {
+  const NOTICES = [
+    ...variantsOf('handoff_notice'),
+    ...variantsOf('out_of_stock_notice'),
+  ];
+
+  it.each(NOTICES)(
+    'recognizes «%s», alone or after the introduction',
+    (notice) => {
+      expect(isHandoffNotice(notice)).toBe(true);
+      expect(isHandoffNotice(withIntroduction(notice, new Date()))).toBe(true);
+    }
+  );
+
+  it('still recognizes the notices sent before they had variations', () => {
+    expect(
+      isHandoffNotice(
+        'Te paso con un asesor de Saba, en breve te escribe por aquí.'
+      )
+    ).toBe(true);
+    expect(
+      isHandoffNotice(
+        'Ese modelo sí lo manejamos, pero ahora mismo no tenemos stock. Te paso con un asesor de Saba, en breve te escribe por aquí.'
+      )
+    ).toBe(true);
+  });
+
+  it('is not any other reply', () => {
+    expect(isHandoffNotice(variantsOf('closing')[0] ?? '')).toBe(false);
+    expect(isHandoffNotice(null)).toBe(false);
+  });
+});
+
+describe('fixed text variations', () => {
+  it('has three closings', () => {
+    expect(variantsOf('closing')).toEqual([
+      '¡Con gusto! Si necesitas algo más, escríbeme por aquí.',
+      '¡A la orden! Aquí estoy si te surge otra duda.',
+      'Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌',
+    ]);
+  });
+
+  it('has two handoff notices and two out-of-stock notices', () => {
+    expect(variantsOf('handoff_notice')).toEqual([
+      'Te paso con un asesor de Saba. Te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas.',
+      'Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas.',
+    ]);
+    expect(variantsOf('out_of_stock_notice')).toEqual([
+      'Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te paso con un asesor de Saba, que te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas.',
+      'Por ahora no tenemos stock de ese modelo. Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas.',
+    ]);
+  });
+
+  it('never promises a time nor uses an emoji in a handoff notice', () => {
+    for (const notice of [
+      ...variantsOf('handoff_notice'),
+      ...variantsOf('out_of_stock_notice'),
+    ]) {
+      expect(notice).not.toMatch(/en breve/i);
+      expect(notice).not.toMatch(/\p{Extended_Pictographic}/u);
+    }
+  });
+
+  it('gives every fixed text at least one variation', () => {
+    for (const text of FIXED_TEXTS) {
+      expect(variantsOf(text).length).toBeGreaterThan(0);
+    }
+  });
+
+  it.each([0, 0.4, 0.99])(
+    'never repeats the last variation (random %s)',
+    (random) => {
+      for (const last of [1, 2, 3]) {
+        expect(pickVariant('closing', last, random).variant).not.toBe(last);
+      }
+    }
+  );
+
+  it('can pick any variation when the chat has not had one yet', () => {
+    const picked = [0, 0.4, 0.99].map(
+      (random) => pickVariant('closing', null, random).variant
+    );
+    expect(picked).toEqual([1, 2, 3]);
+  });
+
+  it('repeats a text that has a single variation', () => {
+    expect(pickVariant('greeting', 1, 0.5)).toEqual({
+      text: 'greeting',
+      variant: 1,
+    });
+  });
+
+  it('ignores a last variation that no longer exists', () => {
+    expect(pickVariant('handoff_notice', 7, 0.99).variant).toBe(2);
+  });
+
+  it('words a choice with its variation', () => {
+    expect(wordingOf({ text: 'closing', variant: 2 })).toBe(
+      '¡A la orden! Aquí estoy si te surge otra duda.'
+    );
   });
 });
 
@@ -438,16 +547,12 @@ describe('fixed replies', () => {
     );
   });
 
-  it('has a fixed text for greetings, closings and prices', () => {
-    expect(fixedReplyText('greeting')).toBe(GREETING_REPLY);
+  it('has a fixed text for greetings and prices', () => {
+    expect(variantsOf('greeting')).toEqual([GREETING_REPLY]);
     expect(GREETING_REPLY).toBe(
       'Puedo ayudarte con nuestros productos, nuestras sedes y sus horarios de atención. ¿Qué necesitas?'
     );
-    expect(fixedReplyText('closing')).toBe(CLOSING_REPLY);
-    expect(CLOSING_REPLY).toBe(
-      '¡Con gusto! Si necesitas algo más, escríbeme por aquí.'
-    );
-    expect(fixedReplyText('pricing')).toBe(PRICING_REPLY);
+    expect(variantsOf('pricing')).toEqual([PRICING_REPLY]);
     expect(PRICING_REPLY).toBe(
       'Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com'
     );

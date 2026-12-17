@@ -105,6 +105,7 @@ describe('/assistant/messages/:id/explanation', () => {
         toolCalls: [
           { tool: 'search_products', query: 'moto electrica', resultCount: 3 },
         ],
+        fixedText: null,
       },
     });
     expect(
@@ -131,8 +132,51 @@ describe('/assistant/messages/:id/explanation', () => {
       toolCalls: [
         { tool: 'search_products', query: 'SBR 150', resultCount: null },
       ],
+      fixedText: null,
     });
     expect(JSON.stringify(response.body)).not.toContain('503');
+  });
+
+  it('shows which fixed text went out and its variation', async () => {
+    const closing = crypto.randomUUID();
+    const notice = crypto.randomUUID();
+    await run({
+      sentMessageId: closing,
+      fixedText: 'closing',
+      fixedTextVariant: 2,
+    });
+    await run({
+      sentMessageId: notice,
+      outcome: 'handoff',
+      reason: 'out_of_stock',
+      fixedText: 'out_of_stock_notice',
+      fixedTextVariant: 1,
+    });
+
+    const answered = await explanation(closing).expect(200);
+    expect(answered.body.data.fixedText).toEqual({
+      text: 'closing',
+      variant: 2,
+      variantCount: 3,
+    });
+    expect(
+      assistantMessageExplanationResponseSchema.safeParse(answered.body).success
+    ).toBe(true);
+    expect((await explanation(notice).expect(200)).body.data.fixedText).toEqual(
+      { text: 'out_of_stock_notice', variant: 1, variantCount: 2 }
+    );
+  });
+
+  it('leaves out a fixed text the code no longer knows', async () => {
+    const messageId = crypto.randomUUID();
+    await run({
+      sentMessageId: messageId,
+      fixedText: 'farewell',
+      fixedTextVariant: 1,
+    });
+
+    const response = await explanation(messageId).expect(200);
+    expect(response.body.data.fixedText).toBeNull();
   });
 
   it('is not found for a message the assistant did not send', async () => {

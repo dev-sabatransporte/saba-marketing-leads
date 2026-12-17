@@ -1,0 +1,59 @@
+import { ASSISTANT_FIXED_TEXTS } from '@repo/schemas';
+import { GREETING_REPLY, PRICING_REPLY } from './fixedReplies';
+
+/** Texts the code sends on its own; each has one or more variations. */
+export const FIXED_TEXTS = ASSISTANT_FIXED_TEXTS;
+export type FixedText = (typeof FIXED_TEXTS)[number];
+
+/** Which variation of a fixed text went out; `variant` counts from 1. */
+export interface FixedTextChoice {
+  text: FixedText;
+  variant: number;
+}
+
+// In code, not in "Ajustes": a wording change goes through review. Only
+// append: a run stores the variation's position, and "¿Por qué?" shows it.
+const VARIANTS: Record<FixedText, readonly [string, ...string[]]> = {
+  greeting: [GREETING_REPLY],
+  closing: [
+    '¡Con gusto! Si necesitas algo más, escríbeme por aquí.',
+    '¡A la orden! Aquí estoy si te surge otra duda.',
+    'Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌',
+  ],
+  pricing: [PRICING_REPLY],
+  // No promise of a time: a handoff may come at night or on a holiday.
+  handoff_notice: [
+    'Te paso con un asesor de Saba. Te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas.',
+    'Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas.',
+  ],
+  out_of_stock_notice: [
+    'Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te paso con un asesor de Saba, que te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas.',
+    'Por ahora no tenemos stock de ese modelo. Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas.',
+  ],
+};
+
+export function variantsOf(text: FixedText): readonly string[] {
+  return VARIANTS[text];
+}
+
+/**
+ * A variation at random (`random` in [0, 1)), never `last`: the variation
+ * this chat got of the same text since it (re)opened. With a single
+ * variation there is nothing else to pick.
+ */
+export function pickVariant(
+  text: FixedText,
+  last: number | null,
+  random: number
+): FixedTextChoice {
+  const all = VARIANTS[text].map((_, index) => index + 1);
+  const others = all.filter((variant) => variant !== last);
+  const pool = others.length ? others : all;
+  const index = Math.min(Math.floor(random * pool.length), pool.length - 1);
+  return { text, variant: pool[index] ?? 1 };
+}
+
+export function wordingOf({ text, variant }: FixedTextChoice): string {
+  const variants = VARIANTS[text];
+  return variants[variant - 1] ?? variants[0];
+}
