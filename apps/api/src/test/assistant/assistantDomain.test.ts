@@ -165,7 +165,7 @@ describe('buildInstructions', () => {
 
     for (const rule of [
       'Responde solo lo que te preguntaron, en 1 o 2 frases (una lista con "• " cuenta como una)',
-      'Sin listas largas: si preguntan por las sedes en general, nómbralas y pregunta cuál le interesa',
+      'Sin listas largas: si preguntan por las sedes en general, nómbralas una por línea con "• " y pregunta cuál le interesa',
       'No repitas datos que ya diste',
     ]) {
       expect(simple).toContain(rule);
