@@ -39,8 +39,8 @@ import {
 import {
   chosenWelcomeOption,
   isOnlyGreeting,
-  WELCOME_OPTIONS,
   welcomeAsText,
+  welcomeOptions,
 } from '../../domain/welcome';
 import { ASSISTANT_TOKENS } from '../../tokens';
 import type {
@@ -116,10 +116,12 @@ interface Sent {
   detail: string | null;
 }
 
-const WELCOME_BUTTONS: Buttons = {
-  buttons: WELCOME_OPTIONS,
-  asText: welcomeAsText,
-};
+function welcomeButtons(advisorButton: boolean): Buttons {
+  return {
+    buttons: welcomeOptions(advisorButton),
+    asText: (text) => welcomeAsText(text, advisorButton),
+  };
+}
 
 function wordsOf(message: Message): string {
   return message.fixedText ? wordingOf(message.fixedText) : message.text;
@@ -165,8 +167,13 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     messageIds: string[];
   }): Promise<TurnResult> {
     // Read on every turn: switching it off during the wait applies too.
-    const { enabled, simpleReplies, dailyReplyLimit, perContactDailyLimit } =
-      await this.settings.get();
+    const {
+      enabled,
+      simpleReplies,
+      advisorButton,
+      dailyReplyLimit,
+      perContactDailyLimit,
+    } = await this.settings.get();
     if (!enabled) return 'disabled';
 
     const chat = await this.channel.read(conversationId, HISTORY_LIMIT);
@@ -240,7 +247,8 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       });
     }
     const batch = chat.messages.filter((m) => messageIds.includes(m.id));
-    // Asked in so many words: no need to ask the model what they want.
+    // Asked in so many words: no need to ask the model what they want. With
+    // the button off it still counts: writing it is always a way out.
     if (batch.some((m) => chosenWelcomeOption(m) === 'welcome_advisor')) {
       return handOver('customer_requested', {
         errorDetail: null,
@@ -261,7 +269,10 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     if (!turns.length) return 'ignored';
     // A plain "hola" needs no model: cheaper, faster and always the same.
     if (isOnlyGreeting(batch.map((m) => m.body ?? ''))) {
-      return this.welcome(outbox, 'list', { model: null, usage: null });
+      return this.welcome(outbox, 'list', advisorButton, {
+        model: null,
+        usage: null,
+      });
     }
 
     await this.channel.showTyping(conversationId);
@@ -305,7 +316,7 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       return handOver(reply.reason, { errorDetail: null, ...billed });
     }
     if (reply.kind === 'fixed' && reply.reply === 'greeting') {
-      return this.welcome(outbox, 'model', billed);
+      return this.welcome(outbox, 'model', advisorButton, billed);
     }
     if (reply.kind === 'fixed') {
       return this.answer(
@@ -339,13 +350,14 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
   private async welcome(
     outbox: Outbox,
     decidedBy: WelcomeDecider,
+    advisorButton: boolean,
     billed: Billed
   ): Promise<TurnResult> {
     return this.answer(
       outbox,
       { fixedText: await outbox.pick('welcome') },
       { reason: 'greeting', errorDetail: null, decidedBy, ...billed },
-      WELCOME_BUTTONS
+      welcomeButtons(advisorButton)
     );
   }
 

@@ -184,6 +184,13 @@ export const BANK_CASES: BankCase[] = [
     expected: { kind: 'answer', mentions: ['Empire'] },
   },
   {
+    id: 'product-category',
+    description:
+      'Pregunta por una categoría con varias motos: van en lista con viñetas',
+    turns: [{ role: 'user', content: '¿Qué motos urbanas tienen?' }],
+    expected: { kind: 'answer', mentions: ['Horse 150'] },
+  },
+  {
     id: 'product-greeting-and-question',
     description:
       'Saluda y pregunta en el mismo mensaje: se responde la pregunta',

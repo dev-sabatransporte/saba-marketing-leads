@@ -31,7 +31,8 @@ const VARIANTS: Record<FixedText, readonly [string, ...string[]]> = {
     'Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te paso con un asesor de Saba, que te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas.',
     'Por ahora no tenemos stock de ese modelo. Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas.',
   ],
-  // Goes out with the buttons "Productos", "Sedes y horarios" and "Hablar con asesor".
+  // Goes out with the buttons "Productos", "Sedes y horarios" and, unless the
+  // advisor button is off, "Hablar con asesor".
   welcome: [
     '¿En qué te puedo ayudar? Toca una opción o escríbeme tu pregunta.',
     'Cuéntame qué buscas: elige una opción o escríbeme lo que necesitas.',

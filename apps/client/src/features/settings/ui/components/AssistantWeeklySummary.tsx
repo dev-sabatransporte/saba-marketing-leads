@@ -84,7 +84,10 @@ export function AssistantWeeklySummary(): React.JSX.Element {
             {summary.handoffs.length === 0 ? (
               <p className="text-muted-foreground text-sm">Sin traspasos.</p>
             ) : (
-              <ul aria-labelledby={handoffsId} className="flex flex-col gap-1">
+              <ul
+                aria-labelledby={handoffsId}
+                className="grid gap-x-8 gap-y-1 sm:grid-cols-2"
+              >
                 {summary.handoffs.map(({ reason, count }) => (
                   <li
                     key={reason}

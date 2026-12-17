@@ -25,6 +25,7 @@ const SETTING_COLUMNS = {
   maxWaitSeconds: true,
   dailyReplyLimit: true,
   simpleReplies: true,
+  advisorButton: true,
 } as const;
 
 function toSettings(row: AssistantSettings): AssistantSettings {
@@ -35,6 +36,7 @@ function toSettings(row: AssistantSettings): AssistantSettings {
     maxWaitSeconds: row.maxWaitSeconds,
     dailyReplyLimit: row.dailyReplyLimit,
     simpleReplies: row.simpleReplies,
+    advisorButton: row.advisorButton,
   };
 }
 

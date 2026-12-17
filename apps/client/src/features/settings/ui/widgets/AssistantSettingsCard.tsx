@@ -59,20 +59,29 @@ export function AssistantSettingsCard(): React.JSX.Element {
         )}
         {settings && (
           <>
-            <SettingSwitch
-              setting="enabled"
-              label="Asistente encendido"
-              description="Apagado, no responde en ningún chat."
-              checked={settings.enabled}
-              change={settings.changes.enabled}
-            />
-            <SettingSwitch
-              setting="simpleReplies"
-              label="Respuestas simples"
-              description="Respuestas más cortas, que gastan menos."
-              checked={settings.simpleReplies}
-              change={settings.changes.simpleReplies}
-            />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <SettingSwitch
+                setting="enabled"
+                label="Asistente encendido"
+                description="Apagado, no responde en ningún chat."
+                checked={settings.enabled}
+                change={settings.changes.enabled}
+              />
+              <SettingSwitch
+                setting="simpleReplies"
+                label="Respuestas simples"
+                description="Respuestas más cortas, que gastan menos."
+                checked={settings.simpleReplies}
+                change={settings.changes.simpleReplies}
+              />
+              <SettingSwitch
+                setting="advisorButton"
+                label='Botón "Hablar con asesor"'
+                description="Apagado, no se ofrece en los botones ni en las listas. El cliente puede pedir un asesor escribiendo."
+                checked={settings.advisorButton}
+                change={settings.changes.advisorButton}
+              />
+            </div>
             <Separator />
             <AssistantLimitsForm
               // Remounts with what was saved, so the form is no longer dirty.

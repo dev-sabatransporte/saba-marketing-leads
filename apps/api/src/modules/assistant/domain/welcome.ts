@@ -33,12 +33,27 @@ export function chosenWelcomeOption(message: {
   return option?.id ?? null;
 }
 
-/** Added when WhatsApp rejects the buttons, so the customer still knows what to write. */
-export const WELCOME_FALLBACK_LINE =
-  'Escríbeme *Productos*, *Sedes y horarios* o *Hablar con asesor*';
+/**
+ * The buttons that go out. `WELCOME_OPTIONS` still recognizes every one: a
+ * customer may tap an older welcome, or write "hablar con asesor".
+ */
+export function welcomeOptions(
+  advisorButton: boolean
+): readonly (typeof WELCOME_OPTIONS)[number][] {
+  return advisorButton
+    ? WELCOME_OPTIONS
+    : WELCOME_OPTIONS.filter(({ id }) => id !== 'welcome_advisor');
+}
 
-export function welcomeAsText(body: string): string {
-  return `${body}\n\n${WELCOME_FALLBACK_LINE}`;
+/** Added when WhatsApp rejects the buttons, so the customer still knows what to write. */
+export function welcomeFallbackLine(advisorButton: boolean): string {
+  const titles = welcomeOptions(advisorButton).map(({ title }) => `*${title}*`);
+  const last = titles.pop();
+  return `Escríbeme ${titles.join(', ')} o ${last}`;
+}
+
+export function welcomeAsText(body: string, advisorButton: boolean): string {
+  return `${body}\n\n${welcomeFallbackLine(advisorButton)}`;
 }
 
 // What a customer writes when they only say hi or ask for help without a

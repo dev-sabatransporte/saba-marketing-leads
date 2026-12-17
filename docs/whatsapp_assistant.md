@@ -22,6 +22,7 @@ Solo de tres temas:
 - **Muestra "escribiendo…"** en WhatsApp mientras prepara la respuesta.
 - **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas: "Buenos días / Buenas tardes / Buenas noches, te responde el asistente virtual de Saba Transporte 🤖."
 - **Responde directo al dato**, en español, en un mensaje corto y sin formato.
+- **Lista con viñetas** cuando nombra 2 o más productos o sedes: una frase corta de entrada y después uno por línea con "• ", nunca todos en un mismo párrafo. Como mucho 5 líneas, solo nombre y categoría: una lista más larga no cabe en el tope de "Respuestas simples" y la respuesta se cortaría. Con "Respuestas simples" la lista cuenta como una frase.
 
 ### Textos fijos (no consumen tokens)
 
@@ -62,9 +63,17 @@ El cliente puede **tocar** un botón o una fila de lista. El webhook guarda el *
 - Un toque es un mensaje más: espera a que el cliente termine de escribir, le aplican los límites diarios y el silencio cuando una persona tiene el chat, y sus respuestas cuentan en el resumen semanal.
 - **En el panel** se ve como "👆 Hablar con asesor", también en la vista previa de la lista de chats.
 
+### Botón "Hablar con asesor"
+
+Ajuste del panel (encendido por defecto) para controlar la carga del equipo. Apagado:
+
+- La bienvenida lleva **dos** botones, "Productos" y "Sedes y horarios", y si WhatsApp los rechaza la línea de respaldo es "Escríbeme *Productos* o *Sedes y horarios*".
+- La opción desaparece de todos los botones y listas del asistente. Los botones de motos parecidas y de precios, cuando existan, respetan este ajuste.
+- **Pedir un asesor escribiendo sigue traspasando**, con "el cliente lo pide": tanto "hablar con asesor" tal cual (sin llamar al modelo) como cualquier otra frase ("quiero hablar con un asesor"), que decide el modelo. Un toque en una bienvenida vieja que aún tenía el botón también traspasa.
+
 ### "Respuestas simples"
 
-Ajuste del panel (encendido por defecto): respuestas de 1 o 2 frases, sin listas largas y sin repetir datos ya dados, con un tope bajo de salida para gastar menos.
+Ajuste del panel (encendido por defecto): respuestas de 1 o 2 frases (una lista con "• " cuenta como una), sin listas largas y sin repetir datos ya dados, con un tope bajo de salida para gastar menos.
 
 ## 3. Cuándo le pasa el chat a un asesor
 
@@ -117,6 +126,7 @@ Editable con el permiso `assistant:manage`. Cada ajuste muestra quién lo cambi�
 | "Espera (segundos)" | 8 |
 | "Espera máxima (segundos)" | 30 |
 | "Respuestas simples" | Encendido |
+| Botón "Hablar con asesor" | Encendido |
 
 ### Resumen semanal
 

@@ -149,13 +149,26 @@ describe('buildInstructions', () => {
     }
   );
 
+  it.each([PLAIN, SIMPLE])(
+    'asks for one product or store per line with "• " when naming two or more (%o)',
+    (setting) => {
+      const text = buildInstructions(null, setting);
+      expect(text).toContain(
+        'Cuando nombres 2 o más productos o sedes, escribe una frase corta de entrada y después uno por línea, empezando cada línea con "• "'
+      );
+      expect(text).toContain(
+        'Como mucho 5 líneas, cada una solo con el nombre y su categoría entre paréntesis'
+      );
+    }
+  );
+
   it('adds the brevity rules only with simple replies on', () => {
     const simple = buildInstructions(null, SIMPLE);
     const plain = buildInstructions(null, PLAIN);
 
     for (const rule of [
-      'Responde solo lo que te preguntaron, en 1 o 2 frases',
-      'Sin listas largas: si preguntan por las sedes en general, nómbralas y pregunta cuál le interesa',
+      'Responde solo lo que te preguntaron, en 1 o 2 frases (una lista con "• " cuenta como una)',
+      'Sin listas largas: si preguntan por las sedes en general, nómbralas una por línea con "• " y pregunta cuál le interesa',
       'No repitas datos que ya diste',
     ]) {
       expect(simple).toContain(rule);

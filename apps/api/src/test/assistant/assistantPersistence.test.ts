@@ -71,6 +71,17 @@ describe('assistant persistence (against Postgres)', () => {
     expect(saved.changes.dailyReplyLimit?.changedBy.name).toBe('Luis');
   });
 
+  it('starts with the advisor button on, and reads it switched off', async () => {
+    const settings = new DrizzleAssistantSettingsRepository(getTestDb());
+    expect(DEFAULT_ASSISTANT_SETTINGS.advisorButton).toBe(true);
+
+    await getTestDb().insert(assistantSettings).values({});
+    expect((await settings.get()).advisorButton).toBe(true);
+
+    await getTestDb().update(assistantSettings).set({ advisorButton: false });
+    expect((await settings.get()).advisorButton).toBe(false);
+  });
+
   it('allows a single settings row', async () => {
     await getTestDb().insert(assistantSettings).values({});
     await expect(

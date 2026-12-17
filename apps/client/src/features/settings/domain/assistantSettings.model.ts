@@ -3,6 +3,7 @@ import type { TAssistantLimits } from '@repo/schemas';
 export type AssistantSettingKey =
   | 'enabled'
   | 'simpleReplies'
+  | 'advisorButton'
   | 'perContactDailyLimit'
   | 'debounceSeconds'
   | 'maxWaitSeconds'
@@ -19,6 +20,8 @@ export type AssistantLimits = TAssistantLimits;
 export interface AssistantSettings extends AssistantLimits {
   enabled: boolean;
   simpleReplies: boolean;
+  /** "Hablar con asesor" among the assistant's buttons and lists. */
+  advisorButton: boolean;
   /** `null`: it still has its default value. */
   changes: Record<AssistantSettingKey, SettingChange | null>;
 }

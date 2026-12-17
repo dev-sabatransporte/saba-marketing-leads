@@ -15,7 +15,7 @@ export function SettingSwitch({
   checked,
   change,
 }: {
-  setting: 'enabled' | 'simpleReplies';
+  setting: 'enabled' | 'simpleReplies' | 'advisorButton';
   label: string;
   description: string;
   checked: boolean;
@@ -25,26 +25,26 @@ export function SettingSwitch({
   const id = `assistant-setting-${setting}`;
 
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
         <Label htmlFor={id}>{label}</Label>
-        <p className="text-muted-foreground text-sm">{description}</p>
-        <SettingChangeNote change={change} />
-        {error && (
-          <p role="alert" className="text-destructive text-sm">
-            {error.message || 'No se pudo guardar el ajuste.'}
-          </p>
-        )}
+        <Switch
+          id={id}
+          checked={checked}
+          disabled={isSaving}
+          // The error is shown from the mutation state; nothing left to handle.
+          onCheckedChange={(value) =>
+            update({ [setting]: value }).catch(() => undefined)
+          }
+        />
       </div>
-      <Switch
-        id={id}
-        checked={checked}
-        disabled={isSaving}
-        // The error is shown from the mutation state; nothing left to handle.
-        onCheckedChange={(value) =>
-          update({ [setting]: value }).catch(() => undefined)
-        }
-      />
+      <p className="text-muted-foreground text-sm">{description}</p>
+      <SettingChangeNote change={change} />
+      {error && (
+        <p role="alert" className="text-destructive text-sm">
+          {error.message || 'No se pudo guardar el ajuste.'}
+        </p>
+      )}
     </div>
   );
 }

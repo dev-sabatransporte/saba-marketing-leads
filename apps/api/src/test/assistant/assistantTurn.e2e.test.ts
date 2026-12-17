@@ -36,6 +36,7 @@ import type { Product } from '../../modules/assistant/domain/product';
 import {
   WELCOME_OPTIONS,
   welcomeAsText,
+  welcomeOptions,
 } from '../../modules/assistant/domain/welcome';
 import { AssistantReplySweeper } from '../../modules/assistant/infrastructure/bus/AssistantReplySweeper';
 import {
@@ -642,6 +643,70 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       ).toEqual([1, 2]);
     });
 
+    describe('with the advisor button off', () => {
+      async function turnOnWithoutAdvisorButton(): Promise<void> {
+        await getTestDb()
+          .insert(assistantSettings)
+          .values({ enabled: true, advisorButton: false });
+      }
+
+      it('sends two buttons, without "Hablar con asesor"', async () => {
+        await turnOnWithoutAdvisorButton();
+
+        await receive(textMessage('hola'));
+        const run = await waitForRun();
+
+        expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+          kind: 'buttons',
+          body: first(WELCOMES[0] ?? ''),
+          buttons: [...welcomeOptions(false)],
+        });
+        expect(run).toMatchObject({ outcome: 'answered', reason: 'greeting' });
+        const [sent] = await getTestDb()
+          .select()
+          .from(whatsappMessages)
+          .where(eq(whatsappMessages.source, 'assistant'));
+        expect(sent?.options).toEqual(['Productos', 'Sedes y horarios']);
+      });
+
+      it('falls back to a line of options without "Hablar con asesor"', async () => {
+        await turnOnWithoutAdvisorButton();
+        sendInteractive.mockRejectedValueOnce(
+          new MetaSendError(131009, 'Parameter value is not valid')
+        );
+
+        await receive(textMessage('hola'));
+        await waitForRun();
+
+        expect(sendText).toHaveBeenCalledWith(
+          '584140000001',
+          `${first(WELCOMES[0] ?? '')}\n\nEscríbeme *Productos* o *Sedes y horarios*`
+        );
+      });
+
+      it('still hands over when the customer asks for an advisor in writing', async () => {
+        await turnOnWithoutAdvisorButton();
+        reply.mockResolvedValue({
+          ...REPLY,
+          kind: 'handoff',
+          reason: 'customer_requested',
+        });
+
+        await receive(textMessage('quiero hablar con un asesor'));
+
+        await expectHandoff('customer_requested');
+      });
+
+      it('still hands over on "Hablar con asesor" written as is, without the model', async () => {
+        await turnOnWithoutAdvisorButton();
+
+        await receive(textMessage('Hablar con asesor'));
+
+        await expectHandoff('customer_requested');
+        expect(reply).not.toHaveBeenCalled();
+      });
+    });
+
     it('goes as text with the line of options when WhatsApp rejects the buttons', async () => {
       await turnOn();
       sendInteractive.mockRejectedValueOnce(
@@ -653,7 +718,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
       expect(sendText).toHaveBeenCalledWith(
         '584140000001',
-        welcomeAsText(first(WELCOMES[0] ?? ''))
+        welcomeAsText(first(WELCOMES[0] ?? ''), true)
       );
       expect(run).toMatchObject({
         outcome: 'answered',

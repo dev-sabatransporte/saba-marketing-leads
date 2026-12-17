@@ -33,6 +33,7 @@ export const assistantSettings = pgTable(
     maxWaitSeconds: integer('max_wait_seconds').notNull().default(30),
     dailyReplyLimit: integer('daily_reply_limit').notNull().default(300),
     simpleReplies: boolean('simple_replies').notNull().default(true),
+    advisorButton: boolean('advisor_button').notNull().default(true),
     // Per setting, the last change. Saba's name is kept: its profiles cannot be
     // read from here to resolve the id later.
     changes: jsonb('changes')

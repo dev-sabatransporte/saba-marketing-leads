@@ -29,6 +29,11 @@ const settingsValuesShape = {
   enabled: z.boolean(),
   /** Shortest possible answers and a low output cap, to spend fewer tokens. */
   simpleReplies: z.boolean(),
+  /**
+   * The "Hablar con asesor" option in the assistant's buttons and lists. Off,
+   * a customer can still ask for an advisor in writing.
+   */
+  advisorButton: z.boolean(),
   perContactDailyLimit: ranged('perContactDailyLimit'),
   debounceSeconds: ranged('debounceSeconds'),
   maxWaitSeconds: ranged('maxWaitSeconds'),
@@ -49,6 +54,7 @@ export const assistantSettingsSchema = z.object({
   changes: z.object({
     enabled: assistantSettingChangeSchema.nullable(),
     simpleReplies: assistantSettingChangeSchema.nullable(),
+    advisorButton: assistantSettingChangeSchema.nullable(),
     perContactDailyLimit: assistantSettingChangeSchema.nullable(),
     debounceSeconds: assistantSettingChangeSchema.nullable(),
     maxWaitSeconds: assistantSettingChangeSchema.nullable(),

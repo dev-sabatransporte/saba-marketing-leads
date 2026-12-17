@@ -19,6 +19,7 @@ export function toAssistantSettingsDomain(
   return {
     enabled: dto.enabled,
     simpleReplies: dto.simpleReplies,
+    advisorButton: dto.advisorButton,
     perContactDailyLimit: dto.perContactDailyLimit,
     debounceSeconds: dto.debounceSeconds,
     maxWaitSeconds: dto.maxWaitSeconds,
@@ -26,6 +27,7 @@ export function toAssistantSettingsDomain(
     changes: {
       enabled: toChange(dto.changes.enabled),
       simpleReplies: toChange(dto.changes.simpleReplies),
+      advisorButton: toChange(dto.changes.advisorButton),
       perContactDailyLimit: toChange(dto.changes.perContactDailyLimit),
       debounceSeconds: toChange(dto.changes.debounceSeconds),
       maxWaitSeconds: toChange(dto.changes.maxWaitSeconds),

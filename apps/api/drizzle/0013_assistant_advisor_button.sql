@@ -1,0 +1,1 @@
+ALTER TABLE "assistant_settings" ADD COLUMN "advisor_button" boolean DEFAULT true NOT NULL;
