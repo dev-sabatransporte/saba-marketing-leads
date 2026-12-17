@@ -35,6 +35,7 @@ import type { Product } from '../../modules/assistant/domain/product';
 import {
   WELCOME_OPTIONS,
   welcomeAsText,
+  welcomeOptions,
 } from '../../modules/assistant/domain/welcome';
 
 const NOW = new Date('2026-10-21T15:00:00Z');
@@ -134,6 +135,7 @@ function setup({
   lastFixedTextVariant = vi.fn(async (): Promise<number | null> => null),
   random = 0,
   simpleReplies = true,
+  advisorButton = true,
   limits = {},
 }: {
   chat?: ChannelChat;
@@ -161,6 +163,7 @@ function setup({
   }) => Promise<number | null>;
   random?: number;
   simpleReplies?: boolean;
+  advisorButton?: boolean;
   limits?: Partial<
     Pick<AssistantSettings, 'perContactDailyLimit' | 'dailyReplyLimit'>
   >;
@@ -173,6 +176,7 @@ function setup({
         ...DEFAULT_ASSISTANT_SETTINGS,
         enabled: true,
         simpleReplies,
+        advisorButton,
         ...limits,
       }),
     },
@@ -758,7 +762,7 @@ describe('RunAssistantTurnUseCase', () => {
       expect(await turn(['in-1'])).toBe('answered');
       expect(send).toHaveBeenCalledWith(
         'c-1',
-        welcomeAsText(WELCOMES[0] ?? '')
+        welcomeAsText(WELCOMES[0] ?? '', true)
       );
       expect(requestHandoff).not.toHaveBeenCalled();
       expect(record).toHaveBeenCalledWith(
@@ -770,6 +774,58 @@ describe('RunAssistantTurnUseCase', () => {
           errorDetail: expect.stringContaining('Meta 131009'),
         })
       );
+    });
+
+    it('leaves "Hablar con asesor" out of the buttons and the line with the advisor button off', async () => {
+      const { turn, sendInteractive } = setup({
+        chat: greetingChat('hola'),
+        advisorButton: false,
+      });
+
+      expect(await turn()).toBe('answered');
+      expect(sendInteractive).toHaveBeenCalledWith('c-1', {
+        kind: 'buttons',
+        body: WELCOMES[0] ?? '',
+        buttons: welcomeOptions(false),
+      });
+
+      const rejected = setup({
+        chat: greetingChat('hola'),
+        advisorButton: false,
+        sendInteractive: vi.fn(
+          async (): Promise<InteractiveSendResult> => ({
+            status: 'rejected',
+            detail: 'Meta 131009',
+          })
+        ),
+      });
+      expect(await rejected.turn(['in-1'])).toBe('answered');
+      expect(rejected.send).toHaveBeenCalledWith(
+        'c-1',
+        welcomeAsText(WELCOMES[0] ?? '', false)
+      );
+    });
+
+    it('still hands over on "Hablar con asesor" written with the advisor button off', async () => {
+      const { turn, reply, requestHandoff } = setup({
+        chat: greetingChat('hablar con asesor'),
+        advisorButton: false,
+      });
+
+      expect(await turn()).toBe('handoff');
+      expect(reply).not.toHaveBeenCalled();
+      expect(requestHandoff).toHaveBeenCalledWith('c-1', 'customer_requested');
+    });
+
+    it('still hands over on a tap on an older welcome with the advisor button off', async () => {
+      const { turn, reply, requestHandoff } = setup({
+        chat: { ...CHAT, messages: [ADVISOR_TAP] },
+        advisorButton: false,
+      });
+
+      expect(await turn(['tap-1'])).toBe('handoff');
+      expect(reply).not.toHaveBeenCalled();
+      expect(requestHandoff).toHaveBeenCalledWith('c-1', 'customer_requested');
     });
 
     it('hands over when not even the text goes out', async () => {

@@ -3,9 +3,10 @@ import { variantsOf } from '../../modules/assistant/domain/fixedTexts';
 import {
   chosenWelcomeOption,
   isOnlyGreeting,
-  WELCOME_FALLBACK_LINE,
   WELCOME_OPTIONS,
   welcomeAsText,
+  welcomeFallbackLine,
+  welcomeOptions,
 } from '../../modules/assistant/domain/welcome';
 
 describe('isOnlyGreeting', () => {
@@ -77,11 +78,28 @@ describe('the welcome', () => {
   });
 
   it('as text, ends with the line that says what to write', () => {
-    expect(WELCOME_FALLBACK_LINE).toBe(
+    expect(welcomeFallbackLine(true)).toBe(
       'Escríbeme *Productos*, *Sedes y horarios* o *Hablar con asesor*'
     );
-    expect(welcomeAsText('¿En qué te puedo ayudar?')).toBe(
-      `¿En qué te puedo ayudar?\n\n${WELCOME_FALLBACK_LINE}`
+    expect(welcomeAsText('¿En qué te puedo ayudar?', true)).toBe(
+      `¿En qué te puedo ayudar?\n\n${welcomeFallbackLine(true)}`
+    );
+  });
+
+  it('offers all three buttons with the advisor button on', () => {
+    expect(welcomeOptions(true)).toEqual(WELCOME_OPTIONS);
+  });
+
+  it('leaves "Hablar con asesor" out of the buttons and the line with it off', () => {
+    expect(welcomeOptions(false).map(({ title }) => title)).toEqual([
+      'Productos',
+      'Sedes y horarios',
+    ]);
+    expect(welcomeFallbackLine(false)).toBe(
+      'Escríbeme *Productos* o *Sedes y horarios*'
+    );
+    expect(welcomeAsText('¿En qué te puedo ayudar?', false)).toBe(
+      '¿En qué te puedo ayudar?\n\nEscríbeme *Productos* o *Sedes y horarios*'
     );
   });
 });
