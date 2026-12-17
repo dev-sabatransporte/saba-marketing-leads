@@ -118,6 +118,8 @@ export const whatsappMessages = pgTable(
     // For templates, the body with the variables already replaced.
     body: text('body'),
     mediaId: text('media_id'),
+    // Interactive messages: the titles of the buttons or list rows it offered.
+    options: text('options').array(),
     sentBy: uuid('sent_by'),
     status: text('status', {
       enum: ['pending', 'sent', 'delivered', 'read', 'failed'],
