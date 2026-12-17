@@ -1,10 +1,12 @@
 import type {
   TAssistantFixedText,
   TAssistantHandoffReason,
+  TAssistantWelcomeDecider,
 } from '@repo/schemas';
 
 export type HandoffReason = TAssistantHandoffReason;
 export type FixedText = TAssistantFixedText;
+export type WelcomeDecider = TAssistantWelcomeDecider;
 
 /** A text the code wrote, in one of its variations. */
 export interface FixedTextUsed {
@@ -25,7 +27,23 @@ export interface MessageExplanation {
   searches: ProductSearch[];
   /** `null` when the model wrote the message. */
   fixedText: FixedTextUsed | null;
+  /** For the welcome: whether the greetings list or the model chose it. */
+  decidedBy: WelcomeDecider | null;
+  /** WhatsApp rejected the buttons and the text went out without them. */
+  fellBackToText: boolean;
 }
+
+const DECIDER_LABELS: Record<WelcomeDecider, string> = {
+  list: 'La decidió la lista de saludos, sin preguntarle al modelo',
+  model: 'La decidió el modelo',
+};
+
+export function deciderLabel(decidedBy: WelcomeDecider): string {
+  return DECIDER_LABELS[decidedBy];
+}
+
+export const FELL_BACK_TO_TEXT_LABEL =
+  'WhatsApp rechazó los botones: salió como texto con las opciones escritas';
 
 const FIXED_TEXT_LABELS: Record<FixedText, string> = {
   greeting: 'Saludo',

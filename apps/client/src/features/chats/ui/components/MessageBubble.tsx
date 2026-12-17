@@ -7,6 +7,7 @@ import {
   type MessageStatus,
   mediaShape,
   noticeWithoutText,
+  optionsLabel,
 } from '../../domain/chat.model';
 import { MessageAttachment } from './MessageAttachment';
 import { MessageExplanation } from './MessageExplanation';
@@ -34,7 +35,9 @@ export function MessageBubble({
 }): React.JSX.Element {
   const outbound = message.direction === 'outbound';
   const shape = mediaShape(message);
-  const notice = shape ? null : noticeWithoutText(message.type);
+  const options = optionsLabel(message.options);
+  // The text of a message with buttons is shown as text, with its options below.
+  const notice = shape || options ? null : noticeWithoutText(message.type);
   const status = message.status ? STATUSES[message.status] : null;
   const source = SOURCES[message.source];
   const fromAssistant = message.source === 'assistant';
@@ -63,6 +66,7 @@ export function MessageBubble({
         {message.body && (
           <p className="whitespace-pre-wrap break-words">{message.body}</p>
         )}
+        {options && <p className="mt-1 text-xs opacity-80">{options}</p>}
         <p className="mt-1 flex items-center justify-end gap-1 text-xs opacity-70">
           {fromAssistant && (
             <button
