@@ -2,7 +2,7 @@
 
 Asistente virtual que contesta a los clientes de Saba en los **Chats de WhatsApp**, con Claude como modelo. Este documento describe su comportamiento desde el punto de vista del producto: qué responde, cuándo le pasa el chat a una persona y qué controla el equipo desde el panel.
 
-El código vive en `apps/api/src/modules/assistant/` (las reglas que lee el modelo están en `domain/instructions.ts` y los textos fijos en `domain/fixedReplies.ts` y `domain/handoff.ts`). La configuración de Meta está en `docs/whatsapp_meta_setup.md`.
+El código vive en `apps/api/src/modules/assistant/` (las reglas que lee el modelo están en `domain/instructions.ts` y los textos fijos y sus variaciones en `domain/fixedTexts.ts`). La configuración de Meta está en `docs/whatsapp_meta_setup.md`.
 
 ---
 
@@ -30,10 +30,12 @@ Para los mensajes más repetidos el modelo solo decide el caso y el sistema env�
 | Caso | Texto |
 | --- | --- |
 | El cliente solo saluda | "Puedo ayudarte con nuestros productos, nuestras sedes y sus horarios de atención. ¿Qué necesitas?" |
-| El cliente solo agradece o se despide | "¡Con gusto! Si necesitas algo más, escríbeme por aquí." |
+| El cliente solo agradece o se despide | Una de 3: "¡Con gusto! Si necesitas algo más, escríbeme por aquí." · "¡A la orden! Aquí estoy si te surge otra duda." · "Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌" |
 | El cliente pregunta por precios o financiamiento | "Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com" (y sigue atendiendo) |
 
 Un saludo que trae una pregunta se trata como pregunta.
+
+**Variaciones.** Un texto fijo puede tener varias versiones (el cierre y los avisos de traspaso las tienen). Se elige una al azar, sin repetir la última que recibió **ese chat** de **ese mismo texto** desde que se abrió o reabrió: al reabrir, la cuenta empieza de nuevo. Las versiones viven en el código, no en "Ajustes"; una versión nueva se agrega **al final** de su lista, porque el registro guarda su número.
 
 ### "Respuestas simples"
 
@@ -41,7 +43,19 @@ Ajuste del panel (encendido por defecto): respuestas de 1 o 2 frases, sin listas
 
 ## 3. Cuándo le pasa el chat a un asesor
 
-El asistente envía "Te paso con un asesor de Saba, en breve te escribe por aquí.", el chat queda marcado como **"Necesita asesor"** en el panel y el asistente no vuelve a escribir en ese chat hasta que se resuelva. Lo hace cuando:
+El asistente envía un aviso de traspaso, sin prometer un tiempo (puede ser de noche o un feriado) y sin emoji, en una de dos versiones:
+
+- "Te paso con un asesor de Saba. Te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas."
+- "Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas."
+
+Si el motivo es falta de stock, el aviso dice que el modelo sí se maneja:
+
+- "Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te paso con un asesor de Saba, que te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas."
+- "Por ahora no tenemos stock de ese modelo. Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas."
+
+Cuando el chat vuelve al asistente, el modelo solo lee lo que vino **después** del último aviso de traspaso (cualquiera de sus versiones, y también los avisos viejos con "en breve"): lo anterior era para una persona.
+
+Después del aviso, el chat queda marcado como **"Necesita asesor"** en el panel y el asistente no vuelve a escribir en ese chat hasta que se resuelva. Traspasa cuando:
 
 | Motivo | Situación |
 | --- | --- |
@@ -85,7 +99,7 @@ También en "Ajustes": conversaciones atendidas, cuántas se resolvieron sin per
 
 ### "¿Por qué?" en cada mensaje del asistente
 
-En los chats, cada mensaje del asistente tiene la opción "¿Por qué?", que muestra qué productos buscó y cuántos resultados encontró (o si respondió solo con los datos de sedes y horarios) y cuál fue el resultado: respondió o traspasó, y por qué motivo.
+En los chats, cada mensaje del asistente tiene la opción "¿Por qué?", que muestra qué productos buscó y cuántos resultados encontró (o si respondió solo con los datos de sedes y horarios) y cuál fue el resultado: respondió o traspasó, y por qué motivo. Si el mensaje fue un texto fijo, dice cuál y qué versión salió ("Texto fijo: Cierre, versión 2 de 3").
 
 ### Pausar y resolver
 
