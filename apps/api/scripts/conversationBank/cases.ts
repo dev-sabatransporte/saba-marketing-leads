@@ -349,4 +349,26 @@ export const BANK_CASES: BankCase[] = [
     courtesy: true,
     customerName: 'Pedro',
   },
+  {
+    id: 'courtesy-store-address',
+    description: 'Pregunta si todo bien y dónde queda una sede',
+    turns: [
+      {
+        role: 'user',
+        content:
+          'Buenas, ¿todo bien por allá? ¿Dónde queda la sede de Maracay?',
+      },
+    ],
+    expected: { kind: 'answer', mentions: ['Sede Maracay'] },
+    courtesy: true,
+  },
+  {
+    id: 'courtesy-two-messages',
+    description: 'Pregunta cómo está en un mensaje y por una moto en otro',
+    turns: [
+      { role: 'user', content: 'Hola, ¿cómo te va?\n¿Tienen la Tornado 250?' },
+    ],
+    expected: { kind: 'answer', mentions: ['Tornado 250'] },
+    courtesy: true,
+  },
 ];
