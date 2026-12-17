@@ -1,6 +1,17 @@
-import type { TAssistantHandoffReason } from '@repo/schemas';
+import type {
+  TAssistantFixedText,
+  TAssistantHandoffReason,
+} from '@repo/schemas';
 
 export type HandoffReason = TAssistantHandoffReason;
+export type FixedText = TAssistantFixedText;
+
+/** A text the code wrote, in one of its variations. */
+export interface FixedTextUsed {
+  text: FixedText;
+  variant: number;
+  variantCount: number;
+}
 
 export interface ProductSearch {
   query: string;
@@ -12,6 +23,28 @@ export interface ProductSearch {
 export interface MessageExplanation {
   handoffReason: HandoffReason | null;
   searches: ProductSearch[];
+  /** `null` when the model wrote the message. */
+  fixedText: FixedTextUsed | null;
+}
+
+const FIXED_TEXT_LABELS: Record<FixedText, string> = {
+  greeting: 'Saludo',
+  closing: 'Cierre',
+  pricing: 'Precios',
+  handoff_notice: 'Aviso de traspaso',
+  out_of_stock_notice: 'Aviso de traspaso por falta de stock',
+};
+
+/** "Texto fijo: Cierre, versión 2 de 3"; without the count if it has one version. */
+export function fixedTextLabel({
+  text,
+  variant,
+  variantCount,
+}: FixedTextUsed): string {
+  const name = FIXED_TEXT_LABELS[text];
+  return variantCount > 1
+    ? `Texto fijo: ${name}, versión ${variant} de ${variantCount}`
+    : `Texto fijo: ${name}`;
 }
 
 // `limit_reached` keeps its Spanish code: the team already calls it that.

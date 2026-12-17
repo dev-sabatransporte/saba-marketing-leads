@@ -70,5 +70,6 @@ export function toMessageExplanationDomain(
       query,
       resultCount,
     })),
+    fixedText: dto.fixedText,
   };
 }

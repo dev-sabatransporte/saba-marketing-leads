@@ -309,6 +309,7 @@ describe('ChatsPage', () => {
                     resultCount: 3,
                   },
                 ],
+                fixedText: null,
               },
             });
           }
@@ -349,6 +350,7 @@ describe('ChatsPage', () => {
                   resultCount: null,
                 },
               ],
+              fixedText: null,
             },
           })
         )
@@ -372,7 +374,12 @@ describe('ChatsPage', () => {
         http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
           HttpResponse.json({
             success: true,
-            data: { outcome: 'answered', handoffReason: null, toolCalls: [] },
+            data: {
+              outcome: 'answered',
+              handoffReason: null,
+              toolCalls: [],
+              fixedText: null,
+            },
           })
         )
       );
@@ -398,6 +405,11 @@ describe('ChatsPage', () => {
               outcome: 'handoff',
               handoffReason: 'pricing',
               toolCalls: [],
+              fixedText: {
+                text: 'handoff_notice',
+                variant: 1,
+                variantCount: 2,
+              },
             },
           })
         )
@@ -414,6 +426,62 @@ describe('ChatsPage', () => {
       ).toBeInTheDocument();
       expect(within(thread).queryByText(/Usó la información/)).toBeNull();
       expect(within(thread).queryByText(/Buscó/)).toBeNull();
+      expect(
+        within(thread).getByText(
+          'Texto fijo: Aviso de traspaso, versión 1 de 2'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('shows which fixed text went out and its version', async () => {
+      assistantMessages();
+      server.use(
+        http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
+          HttpResponse.json({
+            success: true,
+            data: {
+              outcome: 'answered',
+              handoffReason: null,
+              toolCalls: [],
+              fixedText: { text: 'closing', variant: 2, variantCount: 3 },
+            },
+          })
+        )
+      );
+      const { user, thread } = await openThread();
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(
+        await within(thread).findByText('Texto fijo: Cierre, versión 2 de 3')
+      ).toBeInTheDocument();
+      expect(within(thread).queryByText(/Usó la información/)).toBeNull();
+    });
+
+    it('names a fixed text with a single version without counting', async () => {
+      assistantMessages();
+      server.use(
+        http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
+          HttpResponse.json({
+            success: true,
+            data: {
+              outcome: 'answered',
+              handoffReason: null,
+              toolCalls: [],
+              fixedText: { text: 'pricing', variant: 1, variantCount: 1 },
+            },
+          })
+        )
+      );
+      const { user, thread } = await openThread();
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(
+        await within(thread).findByText('Texto fijo: Precios')
+      ).toBeInTheDocument();
     });
 
     it('shows the API error when there is no detail', async () => {

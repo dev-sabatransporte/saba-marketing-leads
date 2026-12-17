@@ -50,12 +50,14 @@ export interface NewAssistantRun {
 }
 
 /**
- * What the team sees behind a message the assistant sent: its searches and,
- * if it handed over, why. Never the error detail: that is for operators.
+ * What the team sees behind a message the assistant sent: its searches, the
+ * fixed text it was and, if it handed over, why. Never the error detail:
+ * that is for operators.
  */
-export type MessageExplanation =
-  | { outcome: 'answered'; toolCalls: ToolCall[] }
-  | { outcome: 'handoff'; reason: HandoffReason; toolCalls: ToolCall[] };
+export type MessageExplanation = {
+  toolCalls: ToolCall[];
+  fixedText: FixedTextChoice | null;
+} & ({ outcome: 'answered' } | { outcome: 'handoff'; reason: HandoffReason });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Long enough to review a quarter; past it, the runs only take up space. */

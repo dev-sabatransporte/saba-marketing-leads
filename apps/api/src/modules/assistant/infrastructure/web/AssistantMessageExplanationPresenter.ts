@@ -1,5 +1,6 @@
 import type { TAssistantMessageExplanationResponse } from '@repo/schemas';
 import type { MessageExplanation } from '../../domain/AssistantRun';
+import { variantsOf } from '../../domain/fixedTexts';
 
 export function toAssistantMessageExplanationResponse(
   explanation: MessageExplanation
@@ -16,6 +17,11 @@ export function toAssistantMessageExplanationResponse(
         query,
         resultCount,
       })),
+      fixedText: explanation.fixedText && {
+        text: explanation.fixedText.text,
+        variant: explanation.fixedText.variant,
+        variantCount: variantsOf(explanation.fixedText.text).length,
+      },
     },
   };
 }
