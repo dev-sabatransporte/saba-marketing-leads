@@ -20,7 +20,7 @@ npm run dev                                  # Postgres local + migraciones + AP
 
 - Cliente: http://localhost:3002 (estado del sistema) y http://localhost:3002/leads
 - API: http://localhost:8080/api/v1/health · Swagger: http://localhost:8080/api/docs
-- Se entra con un usuario **staff de Saba** que tenga `profiles.has_marketing_access = true`.
+- Se entra con un usuario **staff de Saba** que tenga el permiso `marketing_leads.panel.access` en "Accesos" de Saba (por rol o por persona).
 
 ### Conexión con Saba: la service key
 
