@@ -12,6 +12,7 @@ import {
 } from '../src/infrastructure/bootstrap/startupBanner';
 import {
   findQuickTunnelUrl,
+  namedTunnel,
   shouldOpenTunnel,
   tunnelConnectionEvent,
   whatsAppWebhookUrl,
@@ -64,22 +65,29 @@ function attempt<T>(read: () => T): T | undefined {
   }
 }
 
-/** Resolves with the public URL, or `undefined` (and a warning) if it never comes. */
+/**
+ * Resolves with the public URL, or `undefined` (and a warning) if it never
+ * comes. With a named tunnel the URL is known beforehand; the quick tunnel
+ * logs a random one.
+ */
 function openTunnel(): Promise<string | undefined> {
+  const named = namedTunnel();
+  // QUIC (UDP 7844) is blocked on many office and home networks, and there
+  // cloudflared hands out the URL but never connects.
+  const common = ['tunnel', '--no-autoupdate', '--protocol', 'http2'];
   return new Promise((done) => {
     const tunnel = spawn(
       'cloudflared',
-      // QUIC (UDP 7844) is blocked on many office and home networks, and
-      // there cloudflared hands out the URL but never connects.
-      [
-        'tunnel',
-        '--no-autoupdate',
-        '--protocol',
-        'http2',
-        '--url',
-        `http://localhost:${port}`,
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
+      named
+        ? [...common, 'run']
+        : [...common, '--url', `http://localhost:${port}`],
+      {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        // By env, not argv: `ps` would show the token to anyone on the machine.
+        env: named
+          ? { ...process.env, TUNNEL_TOKEN: named.token }
+          : process.env,
+      }
     );
     let settled = false;
     const settle = (url?: string, warning?: string): void => {
@@ -97,7 +105,8 @@ function openTunnel(): Promise<string | undefined> {
     // cloudflared logs everything, the URL included, to stderr.
     tunnel.stderr.on('data', (chunk: Buffer) => {
       const output = chunk.toString();
-      const url = findQuickTunnelUrl(output);
+      // Once it logs, it did start: a missing binary fails before that.
+      const url = named ? named.url : findQuickTunnelUrl(output);
       if (url) settle(url);
       for (const line of output.split('\n')) {
         const event = tunnelConnectionEvent(line);

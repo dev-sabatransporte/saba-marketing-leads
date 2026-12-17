@@ -162,7 +162,10 @@ Meta necesita una **URL pública con HTTPS** que llegue a la API.
 
 ### 7.1 La URL
 
-- **Desarrollo:** túnel rápido hacia la API local (puerto 8080), sin cuenta: `cloudflared tunnel --url http://localhost:8080` → da `https://algo.trycloudflare.com`. **Cambia en cada reinicio**: hay que volver a ponerla en Meta. Es lo que se usa hoy.
+- **Desarrollo:** `npm run dev` abre el túnel solo (tarea `dev:info`) y muestra la URL con una fila **Estado** que dice cuándo Meta ya puede verificarla.
+  - **Con túnel con nombre** (recomendado): `CLOUDFLARE_TUNNEL_TOKEN` y `DEV_TUNNEL_HOSTNAME` en `apps/api/.env`. URL fija, se pega una vez en Meta. Se crea en Cloudflare → **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, con *Public Hostname* hacia `http://localhost:4000` (el `PORT` de la API).
+  - **Sin ellas:** túnel rápido de `trycloudflare.com`, sin cuenta. **Cambia en cada arranque** y Cloudflare no garantiza que funcione: a veces nunca publica el DNS del nombre.
+  - El túnel va por **HTTP/2**: en redes que bloquean QUIC (UDP 7844), `cloudflared` da la URL pero nunca se conecta.
 - **Producción:** túnel con nombre **`wa-dev.sabatransporte.com`**, **ya creado** en la cuenta de Cloudflare de Saba (donde está el DNS de `sabatransporte.com`) y **todavía sin integrar**: se conecta cuando la API esté desplegada. Configuración en *Public Hostname*: subdominio `wa-dev`, dominio `sabatransporte.com`, servicio **HTTP** (no HTTPS) hacia el puerto de la API.
   - **Por qué un túnel con nombre y no el rápido:**
     - **URL fija.** El túnel rápido cambia de dirección en cada reinicio y el webhook deja de llegar hasta que alguien la actualiza a mano en Meta. Con el túnel con nombre la URL no cambia nunca: se registra una vez.

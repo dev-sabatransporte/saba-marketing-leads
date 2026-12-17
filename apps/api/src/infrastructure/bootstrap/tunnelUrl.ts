@@ -36,3 +36,25 @@ export function tunnelConnectionEvent(
   }
   return null;
 }
+
+export interface NamedTunnel {
+  /** Connector token of a tunnel created in Cloudflare's dashboard. */
+  token: string;
+  /** Its public hostname, as `https://…`, fixed across restarts. */
+  url: string;
+}
+
+/**
+ * A named tunnel when both its token and its hostname are set: a fixed URL on
+ * the company's domain, pasted in Meta once. Otherwise, the quick tunnel.
+ */
+export function namedTunnel(
+  env: NodeJS.ProcessEnv = process.env
+): NamedTunnel | null {
+  const token = env.CLOUDFLARE_TUNNEL_TOKEN?.trim();
+  const hostname = env.DEV_TUNNEL_HOSTNAME?.trim()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/+$/, '');
+  if (!token || !hostname) return null;
+  return { token, url: `https://${hostname}` };
+}

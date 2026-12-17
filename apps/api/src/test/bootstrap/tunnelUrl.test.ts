@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findQuickTunnelUrl,
+  namedTunnel,
   shouldOpenTunnel,
   tunnelConnectionEvent,
   whatsAppWebhookUrl,
@@ -69,6 +70,36 @@ describe('tunnelConnectionEvent', () => {
   it('ignores everything else cloudflared logs', () => {
     expect(
       tunnelConnectionEvent('INF Starting metrics server on 127.0.0.1:20241')
+    ).toBeNull();
+  });
+});
+
+describe('namedTunnel', () => {
+  it('uses the named tunnel when both its token and hostname are set', () => {
+    expect(
+      namedTunnel({
+        CLOUDFLARE_TUNNEL_TOKEN: 'eyJh',
+        DEV_TUNNEL_HOSTNAME: 'wa-local.sabatransporte.com',
+      })
+    ).toEqual({ token: 'eyJh', url: 'https://wa-local.sabatransporte.com' });
+  });
+
+  it('accepts the hostname pasted as a URL', () => {
+    expect(
+      namedTunnel({
+        CLOUDFLARE_TUNNEL_TOKEN: 'eyJh',
+        DEV_TUNNEL_HOSTNAME: 'https://wa-local.sabatransporte.com/',
+      })?.url
+    ).toBe('https://wa-local.sabatransporte.com');
+  });
+
+  it('falls back to the quick tunnel when either is missing', () => {
+    expect(namedTunnel({ CLOUDFLARE_TUNNEL_TOKEN: 'eyJh' })).toBeNull();
+    expect(
+      namedTunnel({ DEV_TUNNEL_HOSTNAME: 'wa-local.sabatransporte.com' })
+    ).toBeNull();
+    expect(
+      namedTunnel({ CLOUDFLARE_TUNNEL_TOKEN: ' ', DEV_TUNNEL_HOSTNAME: 'x' })
     ).toBeNull();
   });
 });
