@@ -8,6 +8,8 @@ export type OutboundSender =
 export type NewOutboundMessage = OutboundSender & {
   conversationId: string;
   body: string;
+  /** With buttons or a list: saved as type `interactive` with these titles. */
+  options?: string[];
   waTimestamp: Date;
 };
 

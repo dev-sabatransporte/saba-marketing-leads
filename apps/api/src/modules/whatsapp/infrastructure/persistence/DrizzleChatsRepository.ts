@@ -53,6 +53,7 @@ const messageColumns = {
   status: whatsappMessages.status,
   errorDetail: whatsappMessages.errorDetail,
   hasMedia: sql<boolean>`${whatsappMessages.mediaId} is not null`,
+  options: whatsappMessages.options,
   waTimestamp: whatsappMessages.waTimestamp,
 };
 
@@ -157,8 +158,9 @@ export class DrizzleChatsRepository implements ChatsRepositoryPort {
           conversationId: message.conversationId,
           direction: 'outbound',
           source: message.source,
-          type: 'text',
+          type: message.options ? 'interactive' : 'text',
           body: message.body,
+          options: message.options ?? null,
           sentBy: message.sentBy,
           status: 'pending',
           waTimestamp: message.waTimestamp,

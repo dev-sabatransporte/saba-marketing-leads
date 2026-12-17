@@ -45,6 +45,7 @@ function toMessage(m: ChatMessage): TChatMessage {
     status: m.status,
     errorDetail: m.errorDetail,
     hasMedia: m.hasMedia,
+    options: m.options,
     waTimestamp: m.waTimestamp.toISOString(),
   };
 }

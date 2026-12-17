@@ -52,6 +52,8 @@ export const chatMessageSchema = z.object({
   errorDetail: z.string().nullable(),
   /** There is a file in Meta: it is requested from `GET /whatsapp/messages/:id/media`. */
   hasMedia: z.boolean(),
+  /** Buttons or list rows the message offered, in order; `null` for any other. */
+  options: z.array(z.string()).nullable(),
   waTimestamp: z.string(),
 });
 export type TChatMessage = z.infer<typeof chatMessageSchema>;
