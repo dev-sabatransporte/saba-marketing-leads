@@ -24,10 +24,7 @@ import {
   CatalogUnavailableError,
   ModelUnavailableError,
 } from '../../modules/assistant/domain/AssistantErrors';
-import {
-  GREETING_REPLY,
-  PRICING_REPLY,
-} from '../../modules/assistant/domain/fixedReplies';
+import { PRICING_REPLY } from '../../modules/assistant/domain/fixedReplies';
 import { variantsOf } from '../../modules/assistant/domain/fixedTexts';
 import {
   type HandoffReason,
@@ -35,6 +32,10 @@ import {
 } from '../../modules/assistant/domain/handoff';
 import type { Store } from '../../modules/assistant/domain/instructions';
 import type { Product } from '../../modules/assistant/domain/product';
+import {
+  WELCOME_OPTIONS,
+  welcomeAsText,
+} from '../../modules/assistant/domain/welcome';
 import { AssistantReplySweeper } from '../../modules/assistant/infrastructure/bus/AssistantReplySweeper';
 import {
   assistantPendingReplies,
@@ -47,6 +48,8 @@ import type { ConversationActionsPort } from '../../modules/whatsapp/application
 import type { ProcessWebhookEventPort } from '../../modules/whatsapp/application/ports/in/ProcessWebhookEventPort';
 import type { ReplyToConversationPort } from '../../modules/whatsapp/application/ports/in/ReplyToConversationPort';
 import type { WebhookEventRepositoryPort } from '../../modules/whatsapp/application/ports/out/WebhookEventRepositoryPort';
+import { MetaSendError } from '../../modules/whatsapp/domain/Chats';
+import type { InteractiveMessage } from '../../modules/whatsapp/domain/interactive';
 import {
   whatsappConversations,
   whatsappMessages,
@@ -101,6 +104,8 @@ const REPLY: ModelReply = {
 };
 
 const sendText = vi.fn<(to: string, body: string) => Promise<string>>();
+const sendInteractive =
+  vi.fn<(to: string, message: InteractiveMessage) => Promise<string>>();
 const sendTypingIndicator = vi.fn<(wamid: string) => Promise<void>>();
 const reply = vi.fn<AssistantModelPort['reply']>();
 const currentStores = vi.fn<() => Promise<StoresSnapshot>>();
@@ -226,6 +231,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       .overrideProvider(WHATSAPP_TOKENS.WhatsAppCloud)
       .useValue({
         sendText,
+        sendInteractive,
         downloadMedia: vi.fn(),
         sendTypingIndicator,
       })
@@ -266,6 +272,9 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     random = 0;
     let sent = 0;
     sendText.mockReset().mockImplementation(async () => `wamid.OUT${++sent}`);
+    sendInteractive
+      .mockReset()
+      .mockImplementation(async () => `wamid.OUT${++sent}`);
     sendTypingIndicator.mockReset().mockResolvedValue(undefined);
     reply.mockReset().mockResolvedValue(REPLY);
     searchProducts.mockReset().mockResolvedValue([BERA]);
@@ -351,7 +360,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
   });
 
   it('switched off, everything works as today: nothing is sent or recorded', async () => {
-    await receive(textMessage('hola'));
+    await receive(textMessage('una consulta'));
 
     // The inbound message is saved as always.
     const saved = await getTestDb().select().from(whatsappMessages);
@@ -363,7 +372,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
   });
 
   it('reads the switch on every turn', async () => {
-    await receive(textMessage('hola', 'wamid.A'));
+    await receive(textMessage('una consulta', 'wamid.A'));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(reply).not.toHaveBeenCalled();
 
@@ -396,7 +405,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
   it('starts with simple replies on', async () => {
     await turnOn();
 
-    await receive(textMessage('hola'));
+    await receive(textMessage('una consulta'));
     await waitForRun();
 
     expect(reply.mock.calls[0]?.[0].simpleReplies).toBe(true);
@@ -450,25 +459,6 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
   });
 
   describe('the introduction', () => {
-    it('answers a first message that is only a greeting with the introduction and the offer', async () => {
-      await turnOn();
-      reply.mockResolvedValueOnce({
-        ...REPLY,
-        kind: 'fixed',
-        reply: 'greeting',
-      });
-
-      await receive(textMessage('buenas tardes'));
-      const run = await waitForRun();
-
-      expect(sendText).toHaveBeenCalledTimes(1);
-      expect(sendText).toHaveBeenCalledWith(
-        '584140000001',
-        `${INTRO} ${GREETING_REPLY}`
-      );
-      expect(run).toMatchObject({ outcome: 'answered', reason: 'greeting' });
-    });
-
     it('goes only on the first reply since the chat opened', async () => {
       await turnOn();
       await receive(textMessage('¿dónde queda Catia?', 'wamid.A'));
@@ -501,30 +491,175 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     });
   });
 
-  it.each([
-    ['greeting', '¡hola!', GREETING_REPLY],
-    ['closing', 'gracias', CLOSING_REPLY],
-  ] as const)(
-    'later in the chat, answers a batch that is only a %s with the fixed text',
-    async (fixed, body, text) => {
-      await turnOn();
-      await receive(textMessage('¿dónde queda Catia?', 'wamid.A'));
-      await waitForRun();
-      reply.mockResolvedValueOnce({ ...REPLY, kind: 'fixed', reply: fixed });
+  it('later in the chat, answers a batch that is only a closing with the fixed text', async () => {
+    await turnOn();
+    await receive(textMessage('¿dónde queda Catia?', 'wamid.A'));
+    await waitForRun();
+    reply.mockResolvedValueOnce({ ...REPLY, kind: 'fixed', reply: 'closing' });
 
-      await receive(textMessage(body, 'wamid.B', 100));
+    await receive(textMessage('gracias', 'wamid.B', 100));
 
-      await vi.waitFor(async () =>
-        expect(await getTestDb().select().from(assistantRuns)).toHaveLength(2)
-      );
-      expect(sendText).toHaveBeenLastCalledWith('584140000001', text);
-      const runs = await getTestDb().select().from(assistantRuns);
-      expect(runs).toContainEqual(
-        expect.objectContaining({ outcome: 'answered', reason: fixed })
-      );
-      expect((await conversation()).handoffRequestedAt).toBeNull();
+    await vi.waitFor(async () =>
+      expect(await getTestDb().select().from(assistantRuns)).toHaveLength(2)
+    );
+    expect(sendText).toHaveBeenLastCalledWith('584140000001', CLOSING_REPLY);
+    const runs = await getTestDb().select().from(assistantRuns);
+    expect(runs).toContainEqual(
+      expect.objectContaining({ outcome: 'answered', reason: 'closing' })
+    );
+    expect((await conversation()).handoffRequestedAt).toBeNull();
+  });
+
+  describe('the welcome', () => {
+    const WELCOMES = variantsOf('welcome');
+    const welcome = (body: string): InteractiveMessage => ({
+      kind: 'buttons',
+      body,
+      buttons: [...WELCOME_OPTIONS],
+    });
+
+    async function runs() {
+      return getTestDb()
+        .select()
+        .from(assistantRuns)
+        .orderBy(assistantRuns.createdAt);
     }
-  );
+
+    it.each([
+      [['hola']],
+      [['holaaa 👋']],
+      [['hola', 'info']],
+      [['Hola, quiero más información']],
+    ])(
+      'answers %o once with the introduction, the body and the buttons, without the model',
+      async (bodies) => {
+        await turnOn();
+
+        await receive({
+          messaging_product: 'whatsapp',
+          contacts: [{ wa_id: '584140000001', profile: { name: 'Cliente' } }],
+          messages: bodies.map((body, i) => ({
+            id: `wamid.${i}`,
+            from: '584140000001',
+            timestamp: String(CUSTOMER_SENT_AT + i),
+            type: 'text',
+            text: { body },
+          })),
+        });
+        const run = await waitForRun();
+
+        expect(reply).not.toHaveBeenCalled();
+        expect(sendText).not.toHaveBeenCalled();
+        expect(sendInteractive).toHaveBeenCalledTimes(1);
+        expect(sendInteractive).toHaveBeenCalledWith(
+          '584140000001',
+          welcome(first(WELCOMES[0] ?? ''))
+        );
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          reason: 'greeting',
+          fixedText: 'welcome',
+          fixedTextVariant: 1,
+          decidedBy: 'list',
+          fellBackToText: false,
+          model: null,
+        });
+        const [sent] = await getTestDb()
+          .select()
+          .from(whatsappMessages)
+          .where(eq(whatsappMessages.source, 'assistant'));
+        expect(sent).toMatchObject({
+          id: run.sentMessageId,
+          type: 'interactive',
+          body: first(WELCOMES[0] ?? ''),
+          options: ['Productos', 'Sedes y horarios', 'Hablar con asesor'],
+        });
+      }
+    );
+
+    it('sends it when the model marks the batch greeting_only', async () => {
+      await turnOn();
+      reply.mockResolvedValueOnce({
+        ...REPLY,
+        kind: 'fixed',
+        reply: 'greeting',
+      });
+
+      await receive(textMessage('buenas, me pueden ayudar con algo'));
+      const run = await waitForRun();
+
+      expect(reply).toHaveBeenCalledTimes(1);
+      expect(sendInteractive).toHaveBeenCalledWith(
+        '584140000001',
+        welcome(first(WELCOMES[0] ?? ''))
+      );
+      expect(run).toMatchObject({
+        reason: 'greeting',
+        decidedBy: 'model',
+        model: 'claude-sonnet-5-5',
+      });
+    });
+
+    it('answers the question when a greeting comes with one', async () => {
+      await turnOn();
+
+      await receive(textMessage('hola, ¿dónde queda Catia?'));
+      await waitForRun();
+
+      expect(reply).toHaveBeenCalledTimes(1);
+      expect(sendInteractive).not.toHaveBeenCalled();
+      expect(sendText).toHaveBeenCalledWith('584140000001', first(SENT_TEXT));
+    });
+
+    it('goes without the introduction later, and never repeats the last body of the chat', async () => {
+      await turnOn();
+      await receive(textMessage('hola', 'wamid.A'));
+      await vi.waitFor(async () => expect(await runs()).toHaveLength(1));
+
+      await receive(textMessage('holaa', 'wamid.B', 100));
+      await vi.waitFor(async () => expect(await runs()).toHaveLength(2));
+
+      expect(sendInteractive.mock.calls.map(([, message]) => message)).toEqual([
+        welcome(first(WELCOMES[0] ?? '')),
+        welcome(WELCOMES[1] ?? ''),
+      ]);
+      expect(
+        (await runs()).map(({ fixedTextVariant }) => fixedTextVariant)
+      ).toEqual([1, 2]);
+    });
+
+    it('goes as text with the line of options when WhatsApp rejects the buttons', async () => {
+      await turnOn();
+      sendInteractive.mockRejectedValueOnce(
+        new MetaSendError(131009, 'Parameter value is not valid')
+      );
+
+      await receive(textMessage('hola'));
+      const run = await waitForRun();
+
+      expect(sendText).toHaveBeenCalledWith(
+        '584140000001',
+        welcomeAsText(first(WELCOMES[0] ?? ''))
+      );
+      expect(run).toMatchObject({
+        outcome: 'answered',
+        fellBackToText: true,
+        decidedBy: 'list',
+      });
+      expect(run.errorDetail).toContain('botones rechazados');
+      const sent = await getTestDb()
+        .select()
+        .from(whatsappMessages)
+        .where(eq(whatsappMessages.source, 'assistant'))
+        .orderBy(whatsappMessages.createdAt);
+      expect(sent.map(({ status, type }) => [type, status])).toEqual([
+        ['interactive', 'failed'],
+        ['text', 'sent'],
+      ]);
+      expect(run.sentMessageId).toBe(sent[1]?.id);
+      expect((await conversation()).handoffRequestedAt).toBeNull();
+    });
+  });
 
   describe('fixed text variations', () => {
     async function runs() {
@@ -631,7 +766,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       new ModelUnavailableError('api_error', 'Anthropic 529: overloaded')
     );
 
-    await receive(textMessage('hola'));
+    await receive(textMessage('una consulta'));
 
     const run = await expectHandoff('error');
     expect(run.errorDetail).toBe('api_error: Anthropic 529: overloaded');
@@ -644,7 +779,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       new ModelUnavailableError('refusal', 'el modelo se negó a responder')
     );
 
-    await receive(textMessage('hola'));
+    await receive(textMessage('una consulta'));
 
     await expectHandoff('error');
   });
@@ -696,7 +831,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
   /** First exchange answered by the assistant; returns the conversation id. */
   async function chatStarted(): Promise<string> {
     await turnOn();
-    await receive(textMessage('hola', 'wamid.A'));
+    await receive(textMessage('una consulta', 'wamid.A'));
     await waitForRun();
     reply.mockClear();
     sendText.mockClear();
@@ -813,7 +948,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     await turnOn();
     now = new Date((CUSTOMER_SENT_AT + 25 * 60 * 60) * 1000);
 
-    await receive(textMessage('hola'));
+    await receive(textMessage('una consulta'));
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(reply).not.toHaveBeenCalled();
@@ -1026,7 +1161,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
         .insert(assistantSettings)
         .values({ enabled: true, perContactDailyLimit: 2 });
 
-      await receiveAndWait(writesAt('hola', 'wamid.A', 0));
+      await receiveAndWait(writesAt('una consulta', 'wamid.A', 0));
       await receiveAndWait(writesAt('¿y Catia?', 'wamid.B', 100));
       expect(sendText).toHaveBeenCalledTimes(2);
       reply.mockClear();
@@ -1064,7 +1199,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
         ['closing', 'wamid.C', 200],
       ] as const) {
         reply.mockResolvedValueOnce({ ...REPLY, kind: 'fixed', reply: fixed });
-        await receiveAndWait(writesAt('hola', wamid, seconds));
+        await receiveAndWait(writesAt('una consulta', wamid, seconds));
       }
       reply.mockClear();
 
@@ -1080,7 +1215,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       await getTestDb()
         .insert(assistantSettings)
         .values({ enabled: true, perContactDailyLimit: 2 });
-      await receiveAndWait(writesAt('hola', 'wamid.A', 0));
+      await receiveAndWait(writesAt('una consulta', 'wamid.A', 0));
       await receiveAndWait(writesAt('¿y Catia?', 'wamid.B', 100));
 
       // At the limit within 24 h this would hand over; a day later it answers.
@@ -1128,7 +1263,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
         .values({ enabled: true, dailyReplyLimit: 3 });
       await repliesElsewhere(3, now);
 
-      await receive(textMessage('hola'));
+      await receive(textMessage('una consulta'));
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(reply).not.toHaveBeenCalled();
@@ -1151,7 +1286,9 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
       // Its wait ends before midnight too.
       now = new Date((midnight - 90) * 1000);
-      await receive(textMessage('hola', 'wamid.A', sentAt(midnight - 100)));
+      await receive(
+        textMessage('una consulta', 'wamid.A', sentAt(midnight - 100))
+      );
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(sendText).not.toHaveBeenCalled();
 
@@ -1181,7 +1318,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     it('each message restarts the 8 s wait; then one reply covers all of them', async () => {
       await turnOn();
 
-      await deliver(sentAt('hola', 'wamid.A', 0));
+      await deliver(sentAt('una consulta', 'wamid.A', 0));
       await deliver(sentAt('una pregunta', 'wamid.B', 5));
       await deliver(sentAt('¿dónde queda Catia?', 'wamid.C', 9));
 
@@ -1194,7 +1331,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       expect(reply.mock.calls[0]?.[0].turns).toEqual([
         {
           role: 'user',
-          content: 'hola\nuna pregunta\n¿dónde queda Catia?',
+          content: 'una consulta\nuna pregunta\n¿dónde queda Catia?',
         },
       ]);
       expect(sendText).toHaveBeenCalledTimes(1);
@@ -1220,7 +1357,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
     it('the wait survives a restart of the API', async () => {
       await turnOn();
-      await deliver(sentAt('hola', 'wamid.A', 0));
+      await deliver(sentAt('una consulta', 'wamid.A', 0));
 
       await app.close();
       await startApp();
@@ -1231,7 +1368,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
     it('a message that arrives after the reply starts a new wait', async () => {
       await turnOn();
-      await receive(sentAt('hola', 'wamid.A', 0));
+      await receive(sentAt('una consulta', 'wamid.A', 0));
       expect(sendText).toHaveBeenCalledTimes(1);
 
       await deliver(sentAt('¿y el horario?', 'wamid.B', 60));
@@ -1247,7 +1384,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
     it('answers a message that arrived while the previous reply was being written', async () => {
       await turnOn();
-      await deliver(sentAt('hola', 'wamid.A', 0));
+      await deliver(sentAt('una consulta', 'wamid.A', 0));
       reply.mockImplementationOnce(async () => {
         // The customer writes while the model thinks: it lands before the reply.
         await deliver(sentAt('¿dónde queda Catia?', 'wamid.B', 9));
@@ -1268,7 +1405,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
     it('does not answer if a person takes the chat during the wait', async () => {
       await turnOn();
-      await deliver(sentAt('hola', 'wamid.A', 0));
+      await deliver(sentAt('una consulta', 'wamid.A', 0));
       await getTestDb()
         .update(whatsappConversations)
         .set({ assignedTo: '11111111-1111-1111-1111-111111111111' });
@@ -1284,7 +1421,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
     it('does not answer if the assistant is switched off during the wait', async () => {
       await turnOn();
-      await deliver(sentAt('hola', 'wamid.A', 0));
+      await deliver(sentAt('una consulta', 'wamid.A', 0));
       await getTestDb().update(assistantSettings).set({ enabled: false });
 
       await sweepAfter(8);
@@ -1298,7 +1435,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
         .insert(assistantSettings)
         .values({ enabled: true, debounceSeconds: 3, maxWaitSeconds: 10 });
 
-      await deliver(sentAt('hola', 'wamid.A', 0));
+      await deliver(sentAt('una consulta', 'wamid.A', 0));
 
       expect(await sweepAfter(2)).toBe(0);
       expect(await sweepAfter(1)).toBe(1);
@@ -1307,7 +1444,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
     it('shows "escribiendo" on the customer\'s last message before the reply', async () => {
       await turnOn();
-      await deliver(sentAt('hola', 'wamid.A', 0));
+      await deliver(sentAt('una consulta', 'wamid.A', 0));
       await deliver(sentAt('¿dónde queda Catia?', 'wamid.B', 2));
 
       await sweepAfter(8);

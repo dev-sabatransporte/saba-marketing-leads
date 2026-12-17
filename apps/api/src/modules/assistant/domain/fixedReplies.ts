@@ -21,6 +21,19 @@ export function introduction(now: Date): string {
   return `${greetingFor(now)}, te responde el asistente virtual de Saba Transporte 🤖.`;
 }
 
+// Emoji and the invisible characters that join or style them.
+const EMOJI =
+  /\s*(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u{FE0F}|\u{200D})+/gu;
+
 export function withIntroduction(text: string, now: Date): string {
   return `${introduction(now)} ${text}`;
+}
+
+/**
+ * A fixed text that goes with the introduction drops its emoji: with the 🤖
+ * one per message is enough. Never for the model's answer, whose 📍 map
+ * links are added by code.
+ */
+export function withoutEmoji(text: string): string {
+  return text.replace(EMOJI, '').trim();
 }

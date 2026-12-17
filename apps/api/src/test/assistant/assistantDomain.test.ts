@@ -10,6 +10,7 @@ import {
   introduction,
   PRICING_REPLY,
   withIntroduction,
+  withoutEmoji,
 } from '../../modules/assistant/domain/fixedReplies';
 import {
   FIXED_TEXTS,
@@ -569,6 +570,15 @@ describe('fixed replies', () => {
     expect(withIntroduction('Catia queda en la Av. Sucre.', MORNING)).toBe(
       'Buenos días, te responde el asistente virtual de Saba Transporte 🤖. Catia queda en la Av. Sucre.'
     );
+  });
+
+  it('drops the emoji of a fixed text that goes with the introduction', () => {
+    expect(
+      withoutEmoji(
+        'Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌'
+      )
+    ).toBe('Me alegra haberte ayudado. Cuando quieras, me escribes por aquí');
+    expect(withoutEmoji('Listo 👍🏽 ❤️')).toBe('Listo');
   });
 
   it('has a fixed text for greetings and prices', () => {

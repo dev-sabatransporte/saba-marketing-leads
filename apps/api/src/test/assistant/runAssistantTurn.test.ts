@@ -3,7 +3,11 @@ import type {
   AssistantModelPort,
   ModelReply,
 } from '../../modules/assistant/application/ports/out/AssistantModelPort';
-import type { ChannelChat } from '../../modules/assistant/application/ports/out/ChatChannelPort';
+import type {
+  ChannelChat,
+  InteractiveMessage,
+  InteractiveSendResult,
+} from '../../modules/assistant/application/ports/out/ChatChannelPort';
 import type { StoresSnapshot } from '../../modules/assistant/application/ports/out/StoresSourcePort';
 import { RunAssistantTurnUseCase } from '../../modules/assistant/application/use-cases/RunAssistantTurnUseCase';
 import {
@@ -17,7 +21,6 @@ import {
 } from '../../modules/assistant/domain/AssistantSettings';
 import {
   type FixedReply,
-  GREETING_REPLY,
   PRICING_REPLY,
 } from '../../modules/assistant/domain/fixedReplies';
 import {
@@ -29,6 +32,10 @@ import {
   handoffNoticeFor,
 } from '../../modules/assistant/domain/handoff';
 import type { Product } from '../../modules/assistant/domain/product';
+import {
+  WELCOME_OPTIONS,
+  welcomeAsText,
+} from '../../modules/assistant/domain/welcome';
 
 const NOW = new Date('2026-10-21T15:00:00Z');
 const OPENED_AT = new Date(NOW.getTime() - 60 * 60_000);
@@ -105,6 +112,12 @@ function setup({
   reply = vi.fn(async (): Promise<ModelReply> => ANSWER),
   search = vi.fn(async (_query: string): Promise<Product[]> => [BERA]),
   send = vi.fn(async (_id: string, _body: string) => ({ id: 'out-1' })),
+  sendInteractive = vi.fn(
+    async (
+      _id: string,
+      _message: InteractiveMessage
+    ): Promise<InteractiveSendResult> => ({ status: 'sent', id: 'out-1' })
+  ),
   record = vi.fn(async (_run: NewAssistantRun): Promise<void> => undefined),
   countReplies = vi.fn(async (): Promise<number> => 0),
   lastFixedTextVariant = vi.fn(async (): Promise<number | null> => null),
@@ -121,6 +134,10 @@ function setup({
   ) => Promise<ModelReply>;
   search?: (query: string) => Promise<Product[]>;
   send?: (id: string, body: string) => Promise<{ id: string }>;
+  sendInteractive?: (
+    id: string,
+    message: InteractiveMessage
+  ) => Promise<InteractiveSendResult>;
   record?: (run: NewAssistantRun) => Promise<void>;
   countReplies?: (filter: {
     since: Date;
@@ -151,6 +168,7 @@ function setup({
     {
       read: vi.fn(async () => chatWhenSending).mockResolvedValueOnce(chat),
       sendAsAssistant: send,
+      sendInteractiveAsAssistant: sendInteractive,
       requestHandoff,
       showTyping,
     },
@@ -177,6 +195,7 @@ function setup({
     reply,
     search,
     send,
+    sendInteractive,
     record,
     countReplies,
     lastFixedTextVariant,
@@ -409,7 +428,6 @@ describe('RunAssistantTurnUseCase', () => {
   });
 
   it.each([
-    ['greeting', GREETING_REPLY],
     ['closing', CLOSING_REPLY],
     ['pricing', PRICING_REPLY],
   ] as const)(
@@ -516,7 +534,6 @@ describe('RunAssistantTurnUseCase', () => {
     });
 
     it.each([
-      ['greeting', GREETING_REPLY],
       ['closing', CLOSING_REPLY],
       ['pricing', PRICING_REPLY],
     ] as const)('puts it before the fixed %s text', async (fixed, text) => {
@@ -525,6 +542,20 @@ describe('RunAssistantTurnUseCase', () => {
       await turn();
       expect(send).toHaveBeenCalledTimes(1);
       expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${text}`);
+    });
+
+    it('drops the emoji of the fixed text that goes with it', async () => {
+      const { turn, send } = setup({
+        chat: FIRST,
+        reply: fixedReply('closing'),
+        random: 0.99,
+      });
+
+      await turn();
+      expect(send).toHaveBeenCalledWith(
+        'c-1',
+        `${INTRO} ${variantsOf('closing')[2]?.replace(' 🙌', '')}`
+      );
     });
 
     it('puts it before the prices text that replaces an answer with an amount', async () => {
@@ -582,10 +613,193 @@ describe('RunAssistantTurnUseCase', () => {
     });
 
     it('later replies go without it', async () => {
-      const { turn, send } = setup({ reply: fixedReply('greeting') });
+      const { turn, send } = setup({ reply: fixedReply('closing') });
 
       await turn();
-      expect(send).toHaveBeenCalledWith('c-1', GREETING_REPLY);
+      expect(send).toHaveBeenCalledWith('c-1', CLOSING_REPLY);
+    });
+  });
+
+  describe('the welcome', () => {
+    const WELCOMES = variantsOf('welcome');
+    const greetingChat = (...bodies: string[]): ChannelChat => ({
+      ...CHAT,
+      messages: bodies.map((body, i) => ({
+        id: `in-${i + 1}`,
+        source: 'customer',
+        type: 'text',
+        body,
+        status: null,
+      })),
+    });
+    const greetingOnly = vi.fn(
+      async (): Promise<ModelReply> => ({
+        kind: 'fixed',
+        reply: 'greeting',
+        model: 'claude-sonnet-5-5',
+        usage: USAGE,
+      })
+    );
+    const buttons = (body: string): InteractiveMessage => ({
+      kind: 'buttons',
+      body,
+      buttons: WELCOME_OPTIONS,
+    });
+
+    it('answers a batch of greetings from the list once, with buttons and without the model', async () => {
+      const { turn, reply, send, sendInteractive, record, showTyping } = setup({
+        chat: greetingChat('holaaa 👋', 'info'),
+      });
+
+      expect(await turn()).toBe('answered');
+      expect(reply).not.toHaveBeenCalled();
+      expect(showTyping).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+      expect(sendInteractive).toHaveBeenCalledTimes(1);
+      expect(sendInteractive).toHaveBeenCalledWith(
+        'c-1',
+        buttons(WELCOMES[0] ?? '')
+      );
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outcome: 'answered',
+          reason: 'greeting',
+          sentMessageId: 'out-1',
+          fixedText: { text: 'welcome', variant: 1 },
+          decidedBy: 'list',
+          fellBackToText: false,
+          model: null,
+          usage: null,
+        })
+      );
+    });
+
+    it('sends it when the model says the customer only greets or asks for help', async () => {
+      const { turn, sendInteractive, record } = setup({ reply: greetingOnly });
+
+      expect(await turn()).toBe('answered');
+      expect(sendInteractive).toHaveBeenCalledWith(
+        'c-1',
+        buttons(WELCOMES[0] ?? '')
+      );
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reason: 'greeting',
+          decidedBy: 'model',
+          usage: USAGE,
+        })
+      );
+    });
+
+    it('answers the question when a greeting comes with one', async () => {
+      const { turn, reply, sendInteractive, send } = setup({
+        chat: greetingChat('hola', '¿dónde queda Catia?'),
+      });
+
+      expect(await turn()).toBe('answered');
+      expect(reply).toHaveBeenCalled();
+      expect(sendInteractive).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalledWith('c-1', ANSWER_TEXT);
+    });
+
+    it('goes in one message with the introduction on the first reply of the chat', async () => {
+      const { turn, sendInteractive } = setup({
+        chat: { ...greetingChat('hola'), assistantRepliedSinceOpened: false },
+      });
+
+      await turn(['in-1']);
+      expect(sendInteractive).toHaveBeenCalledWith(
+        'c-1',
+        buttons(
+          `Buenos días, te responde el asistente virtual de Saba Transporte 🤖. ${WELCOMES[0]}`
+        )
+      );
+    });
+
+    it('never repeats the last body this chat got', async () => {
+      const { turn, sendInteractive, lastFixedTextVariant } = setup({
+        chat: greetingChat('hola'),
+        lastFixedTextVariant: vi.fn(async () => 1),
+      });
+
+      await turn(['in-1']);
+      expect(lastFixedTextVariant).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'welcome', since: OPENED_AT })
+      );
+      expect(sendInteractive).toHaveBeenCalledWith(
+        'c-1',
+        buttons(WELCOMES[1] ?? '')
+      );
+    });
+
+    it('goes as text with the line of options when WhatsApp rejects the buttons', async () => {
+      const { turn, send, record, requestHandoff } = setup({
+        chat: greetingChat('hola'),
+        sendInteractive: vi.fn(
+          async (): Promise<InteractiveSendResult> => ({
+            status: 'rejected',
+            detail: 'Meta 131009',
+          })
+        ),
+        send: vi.fn(async () => ({ id: 'out-2' })),
+      });
+
+      expect(await turn(['in-1'])).toBe('answered');
+      expect(send).toHaveBeenCalledWith(
+        'c-1',
+        welcomeAsText(WELCOMES[0] ?? '')
+      );
+      expect(requestHandoff).not.toHaveBeenCalled();
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outcome: 'answered',
+          sentMessageId: 'out-2',
+          fellBackToText: true,
+          decidedBy: 'list',
+          errorDetail: expect.stringContaining('Meta 131009'),
+        })
+      );
+    });
+
+    it('hands over when not even the text goes out', async () => {
+      const { turn, requestHandoff } = setup({
+        chat: greetingChat('hola'),
+        sendInteractive: vi.fn(
+          async (): Promise<InteractiveSendResult> => ({
+            status: 'rejected',
+            detail: 'Meta 131009',
+          })
+        ),
+        send: vi
+          .fn(async (_id: string, _body: string) => ({ id: 'out-2' }))
+          .mockRejectedValueOnce(new Error('Meta 500')),
+      });
+
+      expect(await turn(['in-1'])).toBe('handoff');
+      expect(requestHandoff).toHaveBeenCalledWith('c-1', 'error');
+    });
+
+    it('does not retry as text when the send failed for another reason: it may have gone out', async () => {
+      const send = vi.fn(async (_id: string, _body: string) => ({
+        id: 'out-2',
+      }));
+      const { turn, requestHandoff, record } = setup({
+        chat: greetingChat('hola'),
+        sendInteractive: vi.fn(async (): Promise<InteractiveSendResult> => {
+          throw new Error('timeout');
+        }),
+        send,
+      });
+
+      expect(await turn(['in-1'])).toBe('handoff');
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith('c-1', HANDOFF_NOTICE);
+      expect(requestHandoff).toHaveBeenCalledWith('c-1', 'error');
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          errorDetail: expect.stringContaining('timeout'),
+        })
+      );
     });
   });
 
