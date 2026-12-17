@@ -2,12 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   AssistantChannelPort,
   AssistantChat,
+  InteractiveSendResult,
 } from '../../application/ports/in/AssistantChannelPort';
 import type { ReplyToConversationPort } from '../../application/ports/in/ReplyToConversationPort';
 import type { SendTypingIndicatorPort } from '../../application/ports/in/SendTypingIndicatorPort';
 import type { ChatsRepositoryPort } from '../../application/ports/out/ChatsRepositoryPort';
 import type { ClockPort } from '../../application/ports/out/ClockPort';
 import type { ChatMessage } from '../../domain/Chats';
+import { SendRejectedException } from '../../domain/exceptions/whatsappExceptions';
+import type { InteractiveMessage } from '../../domain/interactive';
 import { WHATSAPP_TOKENS } from '../../tokens';
 
 /** The port `whatsapp` exports to the `assistant` module. */
@@ -45,6 +48,28 @@ export class WhatsAppAssistantChannel implements AssistantChannelPort {
 
   sendAsAssistant(conversationId: string, body: string): Promise<ChatMessage> {
     return this.reply.sendAsAssistant(conversationId, body);
+  }
+
+  async sendInteractiveAsAssistant(
+    conversationId: string,
+    message: InteractiveMessage
+  ): Promise<InteractiveSendResult> {
+    try {
+      const sent = await this.reply.sendInteractiveAsAssistant(
+        conversationId,
+        message
+      );
+      return { status: 'sent', id: sent.id };
+    } catch (error: unknown) {
+      // Only Meta refusing the message: a closed window, a timeout or a bad
+      // token would fail the plain text too.
+      if (!(error instanceof SendRejectedException)) throw error;
+      const { cause } = error;
+      return {
+        status: 'rejected',
+        detail: cause instanceof Error ? cause.message : error.message,
+      };
+    }
   }
 
   requestHandoff(conversationId: string, reason: string): Promise<void> {

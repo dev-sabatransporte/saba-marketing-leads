@@ -10,6 +10,7 @@ import {
   introduction,
   PRICING_REPLY,
   withIntroduction,
+  withoutEmoji,
 } from '../../modules/assistant/domain/fixedReplies';
 import {
   FIXED_TEXTS,
@@ -176,6 +177,30 @@ describe('buildInstructions', () => {
 });
 
 describe('toModelTurns', () => {
+  it('reads the welcome the assistant sent with its options, but not yet a tap', () => {
+    const welcome: ChatLine = {
+      ...line('assistant', '¿En qué te puedo ayudar?', 'interactive', 'sent'),
+      options: ['Productos', 'Sedes y horarios'],
+    };
+
+    expect(
+      toModelTurns([
+        line('customer', 'hola'),
+        welcome,
+        line('customer', null, 'interactive'),
+        line('customer', 'Productos'),
+      ])
+    ).toEqual([
+      { role: 'user', content: 'hola' },
+      {
+        role: 'assistant',
+        content:
+          '¿En qué te puedo ayudar?\n(Opciones: Productos, Sedes y horarios)',
+      },
+      { role: 'user', content: 'Productos' },
+    ]);
+  });
+
   it('puts the batch last: a reply written before it arrived did not answer it', () => {
     const hola = line('customer', 'hola');
     const late = line('customer', '¿y Catia?');
@@ -545,6 +570,15 @@ describe('fixed replies', () => {
     expect(withIntroduction('Catia queda en la Av. Sucre.', MORNING)).toBe(
       'Buenos días, te responde el asistente virtual de Saba Transporte 🤖. Catia queda en la Av. Sucre.'
     );
+  });
+
+  it('drops the emoji of a fixed text that goes with the introduction', () => {
+    expect(
+      withoutEmoji(
+        'Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌'
+      )
+    ).toBe('Me alegra haberte ayudado. Cuando quieras, me escribes por aquí');
+    expect(withoutEmoji('Listo 👍🏽 ❤️')).toBe('Listo');
   });
 
   it('has a fixed text for greetings and prices', () => {

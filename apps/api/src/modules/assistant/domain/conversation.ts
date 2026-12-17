@@ -17,6 +17,19 @@ export interface ChatLine {
   body: string | null;
   /** Outbound delivery status; `null` for the customer's messages. */
   status: string | null;
+  /** Buttons or list rows offered with an outbound message (type `interactive`). */
+  options?: string[] | null;
+}
+
+/** What the model reads of a line: an assistant message with buttons says which. */
+function contentOf({ body, options }: ChatLine): string {
+  const text = body ?? '';
+  return options?.length ? `${text}\n(Opciones: ${options.join(', ')})` : text;
+}
+
+/** Text, or the assistant's own message with buttons; a customer's tap is not yet read. */
+function isReadable({ type, source }: ChatLine): boolean {
+  return type === 'text' || (type === 'interactive' && source === 'assistant');
 }
 
 export interface ModelTurn {
@@ -52,8 +65,10 @@ export function toModelTurns(
     ...recent.filter(inBatch),
   ];
   const turns: ModelTurn[] = [];
-  for (const { source, type, body, status } of ordered) {
-    if (type !== 'text' || !body?.trim() || status === 'failed') continue;
+  for (const line of ordered) {
+    const { source, body, status } = line;
+    if (!isReadable(line) || !body?.trim() || status === 'failed') continue;
+    const content = contentOf(line);
     const role =
       source === 'customer'
         ? 'user'
@@ -63,8 +78,8 @@ export function toModelTurns(
     if (!role) continue;
     if (!turns.length && role === 'assistant') continue;
     const last = turns.at(-1);
-    if (last?.role === role) last.content += `\n${body}`;
-    else turns.push({ role, content: body });
+    if (last?.role === role) last.content += `\n${content}`;
+    else turns.push({ role, content });
   }
   return turns.at(-1)?.role === 'user' ? turns : [];
 }

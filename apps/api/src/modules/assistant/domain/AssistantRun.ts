@@ -1,7 +1,12 @@
+import { ASSISTANT_WELCOME_DECIDERS } from '@repo/schemas';
 import type { FixedTextChoice } from './fixedTexts';
 import type { HandoffReason } from './handoff';
 
 export type RunOutcome = 'answered' | 'handoff' | 'error';
+
+/** Who chose to send the welcome: the greetings list or the model. */
+export const WELCOME_DECIDERS = ASSISTANT_WELCOME_DECIDERS;
+export type WelcomeDecider = (typeof WELCOME_DECIDERS)[number];
 
 export interface TokenUsage {
   inputTokens: number;
@@ -44,6 +49,10 @@ export interface NewAssistantRun {
   toolCalls: ToolCall[];
   /** The fixed text the message was, if the code wrote it. */
   fixedText: FixedTextChoice | null;
+  /** Who decided to send the welcome: the greetings list or the model. */
+  decidedBy?: WelcomeDecider | null;
+  /** WhatsApp rejected the buttons and the same text went out without them. */
+  fellBackToText?: boolean;
   latencyMs: number;
   /** From the assistant's clock: the reply limits are counted against it. */
   createdAt: Date;
@@ -57,6 +66,8 @@ export interface NewAssistantRun {
 export type MessageExplanation = {
   toolCalls: ToolCall[];
   fixedText: FixedTextChoice | null;
+  decidedBy: WelcomeDecider | null;
+  fellBackToText: boolean;
 } & ({ outcome: 'answered' } | { outcome: 'handoff'; reason: HandoffReason });
 
 const DAY_MS = 24 * 60 * 60 * 1000;

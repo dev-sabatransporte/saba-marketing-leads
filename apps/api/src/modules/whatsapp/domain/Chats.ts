@@ -33,6 +33,8 @@ export interface ChatMessage {
   status: MessageStatus | null;
   errorDetail: string | null;
   hasMedia: boolean;
+  /** Buttons or list rows offered with the text, in order; `null` for any other message. */
+  options: string[] | null;
   waTimestamp: Date;
 }
 

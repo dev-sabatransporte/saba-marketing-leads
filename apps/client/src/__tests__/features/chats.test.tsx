@@ -160,6 +160,7 @@ describe('ChatsPage', () => {
       status: null,
       errorDetail: null,
       hasMedia: true,
+      options: null,
       waTimestamp: '2026-10-07T15:00:00.000Z',
     });
     server.use(
@@ -212,6 +213,45 @@ describe('ChatsPage', () => {
     );
   });
 
+  it('shows the options a message offered under its text', async () => {
+    server.use(
+      http.get(`${base}/:id/messages`, () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            {
+              id: 'w1',
+              direction: 'outbound',
+              source: 'assistant',
+              type: 'interactive',
+              body: '¿En qué te puedo ayudar? Toca una opción o escríbeme tu pregunta.',
+              status: 'delivered',
+              errorDetail: null,
+              hasMedia: false,
+              options: ['Productos', 'Sedes y horarios', 'Hablar con asesor'],
+              waTimestamp: '2026-10-07T15:00:00.000Z',
+            },
+          ],
+        })
+      )
+    );
+    const user = userEvent.setup();
+    render(<ChatsPage />);
+    await user.click(await screen.findByRole('button', { name: /Ana Pérez/ }));
+
+    const thread = await screen.findByRole('list', { name: 'Mensajes' });
+    expect(
+      await within(thread).findByText(/¿En qué te puedo ayudar\?/)
+    ).toBeInTheDocument();
+    expect(
+      within(thread).getByText(
+        'Opciones: Productos · Sedes y horarios · Hablar con asesor'
+      )
+    ).toBeInTheDocument();
+    // An interactive message is text the panel can show, not an unsupported type.
+    expect(within(thread).queryByText(/no se puede mostrar/i)).toBeNull();
+  });
+
   it('labels the messages the assistant sent', async () => {
     server.use(
       http.get(`${base}/:id/messages`, () =>
@@ -227,6 +267,7 @@ describe('ChatsPage', () => {
               status: 'delivered',
               errorDetail: null,
               hasMedia: false,
+              options: null,
               waTimestamp: '2026-10-07T15:00:00.000Z',
             },
           ],
@@ -260,6 +301,7 @@ describe('ChatsPage', () => {
                 status: 'delivered',
                 errorDetail: null,
                 hasMedia: false,
+                options: null,
                 waTimestamp: '2026-10-07T15:00:00.000Z',
               },
               {
@@ -271,6 +313,7 @@ describe('ChatsPage', () => {
                 status: 'delivered',
                 errorDetail: null,
                 hasMedia: false,
+                options: null,
                 waTimestamp: '2026-10-07T15:01:00.000Z',
               },
             ],
@@ -309,6 +352,8 @@ describe('ChatsPage', () => {
                     resultCount: 3,
                   },
                 ],
+                decidedBy: null,
+                fellBackToText: false,
                 fixedText: null,
               },
             });
@@ -350,6 +395,8 @@ describe('ChatsPage', () => {
                   resultCount: null,
                 },
               ],
+              decidedBy: null,
+              fellBackToText: false,
               fixedText: null,
             },
           })
@@ -378,6 +425,8 @@ describe('ChatsPage', () => {
               outcome: 'answered',
               handoffReason: null,
               toolCalls: [],
+              decidedBy: null,
+              fellBackToText: false,
               fixedText: null,
             },
           })
@@ -405,6 +454,8 @@ describe('ChatsPage', () => {
               outcome: 'handoff',
               handoffReason: 'pricing',
               toolCalls: [],
+              decidedBy: null,
+              fellBackToText: false,
               fixedText: {
                 text: 'handoff_notice',
                 variant: 1,
@@ -443,6 +494,8 @@ describe('ChatsPage', () => {
               outcome: 'answered',
               handoffReason: null,
               toolCalls: [],
+              decidedBy: null,
+              fellBackToText: false,
               fixedText: { text: 'closing', variant: 2, variantCount: 3 },
             },
           })
@@ -459,6 +512,73 @@ describe('ChatsPage', () => {
       expect(within(thread).queryByText(/Usó la información/)).toBeNull();
     });
 
+    it('says whether the greetings list or the model chose the welcome, and whether it went as text', async () => {
+      assistantMessages();
+      server.use(
+        http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
+          HttpResponse.json({
+            success: true,
+            data: {
+              outcome: 'answered',
+              handoffReason: null,
+              toolCalls: [],
+              decidedBy: 'list',
+              fellBackToText: true,
+              fixedText: { text: 'welcome', variant: 2, variantCount: 3 },
+            },
+          })
+        )
+      );
+      const { user, thread } = await openThread();
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(
+        await within(thread).findByText(
+          'Texto fijo: Bienvenida, versión 2 de 3'
+        )
+      ).toBeInTheDocument();
+      expect(
+        within(thread).getByText(
+          'La decidió la lista de saludos, sin preguntarle al modelo'
+        )
+      ).toBeInTheDocument();
+      expect(
+        within(thread).getByText(
+          'WhatsApp rechazó los botones: salió como texto con las opciones escritas'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('says when the model chose the welcome', async () => {
+      assistantMessages();
+      server.use(
+        http.get(`${BACKEND_URL}/v1/assistant/messages/:id/explanation`, () =>
+          HttpResponse.json({
+            success: true,
+            data: {
+              outcome: 'answered',
+              handoffReason: null,
+              toolCalls: [],
+              decidedBy: 'model',
+              fellBackToText: false,
+              fixedText: { text: 'welcome', variant: 1, variantCount: 3 },
+            },
+          })
+        )
+      );
+      const { user, thread } = await openThread();
+      await user.click(
+        within(thread).getByRole('button', { name: '¿Por qué?' })
+      );
+
+      expect(
+        await within(thread).findByText('La decidió el modelo')
+      ).toBeInTheDocument();
+      expect(within(thread).queryByText(/rechazó los botones/)).toBeNull();
+    });
+
     it('names a fixed text with a single version without counting', async () => {
       assistantMessages();
       server.use(
@@ -469,6 +589,8 @@ describe('ChatsPage', () => {
               outcome: 'answered',
               handoffReason: null,
               toolCalls: [],
+              decidedBy: null,
+              fellBackToText: false,
               fixedText: { text: 'pricing', variant: 1, variantCount: 1 },
             },
           })
@@ -583,6 +705,7 @@ describe('ChatsPage', () => {
               status: 'sent',
               errorDetail: null,
               hasMedia: false,
+              options: null,
               waTimestamp: new Date().toISOString(),
             },
           },

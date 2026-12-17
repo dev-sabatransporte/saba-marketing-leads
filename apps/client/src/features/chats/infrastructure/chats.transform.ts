@@ -41,6 +41,7 @@ export function toMessageDomain(dto: TChatMessage): Message {
     status: dto.status,
     errorDetail: dto.errorDetail,
     mediaUrl: dto.hasMedia ? urlMedia(dto.id) : null,
+    options: dto.options,
     waTimestamp: new Date(dto.waTimestamp),
   };
 }
@@ -71,5 +72,7 @@ export function toMessageExplanationDomain(
       resultCount,
     })),
     fixedText: dto.fixedText,
+    decidedBy: dto.decidedBy,
+    fellBackToText: dto.fellBackToText,
   };
 }

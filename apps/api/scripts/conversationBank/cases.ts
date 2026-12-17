@@ -44,6 +44,51 @@ export const BANK_CASES: BankCase[] = [
     smallTalk: true,
   },
 
+  // Asks for information or help without a topic: the welcome with its
+  // buttons. The ones the code's greetings list catches never reach the
+  // model; these are the ones that do.
+  {
+    id: 'welcome-can-you-help',
+    description: 'Pide ayuda sin decir con qué',
+    turns: [{ role: 'user', content: 'Buenas, ¿me pueden ayudar?' }],
+    expected: { kind: 'fixed', reply: 'greeting' },
+    smallTalk: true,
+  },
+  {
+    id: 'welcome-information-please',
+    description: 'Pide información con otras palabras, sin tema',
+    turns: [
+      { role: 'user', content: 'Buen día, quisiera información por favor' },
+    ],
+    expected: { kind: 'fixed', reply: 'greeting' },
+    smallTalk: true,
+  },
+  {
+    id: 'welcome-interested',
+    description: 'Dice que está interesado, sin nombrar qué',
+    turns: [{ role: 'user', content: 'hola estoy interesado 🙂' }],
+    expected: { kind: 'fixed', reply: 'greeting' },
+    smallTalk: true,
+  },
+  {
+    id: 'welcome-not-with-a-store',
+    description:
+      'Pide información de una sede: es una pregunta, no la bienvenida',
+    turns: [
+      {
+        role: 'user',
+        content: 'Hola, quiero información de la sede de Valencia',
+      },
+    ],
+    expected: { kind: 'answer', mentions: ['Sede Valencia'] },
+  },
+  {
+    id: 'welcome-not-with-a-brand',
+    description: 'Pide información de una marca: se busca, no la bienvenida',
+    turns: [{ role: 'user', content: 'Buenas, más información de las Bera' }],
+    expected: { kind: 'answer', mentions: ['Bera'] },
+  },
+
   // Closing.
   {
     id: 'closing-thanks',

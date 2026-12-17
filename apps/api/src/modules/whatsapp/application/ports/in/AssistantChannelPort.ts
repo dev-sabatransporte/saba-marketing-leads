@@ -1,4 +1,5 @@
 import type { ChatMessage } from '../../../domain/Chats';
+import type { InteractiveMessage } from '../../../domain/interactive';
 
 export interface AssistantChat {
   /** `null` with a username-only contact: there is no one to send to. */
@@ -20,6 +21,10 @@ export interface AssistantChat {
   messages: ChatMessage[];
 }
 
+export type InteractiveSendResult =
+  | { status: 'sent'; id: string }
+  | { status: 'rejected'; detail: string };
+
 /**
  * The only thing the `assistant` module sees of WhatsApp: read a chat and send
  * in it as the assistant, showing it is typing meanwhile. It never touches the tables of this module.
@@ -32,6 +37,15 @@ export interface AssistantChannelPort {
   ): Promise<AssistantChat | null>;
   /** Throws like a panel reply: `WindowClosedException`, `ContactWithoutPhoneException`, Meta errors. */
   sendAsAssistant(conversationId: string, body: string): Promise<ChatMessage>;
+  /**
+   * Buttons or a list, with the same rules as `sendAsAssistant`. When Meta
+   * rejects the message itself it returns `rejected` instead of throwing, so
+   * the assistant can send the text alone; any other failure throws.
+   */
+  sendInteractiveAsAssistant(
+    conversationId: string,
+    message: InteractiveMessage
+  ): Promise<InteractiveSendResult>;
   /** Marks the chat "Necesita asesor", without assigning it to anyone. */
   requestHandoff(conversationId: string, reason: string): Promise<void>;
   /** "Escribiendo…" on the customer's last message; never throws for Meta. */

@@ -33,6 +33,8 @@ export interface Message {
   errorDetail: string | null;
   /** Where to fetch the file (image, audio…) from; `null` if it has none. */
   mediaUrl: string | null;
+  /** Buttons or list rows offered with the text; `null` for any other message. */
+  options: string[] | null;
   waTimestamp: Date;
 }
 
@@ -104,6 +106,11 @@ const NOTICES_WITHOUT_TEXT: Record<string, string> = {
   location: '📍 Ubicación',
   contacts: '👤 Contacto',
 };
+
+/** "Opciones: Productos · Sedes y horarios"; `null` without options. */
+export function optionsLabel(options: string[] | null): string | null {
+  return options?.length ? `Opciones: ${options.join(' · ')}` : null;
+}
 
 export type MediaShape = 'image' | 'audio' | 'video' | 'document';
 

@@ -21,6 +21,33 @@ export interface ChannelChat {
   messages: ChatLine[];
 }
 
+export interface InteractiveButton {
+  id: string;
+  title: string;
+}
+
+/** A message the customer answers by tapping: reply buttons or a list. */
+export type InteractiveMessage =
+  | { kind: 'buttons'; body: string; buttons: readonly InteractiveButton[] }
+  | {
+      kind: 'list';
+      body: string;
+      button: string;
+      sections: {
+        title?: string;
+        rows: { id: string; title: string; description?: string }[];
+      }[];
+    };
+
+/**
+ * `rejected`: WhatsApp refused the message itself (e.g. buttons it does not
+ * accept for this contact), so the same text may still go out without them.
+ * Any other failure throws, like `sendAsAssistant`.
+ */
+export type InteractiveSendResult =
+  | { status: 'sent'; id: string }
+  | { status: 'rejected'; detail: string };
+
 /**
  * WhatsApp as the assistant needs it. The `whatsapp` module owns the chats
  * and fulfils this with the port it exports (`WHATSAPP_TOKENS.AssistantChannel`).
@@ -35,6 +62,11 @@ export interface ChatChannelPort {
     conversationId: string,
     body: string
   ): Promise<{ id: string }>;
+  /** Like `sendAsAssistant`, with buttons or a list. Throws if WhatsApp rejects it. Same method as the `whatsapp` channel: it is wired with `useExisting`. */
+  sendInteractiveAsAssistant(
+    conversationId: string,
+    message: InteractiveMessage
+  ): Promise<InteractiveSendResult>;
   /** Marks the chat "Necesita asesor", without assigning it to anyone. */
   requestHandoff(conversationId: string, reason: HandoffReason): Promise<void>;
   /** "Escribiendo…" while the reply is generated; never throws for Meta. */

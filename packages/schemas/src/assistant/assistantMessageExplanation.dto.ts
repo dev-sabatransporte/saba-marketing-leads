@@ -26,14 +26,23 @@ export const assistantToolCallSchema = z.object({
 
 /** The texts the code writes on its own, each with its variations. */
 export const ASSISTANT_FIXED_TEXTS = [
+  // No longer sent: the welcome replaced it. Kept for older runs.
   'greeting',
   'closing',
   'pricing',
   'handoff_notice',
   'out_of_stock_notice',
+  'welcome',
 ] as const;
 export const assistantFixedTextSchema = z.enum(ASSISTANT_FIXED_TEXTS);
 export type TAssistantFixedText = z.infer<typeof assistantFixedTextSchema>;
+
+/** Who chose to send the welcome: the code's greetings list or the model. */
+export const ASSISTANT_WELCOME_DECIDERS = ['list', 'model'] as const;
+export const assistantWelcomeDeciderSchema = z.enum(ASSISTANT_WELCOME_DECIDERS);
+export type TAssistantWelcomeDecider = z.infer<
+  typeof assistantWelcomeDeciderSchema
+>;
 
 /** Which fixed text went out and which of its variations ("versión 2 de 3"). */
 export const assistantFixedTextUsedSchema = z.object({
@@ -54,6 +63,10 @@ export const assistantMessageExplanationSchema = z.object({
   toolCalls: z.array(assistantToolCallSchema),
   /** `null` when the model wrote the message (or the run predates it). */
   fixedText: assistantFixedTextUsedSchema.nullable(),
+  /** For the welcome: whether the greetings list or the model chose it. */
+  decidedBy: assistantWelcomeDeciderSchema.nullable(),
+  /** WhatsApp rejected the buttons and the text went out without them. */
+  fellBackToText: z.boolean(),
 });
 export type TAssistantMessageExplanation = z.infer<
   typeof assistantMessageExplanationSchema

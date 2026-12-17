@@ -5,6 +5,7 @@ import {
   type NewAssistantRun,
   type TokenUsage,
   type ToolCall,
+  type WelcomeDecider,
 } from '../../domain/AssistantRun';
 import {
   aPersonHasTheChat,
@@ -12,7 +13,7 @@ import {
   toModelTurns,
   withinReplyWindow,
 } from '../../domain/conversation';
-import { withIntroduction } from '../../domain/fixedReplies';
+import { withIntroduction, withoutEmoji } from '../../domain/fixedReplies';
 import {
   type FixedText,
   type FixedTextChoice,
@@ -34,6 +35,11 @@ import {
   contactWindowStart,
   startOfVenezuelanDay,
 } from '../../domain/replyLimits';
+import {
+  isOnlyGreeting,
+  WELCOME_OPTIONS,
+  welcomeAsText,
+} from '../../domain/welcome';
 import { ASSISTANT_TOKENS } from '../../tokens';
 import type {
   RunAssistantTurnPort,
@@ -46,7 +52,10 @@ import type {
 } from '../ports/out/AssistantModelPort';
 import type { AssistantRunsRepositoryPort } from '../ports/out/AssistantRunsRepositoryPort';
 import type { AssistantSettingsRepositoryPort } from '../ports/out/AssistantSettingsRepositoryPort';
-import type { ChatChannelPort } from '../ports/out/ChatChannelPort';
+import type {
+  ChatChannelPort,
+  InteractiveButton,
+} from '../ports/out/ChatChannelPort';
 import type { ClockPort } from '../ports/out/ClockPort';
 import type { ProductCatalogPort } from '../ports/out/ProductCatalogPort';
 import type { RandomPort } from '../ports/out/RandomPort';
@@ -68,6 +77,8 @@ type RunFields = Pick<
   | 'model'
   | 'usage'
   | 'fixedText'
+  | 'decidedBy'
+  | 'fellBackToText'
 >;
 
 interface Billed {
@@ -79,8 +90,8 @@ interface Billed {
 interface Outbox {
   conversationId: string;
   run: (fields: RunFields) => Promise<void>;
-  /** Puts the introduction in front on the first reply since the chat opened. */
-  say: (text: string) => string;
+  /** Its words, with the introduction in front on the first reply since the chat opened. */
+  say: (message: Message) => string;
   /** A variation of `text` other than the last one this chat got since it opened. */
   pick: (text: FixedText) => Promise<FixedTextChoice>;
 }
@@ -89,6 +100,24 @@ interface Outbox {
 type Message =
   | { text: string; fixedText: null }
   | { fixedText: FixedTextChoice };
+
+/** Buttons that go with a message, and its wording should WhatsApp reject them. */
+interface Buttons {
+  buttons: readonly InteractiveButton[];
+  asText: (text: string) => string;
+}
+
+/** What went out: with `fellBackToText`, the text alone, and `detail` says why. */
+interface Sent {
+  id: string;
+  fellBackToText: boolean;
+  detail: string | null;
+}
+
+const WELCOME_BUTTONS: Buttons = {
+  buttons: WELCOME_OPTIONS,
+  asText: welcomeAsText,
+};
 
 function wordsOf(message: Message): string {
   return message.fixedText ? wordingOf(message.fixedText) : message.text;
@@ -171,8 +200,13 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       });
     };
     // The first reply since the chat (re)opened says a bot is answering.
-    const say = (text: string): string =>
-      chat.assistantRepliedSinceOpened ? text : withIntroduction(text, now);
+    const say = (message: Message): string => {
+      if (chat.assistantRepliedSinceOpened) return wordsOf(message);
+      const words = message.fixedText
+        ? withoutEmoji(wordsOf(message))
+        : wordsOf(message);
+      return withIntroduction(words, now);
+    };
     // Since the chat (re)opened: a reopened chat may get any variation again.
     const pick = async (text: FixedText): Promise<FixedTextChoice> =>
       pickVariant(
@@ -214,6 +248,10 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     }
     const turns = toModelTurns(chat.messages, messageIds);
     if (!turns.length) return 'ignored';
+    // A plain "hola" needs no model: cheaper, faster and always the same.
+    if (isOnlyGreeting(batch.map((m) => m.body ?? ''))) {
+      return this.welcome(outbox, 'list', { model: null, usage: null });
+    }
 
     await this.channel.showTyping(conversationId);
 
@@ -255,6 +293,9 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     if (reply.kind === 'handoff') {
       return handOver(reply.reason, { errorDetail: null, ...billed });
     }
+    if (reply.kind === 'fixed' && reply.reply === 'greeting') {
+      return this.welcome(outbox, 'model', billed);
+    }
     if (reply.kind === 'fixed') {
       return this.answer(
         outbox,
@@ -280,21 +321,41 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     );
   }
 
-  /** Sends the reply; if WhatsApp rejects it, someone has to pick the chat up. */
+  /**
+   * The welcome with its buttons, for a customer who only greets or asks for
+   * help without a topic. It replaces the old greeting text.
+   */
+  private async welcome(
+    outbox: Outbox,
+    decidedBy: WelcomeDecider,
+    billed: Billed
+  ): Promise<TurnResult> {
+    return this.answer(
+      outbox,
+      { fixedText: await outbox.pick('welcome') },
+      { reason: 'greeting', errorDetail: null, decidedBy, ...billed },
+      WELCOME_BUTTONS
+    );
+  }
+
+  /**
+   * Sends the reply; if WhatsApp rejects it, someone has to pick the chat up.
+   * With buttons, a rejection first retries as plain text.
+   */
   private async answer(
     outbox: Outbox,
     message: Message,
-    details: Pick<RunFields, 'reason' | 'errorDetail' | 'model' | 'usage'>
+    details: Pick<
+      RunFields,
+      'reason' | 'errorDetail' | 'model' | 'usage' | 'decidedBy'
+    >,
+    buttons?: Buttons
   ): Promise<TurnResult> {
     const { conversationId, run, say } = outbox;
-    let sentMessageId: string;
+    const text = say(message);
+    let sent: Sent;
     try {
-      sentMessageId = (
-        await this.channel.sendAsAssistant(
-          conversationId,
-          say(wordsOf(message))
-        )
-      ).id;
+      sent = await this.send(conversationId, text, buttons);
     } catch (error: unknown) {
       return this.handOver(outbox, 'error', {
         errorDetail: `send_failed: ${describe(error)}`,
@@ -306,11 +367,42 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     // Outside the try: a failure here must not log a reply that did go out as failed.
     await run({
       ...details,
-      sentMessageId,
+      errorDetail:
+        [details.errorDetail, sent.detail].filter(Boolean).join('; ') || null,
+      sentMessageId: sent.id,
       outcome: 'answered',
       fixedText: message.fixedText,
+      fellBackToText: sent.fellBackToText,
     });
     return 'answered';
+  }
+
+  /** Throws only if nothing went out, the plain-text retry included. */
+  private async send(
+    conversationId: string,
+    text: string,
+    buttons?: Buttons
+  ): Promise<Sent> {
+    if (!buttons) {
+      const { id } = await this.channel.sendAsAssistant(conversationId, text);
+      return { id, fellBackToText: false, detail: null };
+    }
+    const result = await this.channel.sendInteractiveAsAssistant(
+      conversationId,
+      { kind: 'buttons', body: text, buttons: buttons.buttons }
+    );
+    if (result.status === 'sent') {
+      return { id: result.id, fellBackToText: false, detail: null };
+    }
+    const { id } = await this.channel.sendAsAssistant(
+      conversationId,
+      buttons.asText(text)
+    );
+    return {
+      id,
+      fellBackToText: true,
+      detail: `botones rechazados: ${result.detail}`,
+    };
   }
 
   /**
@@ -407,7 +499,7 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       sentMessageId = (
         await this.channel.sendAsAssistant(
           conversationId,
-          say(wordingOf(notice))
+          say({ fixedText: notice })
         )
       ).id;
     } catch (error: unknown) {

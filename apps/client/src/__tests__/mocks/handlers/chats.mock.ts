@@ -58,6 +58,7 @@ export const messagesFixture: TChatMessage[] = [
     status: null,
     errorDetail: null,
     hasMedia: false,
+    options: null,
     waTimestamp: '2026-10-07T15:00:00.000Z',
   },
   {
@@ -69,6 +70,7 @@ export const messagesFixture: TChatMessage[] = [
     status: null,
     errorDetail: null,
     hasMedia: true,
+    options: null,
     waTimestamp: '2026-10-07T15:01:00.000Z',
   },
 ];
@@ -133,6 +135,7 @@ export const chatsHandlers = [
           status: 'sent',
           errorDetail: null,
           hasMedia: false,
+          options: null,
           waTimestamp: new Date().toISOString(),
         } satisfies TChatMessage,
       },

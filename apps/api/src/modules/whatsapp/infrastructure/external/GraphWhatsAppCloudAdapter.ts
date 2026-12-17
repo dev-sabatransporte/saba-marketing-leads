@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { WhatsAppCloudPort } from '../../application/ports/out/WhatsAppCloudPort';
 import { type MediaFile, MetaSendError } from '../../domain/Chats';
 import { WhatsAppNotConfiguredException } from '../../domain/exceptions/whatsappExceptions';
+import type { InteractiveMessage } from '../../domain/interactive';
 import { WHATSAPP_TOKENS } from '../../tokens';
 import type { WhatsAppConfig } from '../whatsappConfig';
 
@@ -26,13 +27,52 @@ const errorResponseSchema = z.object({
   }),
 });
 
+/** Meta's shape of an interactive message: `button` (reply buttons) or `list`. */
+function toGraphInteractive(message: InteractiveMessage): unknown {
+  const body = { text: message.body };
+  if (message.kind === 'buttons') {
+    return {
+      type: 'button',
+      body,
+      action: {
+        buttons: message.buttons.map(({ id, title }) => ({
+          type: 'reply',
+          reply: { id, title },
+        })),
+      },
+    };
+  }
+  return {
+    type: 'list',
+    body,
+    action: { button: message.button, sections: message.sections },
+  };
+}
+
 @Injectable()
 export class GraphWhatsAppCloudAdapter implements WhatsAppCloudPort {
   constructor(
     @Inject(WHATSAPP_TOKENS.Config) private readonly config: WhatsAppConfig
   ) {}
 
-  async sendText(to: string, body: string): Promise<string> {
+  sendText(to: string, body: string): Promise<string> {
+    return this.sendMessage(to, {
+      type: 'text',
+      text: { preview_url: false, body },
+    });
+  }
+
+  sendInteractive(to: string, message: InteractiveMessage): Promise<string> {
+    return this.sendMessage(to, {
+      type: 'interactive',
+      interactive: toGraphInteractive(message),
+    });
+  }
+
+  private async sendMessage(
+    to: string,
+    content: Record<string, unknown>
+  ): Promise<string> {
     const { accessToken, phoneNumberId, graphVersion } = this.config;
     if (!accessToken || !phoneNumberId) {
       throw new WhatsAppNotConfiguredException();
@@ -50,25 +90,14 @@ export class GraphWhatsAppCloudAdapter implements WhatsAppCloudPort {
           messaging_product: 'whatsapp',
           recipient_type: 'individual',
           to,
-          type: 'text',
-          text: { preview_url: false, body: body },
+          ...content,
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       }
     );
     const json: unknown = await response.json().catch(() => null);
 
-    if (!response.ok) {
-      const error = errorResponseSchema.safeParse(json);
-      throw new MetaSendError(
-        error.success ? (error.data.error.code ?? null) : null,
-        error.success
-          ? (error.data.error.error_data?.details ??
-              error.data.error.message ??
-              `HTTP ${response.status}`)
-          : `HTTP ${response.status}`
-      );
-    }
+    if (!response.ok) throw this.metaError(json, response.status);
 
     const ok = sendResponseSchema.safeParse(json);
     if (!ok.success) {

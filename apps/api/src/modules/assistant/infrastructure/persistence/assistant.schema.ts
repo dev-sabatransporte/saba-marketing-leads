@@ -10,7 +10,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { ToolCall } from '../../domain/AssistantRun';
+import { type ToolCall, WELCOME_DECIDERS } from '../../domain/AssistantRun';
 
 /** Who changed each setting and when, as stored: a Saba profile and an ISO date. */
 export type StoredSettingChanges = Partial<
@@ -76,6 +76,10 @@ export const assistantRuns = pgTable(
     // the next one of the same text in the chat avoids repeating it.
     fixedText: text('fixed_text'),
     fixedTextVariant: integer('fixed_text_variant'),
+    // The welcome: whether the greetings list or the model chose it, and
+    // whether it went out as plain text because WhatsApp rejected the buttons.
+    decidedBy: text('decided_by', { enum: WELCOME_DECIDERS }),
+    fellBackToText: boolean('fell_back_to_text').notNull().default(false),
     latencyMs: integer('latency_ms').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -91,6 +95,10 @@ export const assistantRuns = pgTable(
       table.createdAt.desc()
     ),
     index('assistant_runs_created_idx').on(table.createdAt),
+    check(
+      'assistant_runs_decided_by_check',
+      sql`${table.decidedBy} IN ('list', 'model')`
+    ),
     check(
       'assistant_runs_fixed_text_check',
       sql`(${table.fixedText} IS NULL) = (${table.fixedTextVariant} IS NULL)`

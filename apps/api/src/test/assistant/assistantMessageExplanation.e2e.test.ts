@@ -106,6 +106,8 @@ describe('/assistant/messages/:id/explanation', () => {
           { tool: 'search_products', query: 'moto electrica', resultCount: 3 },
         ],
         fixedText: null,
+        decidedBy: null,
+        fellBackToText: false,
       },
     });
     expect(
@@ -133,6 +135,8 @@ describe('/assistant/messages/:id/explanation', () => {
         { tool: 'search_products', query: 'SBR 150', resultCount: null },
       ],
       fixedText: null,
+      decidedBy: null,
+      fellBackToText: false,
     });
     expect(JSON.stringify(response.body)).not.toContain('503');
   });
@@ -165,6 +169,40 @@ describe('/assistant/messages/:id/explanation', () => {
     expect((await explanation(notice).expect(200)).body.data.fixedText).toEqual(
       { text: 'out_of_stock_notice', variant: 1, variantCount: 2 }
     );
+  });
+
+  it('says whether the list or the model chose the welcome, and whether it fell back to text', async () => {
+    const byList = crypto.randomUUID();
+    const byModel = crypto.randomUUID();
+    await run({
+      sentMessageId: byList,
+      reason: 'greeting',
+      fixedText: 'welcome',
+      fixedTextVariant: 3,
+      decidedBy: 'list',
+      fellBackToText: true,
+    });
+    await run({
+      sentMessageId: byModel,
+      reason: 'greeting',
+      fixedText: 'welcome',
+      fixedTextVariant: 1,
+      decidedBy: 'model',
+    });
+
+    const list = await explanation(byList).expect(200);
+    expect(list.body.data).toMatchObject({
+      fixedText: { text: 'welcome', variant: 3, variantCount: 3 },
+      decidedBy: 'list',
+      fellBackToText: true,
+    });
+    expect(
+      assistantMessageExplanationResponseSchema.safeParse(list.body).success
+    ).toBe(true);
+    expect((await explanation(byModel).expect(200)).body.data).toMatchObject({
+      decidedBy: 'model',
+      fellBackToText: false,
+    });
   });
 
   it('leaves out a fixed text the code no longer knows', async () => {

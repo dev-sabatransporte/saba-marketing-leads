@@ -71,6 +71,20 @@
       "when": 1797518005937,
       "tag": "0009_assistant_run_fixed_text",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797524092973,
+      "tag": "0010_whatsapp_message_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797524215895,
+      "tag": "0011_assistant_run_welcome",
+      "breakpoints": true
     }
   ]
 }

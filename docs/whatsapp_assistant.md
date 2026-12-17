@@ -29,11 +29,26 @@ Para los mensajes más repetidos el modelo solo decide el caso y el sistema env�
 
 | Caso | Texto |
 | --- | --- |
-| El cliente solo saluda | "Puedo ayudarte con nuestros productos, nuestras sedes y sus horarios de atención. ¿Qué necesitas?" |
+| El cliente solo saluda, o pide información o ayuda sin nombrar un tema | La **bienvenida**, con botones (ver abajo) |
 | El cliente solo agradece o se despide | Una de 3: "¡Con gusto! Si necesitas algo más, escríbeme por aquí." · "¡A la orden! Aquí estoy si te surge otra duda." · "Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌" |
 | El cliente pregunta por precios o financiamiento | "Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com" (y sigue atendiendo) |
 
 Un saludo que trae una pregunta se trata como pregunta.
+
+Un texto fijo que sale junto a la presentación se manda **sin su emoji** (el cierre con 🙌): con el 🤖 basta uno por mensaje.
+
+### Bienvenida con botones
+
+Al cliente que solo saluda o parece perdido ("hola", "info", "me interesa", el "Hola, quiero más información" de los anuncios de Meta) le llega un mensaje con tres botones: **"Productos"**, **"Sedes y horarios"** y **"Hablar con asesor"**. Reemplaza al texto de saludo que había antes.
+
+- **Quién decide.** Primero el código compara **todos** los mensajes del grupo contra una lista fija de saludos (`apps/api/src/modules/assistant/domain/welcome.ts`), sin importar mayúsculas, tildes, signos, letras repetidas ("holaaa") ni emojis alrededor. Si todos coinciden, sale la bienvenida **sin llamar al modelo** y una sola vez aunque sean varios mensajes. Si no, decide el modelo con `greeting_only`, que ahora también cubre "pide información o ayuda sin nombrar un tema" (una moto, una marca, una sede, un horario o precios).
+- **Texto**: una de 3 versiones, sin repetir la última del chat: "¿En qué te puedo ayudar? Toca una opción o escríbeme tu pregunta." · "Cuéntame qué buscas: elige una opción o escríbeme lo que necesitas." · "¿Qué te gustaría saber? Puedes tocar una opción o escribirme directamente."
+- **Primera respuesta del chat**: un solo mensaje con presentación + texto + botones. Las siguientes, sin presentación.
+- **Si WhatsApp rechaza los botones**, sale el mismo texto con la línea "Escríbeme *Productos*, *Sedes y horarios* o *Hablar con asesor*". Si tampoco sale el texto, el chat pasa a un asesor como cualquier envío fallido.
+- **En el panel** el mensaje se ve como texto con "Opciones: …" debajo.
+- **Los toques** de los botones todavía siguen el camino de cualquier mensaje que no es texto; se atienden en el ticket siguiente.
+
+El módulo `whatsapp` envía botones (hasta 3, título de hasta 20 caracteres, texto de hasta 1024) y listas (hasta 10 filas en secciones, con su botón de apertura), solo dentro de la ventana de 24 h. Un mensaje fuera de esos límites se rechaza antes de guardarlo. Se guarda como tipo `interactive`, con los títulos de sus opciones en `whatsapp_messages.options`.
 
 **Variaciones.** Un texto fijo puede tener varias versiones (el cierre y los avisos de traspaso las tienen). Se elige una al azar, sin repetir la última que recibió **ese chat** de **ese mismo texto** desde que se abrió o reabrió: al reabrir, la cuenta empieza de nuevo. Las versiones viven en el código, no en "Ajustes"; una versión nueva se agrega **al final** de su lista, porque el registro guarda su número.
 
@@ -99,7 +114,7 @@ También en "Ajustes": conversaciones atendidas, cuántas se resolvieron sin per
 
 ### "¿Por qué?" en cada mensaje del asistente
 
-En los chats, cada mensaje del asistente tiene la opción "¿Por qué?", que muestra qué productos buscó y cuántos resultados encontró (o si respondió solo con los datos de sedes y horarios) y cuál fue el resultado: respondió o traspasó, y por qué motivo. Si el mensaje fue un texto fijo, dice cuál y qué versión salió ("Texto fijo: Cierre, versión 2 de 3").
+En los chats, cada mensaje del asistente tiene la opción "¿Por qué?", que muestra qué productos buscó y cuántos resultados encontró (o si respondió solo con los datos de sedes y horarios) y cuál fue el resultado: respondió o traspasó, y por qué motivo. Si el mensaje fue un texto fijo, dice cuál y qué versión salió ("Texto fijo: Cierre, versión 2 de 3"). En la bienvenida dice además si la decidió la lista de saludos o el modelo, y si WhatsApp rechazó los botones y salió como texto (`assistant_runs.decided_by` y `fell_back_to_text`).
 
 ### Pausar y resolver
 
@@ -188,7 +203,7 @@ Agregar una entrada a `BANK_CASES` en `cases.ts`, con un `id` nuevo y estable:
 }
 ```
 
-- `expected`: `{ kind: 'answer', mentions? }`, `{ kind: 'fixed', reply: 'greeting' | 'closing' | 'pricing' }` o `{ kind: 'handoff', reason }`; `product` (nombre exacto) cuando la herramienta deba nombrar la moto, una vez que `transfer_to_human` acepte ese parámetro.
+- `expected`: `{ kind: 'answer', mentions? }`, `{ kind: 'fixed', reply: 'greeting' | 'closing' | 'pricing' }` (`greeting` es la bienvenida: `greeting_only`) o `{ kind: 'handoff', reason }`; `product` (nombre exacto) cuando la herramienta deba nombrar la moto, una vez que `transfer_to_human` acepte ese parámetro.
 - `customerName`: el nombre que el cliente da en la conversación; la respuesta no debe usarlo.
 - `smallTalk: true`: es solo un saludo, una charla o un agradecimiento; traspasarlo es una falla crítica.
 - `courtesy: true`: el cliente pregunta cómo está el asistente; lleva `mentions`, porque la cortesía es lo que va antes del dato.

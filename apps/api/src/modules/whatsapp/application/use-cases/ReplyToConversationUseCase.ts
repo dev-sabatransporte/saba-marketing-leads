@@ -9,6 +9,12 @@ import {
   ConversationNotFoundException,
   WindowClosedException,
 } from '../../domain/exceptions/whatsappExceptions';
+import {
+  type InteractiveMessage,
+  InvalidInteractiveMessageError,
+  interactiveProblem,
+  optionTitles,
+} from '../../domain/interactive';
 import { sendException } from '../../domain/sendException';
 import { WHATSAPP_TOKENS } from '../../tokens';
 import type { ReplyToConversationPort } from '../ports/in/ReplyToConversationPort';
@@ -56,10 +62,26 @@ export class ReplyToConversationUseCase implements ReplyToConversationPort {
     });
   }
 
+  async sendInteractiveAsAssistant(
+    conversationId: string,
+    message: InteractiveMessage
+  ): Promise<ChatMessage> {
+    const problem = interactiveProblem(message);
+    if (problem) throw new InvalidInteractiveMessageError(problem);
+    return this.send(
+      conversationId,
+      message.body,
+      { source: 'assistant', sentBy: null },
+      message
+    );
+  }
+
+  /** With `interactive`, `body` is its text and it goes out with its options. */
   private async send(
     conversationId: string,
     body: string,
-    sender: OutboundSender
+    sender: OutboundSender,
+    interactive?: InteractiveMessage
   ): Promise<ChatMessage> {
     const conversation = await this.chats.getConversation(conversationId);
     if (!conversation) throw new ConversationNotFoundException();
@@ -77,11 +99,14 @@ export class ReplyToConversationUseCase implements ReplyToConversationPort {
       ...sender,
       conversationId,
       body,
+      ...(interactive ? { options: optionTitles(interactive) } : {}),
       waTimestamp: now,
     });
 
     try {
-      const wamid = await this.cloud.sendText(phone, body);
+      const wamid = interactive
+        ? await this.cloud.sendInteractive(phone, interactive)
+        : await this.cloud.sendText(phone, body);
       return await this.chats.confirmSend(pending.id, wamid);
     } catch (error: unknown) {
       if (!(error instanceof MetaSendError)) {

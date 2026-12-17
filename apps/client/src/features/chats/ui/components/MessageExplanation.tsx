@@ -4,6 +4,8 @@ import { Skeleton } from '@repo/ui/components/skeleton';
 import React from 'react';
 import { useMessageExplanation } from '../../application/queries/useMessageExplanation.query';
 import {
+  deciderLabel,
+  FELL_BACK_TO_TEXT_LABEL,
   fixedTextLabel,
   outcomeLabel,
   resultsLabel,
@@ -44,6 +46,8 @@ export function MessageExplanation({
             )
           )}
           {data.fixedText && <p>{fixedTextLabel(data.fixedText)}</p>}
+          {data.decidedBy && <p>{deciderLabel(data.decidedBy)}</p>}
+          {data.fellBackToText && <p>{FELL_BACK_TO_TEXT_LABEL}</p>}
           <p className="font-medium">{outcomeLabel(data)}</p>
         </div>
       )}
