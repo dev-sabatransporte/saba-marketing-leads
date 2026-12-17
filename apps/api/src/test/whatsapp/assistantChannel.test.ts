@@ -3,7 +3,14 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReplyToConversationUseCase } from '../../modules/whatsapp/application/use-cases/ReplyToConversationUseCase';
 import { SendTypingIndicatorUseCase } from '../../modules/whatsapp/application/use-cases/SendTypingIndicatorUseCase';
 import { MetaSendError } from '../../modules/whatsapp/domain/Chats';
-import { WindowClosedException } from '../../modules/whatsapp/domain/exceptions/whatsappExceptions';
+import {
+  InvalidWhatsAppTokenException,
+  WindowClosedException,
+} from '../../modules/whatsapp/domain/exceptions/whatsappExceptions';
+import {
+  type InteractiveMessage,
+  InvalidInteractiveMessageError,
+} from '../../modules/whatsapp/domain/interactive';
 import { WhatsAppAssistantChannel } from '../../modules/whatsapp/infrastructure/assistant/WhatsAppAssistantChannel';
 import { DrizzleChatsRepository } from '../../modules/whatsapp/infrastructure/persistence/DrizzleChatsRepository';
 import {
@@ -18,12 +25,15 @@ const TEN_MINUTES_AGO = new Date(NOW.getTime() - 10 * 60 * 1000);
 const TWO_DAYS_AGO = new Date(NOW.getTime() - 48 * 60 * 60 * 1000);
 
 const sendText = vi.fn<(to: string, body: string) => Promise<string>>();
+const sendInteractive =
+  vi.fn<(to: string, message: InteractiveMessage) => Promise<string>>();
 const sendTypingIndicator = vi.fn<(wamid: string) => Promise<void>>();
 
 function channel(): WhatsAppAssistantChannel {
   const chats = new DrizzleChatsRepository(getTestDb());
   const cloud = {
     sendText,
+    sendInteractive,
     downloadMedia: vi.fn(),
     sendTypingIndicator,
   };
@@ -73,6 +83,7 @@ describe('WhatsAppAssistantChannel (against Postgres)', () => {
   beforeEach(async () => {
     await resetDatabase();
     sendText.mockReset();
+    sendInteractive.mockReset();
     sendTypingIndicator.mockReset().mockResolvedValue(undefined);
   });
 
@@ -129,6 +140,98 @@ describe('WhatsAppAssistantChannel (against Postgres)', () => {
       source: 'assistant',
       sentBy: null,
       wamid: 'wamid.OUT',
+    });
+  });
+
+  describe('buttons and lists', () => {
+    const WELCOME: InteractiveMessage = {
+      kind: 'buttons',
+      body: '¿En qué te puedo ayudar?',
+      buttons: [
+        { id: 'a', title: 'Productos' },
+        { id: 'b', title: 'Sedes y horarios' },
+      ],
+    };
+
+    it('sends them as the assistant and keeps the options with the text', async () => {
+      const conversationId = await createChat(TEN_MINUTES_AGO);
+      sendInteractive.mockResolvedValue('wamid.BTN');
+
+      const sent = await channel().sendInteractiveAsAssistant(
+        conversationId,
+        WELCOME
+      );
+
+      expect(sendInteractive).toHaveBeenCalledWith('584140000001', WELCOME);
+      expect(sendText).not.toHaveBeenCalled();
+      const chat = await channel().read(conversationId, 20);
+      expect(chat?.messages.at(-1)).toMatchObject({
+        id: sent.status === 'sent' ? sent.id : null,
+        source: 'assistant',
+        type: 'interactive',
+        body: '¿En qué te puedo ayudar?',
+        options: ['Productos', 'Sedes y horarios'],
+        status: 'sent',
+      });
+    });
+
+    it('says Meta rejected it, without throwing, and records the failed message', async () => {
+      const conversationId = await createChat(TEN_MINUTES_AGO);
+      sendInteractive.mockRejectedValue(
+        new MetaSendError(131009, 'Invalid parameter')
+      );
+
+      const result = await channel().sendInteractiveAsAssistant(
+        conversationId,
+        WELCOME
+      );
+
+      expect(result.status).toBe('rejected');
+      expect(result.status === 'rejected' ? result.detail : '').toContain(
+        'Invalid parameter'
+      );
+
+      const [row] = await getTestDb()
+        .select()
+        .from(whatsappMessages)
+        .where(eq(whatsappMessages.source, 'assistant'));
+      expect(row).toMatchObject({ status: 'failed', errorCode: '131009' });
+    });
+
+    it('never saves nor sends one outside WhatsApp limits', async () => {
+      const conversationId = await createChat(TEN_MINUTES_AGO);
+
+      await expect(
+        channel().sendInteractiveAsAssistant(conversationId, {
+          ...WELCOME,
+          buttons: [{ id: 'a', title: 'Un título demasiado largo' }],
+        })
+      ).rejects.toBeInstanceOf(InvalidInteractiveMessageError);
+
+      expect(sendInteractive).not.toHaveBeenCalled();
+      const rows = await getTestDb()
+        .select()
+        .from(whatsappMessages)
+        .where(eq(whatsappMessages.source, 'assistant'));
+      expect(rows).toHaveLength(0);
+    });
+
+    it('throws for any failure but a rejection: a bad token fails the text too', async () => {
+      const conversationId = await createChat(TEN_MINUTES_AGO);
+      sendInteractive.mockRejectedValue(new MetaSendError(190, 'bad token'));
+
+      await expect(
+        channel().sendInteractiveAsAssistant(conversationId, WELCOME)
+      ).rejects.toBeInstanceOf(InvalidWhatsAppTokenException);
+    });
+
+    it('needs the 24 h window, like a text', async () => {
+      const conversationId = await createChat(TWO_DAYS_AGO);
+
+      await expect(
+        channel().sendInteractiveAsAssistant(conversationId, WELCOME)
+      ).rejects.toBeInstanceOf(WindowClosedException);
+      expect(sendInteractive).not.toHaveBeenCalled();
     });
   });
 

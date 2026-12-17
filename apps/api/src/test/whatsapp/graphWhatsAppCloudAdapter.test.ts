@@ -49,6 +49,107 @@ describe('GraphWhatsAppCloudAdapter', () => {
     });
   });
 
+  it('sends reply buttons as an interactive message', async () => {
+    const fetchMock = vi.fn(async () =>
+      response(200, { messages: [{ id: 'wamid.BTN' }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const wamid = await new GraphWhatsAppCloudAdapter(CONFIG).sendInteractive(
+      '584140000001',
+      {
+        kind: 'buttons',
+        body: '¿En qué te puedo ayudar?',
+        buttons: [
+          { id: 'a', title: 'Productos' },
+          { id: 'b', title: 'Sedes y horarios' },
+        ],
+      }
+    );
+
+    expect(wamid).toBe('wamid.BTN');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(JSON.parse(String(init.body))).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: '584140000001',
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: '¿En qué te puedo ayudar?' },
+        action: {
+          buttons: [
+            { type: 'reply', reply: { id: 'a', title: 'Productos' } },
+            { type: 'reply', reply: { id: 'b', title: 'Sedes y horarios' } },
+          ],
+        },
+      },
+    });
+  });
+
+  it('sends a list with its opening button and sections', async () => {
+    const fetchMock = vi.fn(async () =>
+      response(200, { messages: [{ id: 'wamid.LIST' }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await new GraphWhatsAppCloudAdapter(CONFIG).sendInteractive(
+      '584140000001',
+      {
+        kind: 'list',
+        body: 'Elige una sede',
+        button: 'Ver sedes',
+        sections: [
+          {
+            title: 'Caracas',
+            rows: [{ id: 'catia', title: 'Catia', description: 'Av. Sucre' }],
+          },
+        ],
+      }
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      type: 'interactive',
+      interactive: {
+        type: 'list',
+        body: { text: 'Elige una sede' },
+        action: {
+          button: 'Ver sedes',
+          sections: [
+            {
+              title: 'Caracas',
+              rows: [{ id: 'catia', title: 'Catia', description: 'Av. Sucre' }],
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it('translates a rejected interactive message like a rejected text', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        response(400, { error: { code: 131009, message: 'Invalid parameter' } })
+      )
+    );
+
+    await expect(
+      new GraphWhatsAppCloudAdapter(CONFIG).sendInteractive('5841', {
+        kind: 'buttons',
+        body: 'x',
+        buttons: [{ id: 'a', title: 'A' }],
+      })
+    ).rejects.toMatchObject({ code: 131009, detail: 'Invalid parameter' });
+  });
+
   it('translates the Meta error into code and detail', async () => {
     vi.stubGlobal(
       'fetch',

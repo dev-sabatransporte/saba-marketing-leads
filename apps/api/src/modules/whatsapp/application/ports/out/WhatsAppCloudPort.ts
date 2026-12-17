@@ -1,4 +1,5 @@
 import type { MediaFile } from '../../../domain/Chats';
+import type { InteractiveMessage } from '../../../domain/interactive';
 
 export interface WhatsAppCloudPort {
   /**
@@ -7,6 +8,8 @@ export interface WhatsAppCloudPort {
    * missing.
    */
   sendText(to: string, body: string): Promise<string>;
+  /** Buttons or a list; same errors and result as `sendText`. */
+  sendInteractive(to: string, message: InteractiveMessage): Promise<string>;
   /** Throws `MetaSendError` if Meta no longer has it (it keeps it ~30 days). */
   downloadMedia(mediaId: string): Promise<MediaFile>;
   /**
