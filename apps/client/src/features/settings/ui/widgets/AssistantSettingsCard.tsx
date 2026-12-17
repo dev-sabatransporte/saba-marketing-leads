@@ -73,6 +73,13 @@ export function AssistantSettingsCard(): React.JSX.Element {
               checked={settings.simpleReplies}
               change={settings.changes.simpleReplies}
             />
+            <SettingSwitch
+              setting="advisorButton"
+              label='Botón "Hablar con asesor"'
+              description="Apagado, no se ofrece en los botones ni en las listas. El cliente puede pedir un asesor escribiendo."
+              checked={settings.advisorButton}
+              change={settings.changes.advisorButton}
+            />
             <Separator />
             <AssistantLimitsForm
               // Remounts with what was saved, so the form is no longer dirty.

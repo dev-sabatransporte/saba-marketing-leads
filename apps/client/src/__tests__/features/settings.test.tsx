@@ -86,6 +86,11 @@ describe('Settings page', () => {
       within(section).getByRole('switch', { name: 'Respuestas simples' })
     ).toBeChecked();
     expect(
+      within(section).getByRole('switch', {
+        name: 'Botón "Hablar con asesor"',
+      })
+    ).toBeChecked();
+    expect(
       within(section).getByLabelText('Respuestas por cliente al día')
     ).toHaveValue(20);
     expect(within(section).getByLabelText('Espera (segundos)')).toHaveValue(8);
@@ -101,7 +106,7 @@ describe('Settings page', () => {
         /Cambiado por María Gómez · 20 oct\. 2026, 10:30/
       )
     ).toBeInTheDocument();
-    expect(within(section).getAllByText('Sin cambios')).toHaveLength(5);
+    expect(within(section).getAllByText('Sin cambios')).toHaveLength(6);
   });
 
   it('turns the assistant on from the switch', async () => {
@@ -117,6 +122,21 @@ describe('Settings page', () => {
 
     await waitFor(() => expect(enabled).toBeChecked());
     expect(patches).toEqual([{ enabled: true }]);
+  });
+
+  it('switches the "Hablar con asesor" button off', async () => {
+    asManager();
+    const patches = recordPatches();
+    const user = userEvent.setup();
+    render(<SettingsRoute />);
+
+    const advisorButton = await screen.findByRole('switch', {
+      name: 'Botón "Hablar con asesor"',
+    });
+    await user.click(advisorButton);
+
+    await waitFor(() => expect(advisorButton).not.toBeChecked());
+    expect(patches).toEqual([{ advisorButton: false }]);
   });
 
   it('saves the limits together', async () => {

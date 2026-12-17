@@ -15,7 +15,7 @@ export function SettingSwitch({
   checked,
   change,
 }: {
-  setting: 'enabled' | 'simpleReplies';
+  setting: 'enabled' | 'simpleReplies' | 'advisorButton';
   label: string;
   description: string;
   checked: boolean;
