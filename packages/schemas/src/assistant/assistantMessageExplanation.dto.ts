@@ -24,6 +24,17 @@ export const assistantToolCallSchema = z.object({
   resultCount: z.number().int().nullable(),
 });
 
+/** The texts the code writes on its own, each with its variations. */
+export const ASSISTANT_FIXED_TEXTS = [
+  'greeting',
+  'closing',
+  'pricing',
+  'handoff_notice',
+  'out_of_stock_notice',
+] as const;
+export const assistantFixedTextSchema = z.enum(ASSISTANT_FIXED_TEXTS);
+export type TAssistantFixedText = z.infer<typeof assistantFixedTextSchema>;
+
 /**
  * The "¿por qué?" of a message the assistant sent: what it searched, how many
  * results came back and, if it handed over, why. Only what the turn recorded;

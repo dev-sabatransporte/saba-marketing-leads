@@ -12,14 +12,16 @@ import {
   toModelTurns,
   withinReplyWindow,
 } from '../../domain/conversation';
+import { withIntroduction } from '../../domain/fixedReplies';
 import {
-  fixedReplyText,
-  PRICING_REPLY,
-  withIntroduction,
-} from '../../domain/fixedReplies';
+  type FixedText,
+  type FixedTextChoice,
+  pickVariant,
+  wordingOf,
+} from '../../domain/fixedTexts';
 import {
   type HandoffReason,
-  handoffNotice,
+  handoffNoticeFor,
   mentionsAnAmount,
 } from '../../domain/handoff';
 import { buildInstructions } from '../../domain/instructions';
@@ -47,6 +49,7 @@ import type { AssistantSettingsRepositoryPort } from '../ports/out/AssistantSett
 import type { ChatChannelPort } from '../ports/out/ChatChannelPort';
 import type { ClockPort } from '../ports/out/ClockPort';
 import type { ProductCatalogPort } from '../ports/out/ProductCatalogPort';
+import type { RandomPort } from '../ports/out/RandomPort';
 import type { StoresSourcePort } from '../ports/out/StoresSourcePort';
 
 // Enough context for a short WhatsApp exchange without paying for old chats.
@@ -58,7 +61,13 @@ function describe(error: unknown): string {
 
 type RunFields = Pick<
   NewAssistantRun,
-  'sentMessageId' | 'outcome' | 'reason' | 'errorDetail' | 'model' | 'usage'
+  | 'sentMessageId'
+  | 'outcome'
+  | 'reason'
+  | 'errorDetail'
+  | 'model'
+  | 'usage'
+  | 'fixedText'
 >;
 
 interface Billed {
@@ -72,6 +81,17 @@ interface Outbox {
   run: (fields: RunFields) => Promise<void>;
   /** Puts the introduction in front on the first reply since the chat opened. */
   say: (text: string) => string;
+  /** A variation of `text` other than the last one this chat got since it opened. */
+  pick: (text: FixedText) => Promise<FixedTextChoice>;
+}
+
+/** What goes out: the model's words, or a fixed text in one of its variations. */
+type Message =
+  | { text: string; fixedText: null }
+  | { fixedText: FixedTextChoice };
+
+function wordsOf(message: Message): string {
+  return message.fixedText ? wordingOf(message.fixedText) : message.text;
 }
 
 type Decision =
@@ -102,7 +122,8 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     @Inject(ASSISTANT_TOKENS.Model) private readonly model: AssistantModelPort,
     @Inject(ASSISTANT_TOKENS.Runs)
     private readonly runs: AssistantRunsRepositoryPort,
-    @Inject(ASSISTANT_TOKENS.Clock) private readonly clock: ClockPort
+    @Inject(ASSISTANT_TOKENS.Clock) private readonly clock: ClockPort,
+    @Inject(ASSISTANT_TOKENS.Random) private readonly random: RandomPort
   ) {}
 
   async execute({
@@ -152,7 +173,18 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     // The first reply since the chat (re)opened says a bot is answering.
     const say = (text: string): string =>
       chat.assistantRepliedSinceOpened ? text : withIntroduction(text, now);
-    const outbox: Outbox = { conversationId, run, say };
+    // Since the chat (re)opened: a reopened chat may get any variation again.
+    const pick = async (text: FixedText): Promise<FixedTextChoice> =>
+      pickVariant(
+        text,
+        await this.runs.lastFixedTextVariant({
+          conversationId,
+          text,
+          since: chat.openedAt,
+        }),
+        this.random.next()
+      );
+    const outbox: Outbox = { conversationId, run, say, pick };
     const handOver = (
       reason: HandoffReason,
       details: Pick<RunFields, 'errorDetail' | 'model' | 'usage'>
@@ -215,6 +247,7 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         outcome: 'error',
         reason: 'person_took_over',
         errorDetail: 'una persona tomó el chat mientras el modelo respondía',
+        fixedText: null,
         ...billed,
       });
       return 'ignored';
@@ -223,37 +256,44 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       return handOver(reply.reason, { errorDetail: null, ...billed });
     }
     if (reply.kind === 'fixed') {
-      return this.answer(outbox, fixedReplyText(reply.reply), {
-        reason: reply.reply,
-        errorDetail: null,
-        ...billed,
-      });
+      return this.answer(
+        outbox,
+        { fixedText: await outbox.pick(reply.reply) },
+        { reason: reply.reply, errorDetail: null, ...billed }
+      );
     }
     if (mentionsAnAmount(reply.text)) {
-      return this.answer(outbox, PRICING_REPLY, {
-        reason: 'pricing',
-        errorDetail: 'la respuesta mencionaba un monto; no se envió',
-        ...billed,
-      });
+      return this.answer(
+        outbox,
+        { fixedText: await outbox.pick('pricing') },
+        {
+          reason: 'pricing',
+          errorDetail: 'la respuesta mencionaba un monto; no se envió',
+          ...billed,
+        }
+      );
     }
-    return this.answer(outbox, withMapLinks(reply.text, stores), {
-      reason: null,
-      errorDetail: null,
-      ...billed,
-    });
+    return this.answer(
+      outbox,
+      { text: withMapLinks(reply.text, stores), fixedText: null },
+      { reason: null, errorDetail: null, ...billed }
+    );
   }
 
   /** Sends the reply; if WhatsApp rejects it, someone has to pick the chat up. */
   private async answer(
     outbox: Outbox,
-    text: string,
+    message: Message,
     details: Pick<RunFields, 'reason' | 'errorDetail' | 'model' | 'usage'>
   ): Promise<TurnResult> {
     const { conversationId, run, say } = outbox;
     let sentMessageId: string;
     try {
       sentMessageId = (
-        await this.channel.sendAsAssistant(conversationId, say(text))
+        await this.channel.sendAsAssistant(
+          conversationId,
+          say(wordsOf(message))
+        )
       ).id;
     } catch (error: unknown) {
       return this.handOver(outbox, 'error', {
@@ -264,7 +304,12 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     }
 
     // Outside the try: a failure here must not log a reply that did go out as failed.
-    await run({ ...details, sentMessageId, outcome: 'answered' });
+    await run({
+      ...details,
+      sentMessageId,
+      outcome: 'answered',
+      fixedText: message.fixedText,
+    });
     return 'answered';
   }
 
@@ -350,18 +395,19 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
    * the notice fails, someone still picks the chat up.
    */
   private async handOver(
-    { conversationId, run, say }: Outbox,
+    { conversationId, run, say, pick }: Outbox,
     reason: HandoffReason,
     details: Pick<RunFields, 'errorDetail' | 'model' | 'usage'>
   ): Promise<TurnResult> {
     await this.channel.requestHandoff(conversationId, reason);
+    const notice = await pick(handoffNoticeFor(reason));
     let sentMessageId: string | null = null;
     let noticeError: string | null = null;
     try {
       sentMessageId = (
         await this.channel.sendAsAssistant(
           conversationId,
-          say(handoffNotice(reason))
+          say(wordingOf(notice))
         )
       ).id;
     } catch (error: unknown) {
@@ -372,6 +418,8 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       sentMessageId,
       outcome: 'handoff',
       reason,
+      // Only if it went out: the customer never read a notice that failed.
+      fixedText: sentMessageId ? notice : null,
       errorDetail:
         [details.errorDetail, noticeError].filter(Boolean).join('; ') || null,
     });

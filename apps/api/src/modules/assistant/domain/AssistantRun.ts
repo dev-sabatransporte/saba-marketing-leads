@@ -1,3 +1,4 @@
+import type { FixedTextChoice } from './fixedTexts';
 import type { HandoffReason } from './handoff';
 
 export type RunOutcome = 'answered' | 'handoff' | 'error';
@@ -41,6 +42,8 @@ export interface NewAssistantRun {
   model: string | null;
   usage: TokenUsage | null;
   toolCalls: ToolCall[];
+  /** The fixed text the message was, if the code wrote it. */
+  fixedText: FixedTextChoice | null;
   latencyMs: number;
   /** From the assistant's clock: the reply limits are counted against it. */
   createdAt: Date;

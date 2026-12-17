@@ -2,6 +2,7 @@ import type {
   MessageExplanation,
   NewAssistantRun,
 } from '../../../domain/AssistantRun';
+import type { FixedText } from '../../../domain/fixedTexts';
 import type { RunsTally } from '../../../domain/weeklySummary';
 
 export interface AssistantRunsRepositoryPort {
@@ -11,6 +12,12 @@ export interface AssistantRunsRepositoryPort {
     since: Date;
     conversationId?: string;
   }): Promise<number>;
+  /** The variation of `text` this chat got last since `since`; `null` if none. */
+  lastFixedTextVariant(filter: {
+    conversationId: string;
+    text: FixedText;
+    since: Date;
+  }): Promise<number | null>;
   /** From the run that sent this message; `null` if no run did. */
   explainSentMessage(messageId: string): Promise<MessageExplanation | null>;
   /** The runs created in `[from, to]`, added up for the weekly summary. */

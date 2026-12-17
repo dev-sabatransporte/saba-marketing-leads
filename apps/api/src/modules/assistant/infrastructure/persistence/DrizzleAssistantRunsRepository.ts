@@ -20,6 +20,7 @@ import type {
   MessageExplanation,
   NewAssistantRun,
 } from '../../domain/AssistantRun';
+import type { FixedText } from '../../domain/fixedTexts';
 import { isHandoffReason } from '../../domain/handoff';
 import type { RunsTally } from '../../domain/weeklySummary';
 import { assistantRuns } from './assistant.schema';
@@ -44,6 +45,8 @@ export class DrizzleAssistantRunsRepository
       cacheReadTokens: run.usage?.cacheReadTokens ?? null,
       cacheWriteTokens: run.usage?.cacheWriteTokens ?? null,
       toolCalls: run.toolCalls,
+      fixedText: run.fixedText?.text ?? null,
+      fixedTextVariant: run.fixedText?.variant ?? null,
       latencyMs: run.latencyMs,
       createdAt: run.createdAt,
     });
@@ -69,6 +72,30 @@ export class DrizzleAssistantRunsRepository
         )
       );
     return row?.replies ?? 0;
+  }
+
+  async lastFixedTextVariant({
+    conversationId,
+    text,
+    since,
+  }: {
+    conversationId: string;
+    text: FixedText;
+    since: Date;
+  }): Promise<number | null> {
+    const [row] = await this.db
+      .select({ variant: assistantRuns.fixedTextVariant })
+      .from(assistantRuns)
+      .where(
+        and(
+          eq(assistantRuns.conversationId, conversationId),
+          eq(assistantRuns.fixedText, text),
+          gte(assistantRuns.createdAt, since)
+        )
+      )
+      .orderBy(desc(assistantRuns.createdAt))
+      .limit(1);
+    return row?.variant ?? null;
   }
 
   async explainSentMessage(

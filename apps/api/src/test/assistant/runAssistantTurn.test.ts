@@ -16,18 +16,27 @@ import {
   DEFAULT_ASSISTANT_SETTINGS,
 } from '../../modules/assistant/domain/AssistantSettings';
 import {
-  CLOSING_REPLY,
   type FixedReply,
   GREETING_REPLY,
   PRICING_REPLY,
 } from '../../modules/assistant/domain/fixedReplies';
 import {
-  HANDOFF_NOTICE,
-  handoffNotice,
+  type FixedText,
+  variantsOf,
+} from '../../modules/assistant/domain/fixedTexts';
+import {
+  type HandoffReason,
+  handoffNoticeFor,
 } from '../../modules/assistant/domain/handoff';
 import type { Product } from '../../modules/assistant/domain/product';
 
 const NOW = new Date('2026-10-21T15:00:00Z');
+const OPENED_AT = new Date(NOW.getTime() - 60 * 60_000);
+// With no variation sent yet and `random` at 0, the first one goes out.
+const CLOSING_REPLY = variantsOf('closing')[0];
+const HANDOFF_NOTICE = variantsOf('handoff_notice')[0];
+const handoffNotice = (reason: HandoffReason): string | undefined =>
+  variantsOf(handoffNoticeFor(reason))[0];
 const USAGE = {
   inputTokens: 40,
   outputTokens: 20,
@@ -69,6 +78,7 @@ const CHAT: ChannelChat = {
   assigned: false,
   personReplied: false,
   assistantRepliedSinceOpened: true,
+  openedAt: OPENED_AT,
   assistantPaused: false,
   messages: [
     {
@@ -97,6 +107,8 @@ function setup({
   send = vi.fn(async (_id: string, _body: string) => ({ id: 'out-1' })),
   record = vi.fn(async (_run: NewAssistantRun): Promise<void> => undefined),
   countReplies = vi.fn(async (): Promise<number> => 0),
+  lastFixedTextVariant = vi.fn(async (): Promise<number | null> => null),
+  random = 0,
   simpleReplies = true,
   limits = {},
 }: {
@@ -114,6 +126,12 @@ function setup({
     since: Date;
     conversationId?: string;
   }) => Promise<number>;
+  lastFixedTextVariant?: (filter: {
+    conversationId: string;
+    text: FixedText;
+    since: Date;
+  }) => Promise<number | null>;
+  random?: number;
   simpleReplies?: boolean;
   limits?: Partial<
     Pick<AssistantSettings, 'perContactDailyLimit' | 'dailyReplyLimit'>
@@ -142,13 +160,15 @@ function setup({
     {
       record,
       countReplies,
+      lastFixedTextVariant,
       explainSentMessage: async () => null,
       tally: async () => {
         throw new Error('a turn never tallies');
       },
       deleteCreatedBefore: async () => 0,
     },
-    { now: () => NOW }
+    { now: () => NOW },
+    { next: () => random }
   );
   const turn = (messageIds = ['in-1', 'in-2']) =>
     useCase.execute({ conversationId: 'c-1', messageIds });
@@ -159,6 +179,7 @@ function setup({
     send,
     record,
     countReplies,
+    lastFixedTextVariant,
     requestHandoff,
     showTyping,
   };
@@ -795,6 +816,122 @@ describe('RunAssistantTurnUseCase', () => {
 
       expect(await turn(['img-1'])).toBe('daily_limit');
       expect(send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fixed text variations', () => {
+    const fixed = (reply: FixedReply): ModelReply => ({
+      kind: 'fixed',
+      reply,
+      model: 'claude-sonnet-5-5',
+      usage: USAGE,
+    });
+    const handoff = (reason: 'out_of_stock' | 'customer_requested') =>
+      vi.fn(
+        async (): Promise<ModelReply> => ({
+          kind: 'handoff',
+          reason,
+          model: 'claude-sonnet-5-5',
+          usage: USAGE,
+        })
+      );
+
+    it('never repeats the closing this chat got last since it opened', async () => {
+      for (const [last, random, expected] of [
+        [1, 0, 2],
+        [2, 0, 1],
+        [1, 0.99, 3],
+        [3, 0.99, 2],
+      ] as const) {
+        const { turn, send, record, lastFixedTextVariant } = setup({
+          reply: vi.fn(async () => fixed('closing')),
+          lastFixedTextVariant: vi.fn(async () => last),
+          random,
+        });
+
+        await turn();
+        expect(lastFixedTextVariant).toHaveBeenCalledWith({
+          conversationId: 'c-1',
+          text: 'closing',
+          since: OPENED_AT,
+        });
+        expect(send).toHaveBeenCalledWith(
+          'c-1',
+          variantsOf('closing')[expected - 1]
+        );
+        expect(record).toHaveBeenCalledWith(
+          expect.objectContaining({
+            outcome: 'answered',
+            fixedText: { text: 'closing', variant: expected },
+          })
+        );
+      }
+    });
+
+    it('records which handoff notice went out, by reason', async () => {
+      const general = setup({
+        reply: handoff('customer_requested'),
+        lastFixedTextVariant: vi.fn(async () => 1),
+      });
+      await general.turn();
+      expect(general.lastFixedTextVariant).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'handoff_notice' })
+      );
+      expect(general.send).toHaveBeenCalledWith(
+        'c-1',
+        variantsOf('handoff_notice')[1]
+      );
+      expect(general.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outcome: 'handoff',
+          fixedText: { text: 'handoff_notice', variant: 2 },
+        })
+      );
+
+      const stock = setup({ reply: handoff('out_of_stock') });
+      await stock.turn();
+      expect(stock.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fixedText: { text: 'out_of_stock_notice', variant: 1 },
+        })
+      );
+    });
+
+    it('records the prices text that replaced an answer with an amount', async () => {
+      const { turn, record } = setup({
+        reply: vi.fn(
+          async (): Promise<ModelReply> => ({ ...ANSWER, text: 'Cuesta $900' })
+        ),
+      });
+
+      await turn();
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ fixedText: { text: 'pricing', variant: 1 } })
+      );
+    });
+
+    it('records no fixed text for what the model wrote', async () => {
+      const { turn, record, lastFixedTextVariant } = setup();
+
+      await turn();
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ fixedText: null })
+      );
+      expect(lastFixedTextVariant).not.toHaveBeenCalled();
+    });
+
+    it('records no fixed text when the handoff notice did not go out', async () => {
+      const { turn, record } = setup({
+        reply: handoff('customer_requested'),
+        send: vi.fn(async () => {
+          throw new Error('Meta 500');
+        }),
+      });
+
+      expect(await turn()).toBe('handoff');
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({ sentMessageId: null, fixedText: null })
+      );
     });
   });
 });

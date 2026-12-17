@@ -25,14 +25,13 @@ import {
   ModelUnavailableError,
 } from '../../modules/assistant/domain/AssistantErrors';
 import {
-  CLOSING_REPLY,
   GREETING_REPLY,
   PRICING_REPLY,
 } from '../../modules/assistant/domain/fixedReplies';
+import { variantsOf } from '../../modules/assistant/domain/fixedTexts';
 import {
-  HANDOFF_NOTICE,
   type HandoffReason,
-  handoffNotice,
+  handoffNoticeFor,
 } from '../../modules/assistant/domain/handoff';
 import type { Store } from '../../modules/assistant/domain/instructions';
 import type { Product } from '../../modules/assistant/domain/product';
@@ -65,6 +64,14 @@ process.env.DATABASE = testDatabaseUrl();
 
 const CUSTOMER_SENT_AT = 1_791_403_246;
 let now = new Date((CUSTOMER_SENT_AT + 60) * 1000);
+// At 0, with no variation sent yet, the first one goes out.
+let random = 0;
+const CLOSINGS = variantsOf('closing');
+const HANDOFF_NOTICES = variantsOf('handoff_notice');
+const CLOSING_REPLY = CLOSINGS[0] ?? '';
+const HANDOFF_NOTICE = HANDOFF_NOTICES[0] ?? '';
+const handoffNotice = (reason: HandoffReason): string =>
+  variantsOf(handoffNoticeFor(reason))[0] ?? '';
 
 const CATIA: Store = {
   name: 'Catia',
@@ -226,6 +233,8 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       .useValue({ now: () => now })
       .overrideProvider(ASSISTANT_TOKENS.Clock)
       .useValue({ now: () => now })
+      .overrideProvider(ASSISTANT_TOKENS.Random)
+      .useValue({ next: () => random })
       .overrideProvider(ASSISTANT_TOKENS.Model)
       .useValue({ reply })
       .overrideProvider(ASSISTANT_TOKENS.Products)
@@ -254,6 +263,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
   beforeEach(async () => {
     await resetDatabase();
     now = new Date((CUSTOMER_SENT_AT + 60) * 1000);
+    random = 0;
     let sent = 0;
     sendText.mockReset().mockImplementation(async () => `wamid.OUT${++sent}`);
     sendTypingIndicator.mockReset().mockResolvedValue(undefined);
@@ -515,6 +525,85 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       expect((await conversation()).handoffRequestedAt).toBeNull();
     }
   );
+
+  describe('fixed text variations', () => {
+    async function runs() {
+      return getTestDb()
+        .select()
+        .from(assistantRuns)
+        .orderBy(assistantRuns.createdAt);
+    }
+
+    it('never repeats the last closing of the chat, and starts over when it reopens', async () => {
+      await turnOn();
+      await receive(textMessage('¿dónde queda Catia?', 'wamid.A'));
+      await waitForRun();
+      reply.mockResolvedValue({ ...REPLY, kind: 'fixed', reply: 'closing' });
+
+      await receive(textMessage('gracias', 'wamid.B', 100));
+      await vi.waitFor(async () => expect(await runs()).toHaveLength(2));
+      await receive(textMessage('mil gracias', 'wamid.C', 200));
+      await vi.waitFor(async () => expect(await runs()).toHaveLength(3));
+
+      await getTestDb()
+        .update(whatsappConversations)
+        .set({ status: 'resolved' });
+      // At 0.5 a fresh count gives 2, the one it got last before reopening;
+      // without the reset 2 would be excluded and 3 would go out.
+      random = 0.5;
+      await receive(textMessage('gracias otra vez', 'wamid.D', 600));
+      await vi.waitFor(async () => expect(await runs()).toHaveLength(4));
+
+      expect(sendText.mock.calls.map(([, body]) => body).slice(1)).toEqual([
+        CLOSINGS[0],
+        CLOSINGS[1],
+        first(CLOSINGS[1] ?? ''),
+      ]);
+      expect(
+        (await runs()).map(({ fixedText, fixedTextVariant }) => [
+          fixedText,
+          fixedTextVariant,
+        ])
+      ).toEqual([
+        [null, null],
+        ['closing', 1],
+        ['closing', 2],
+        ['closing', 2],
+      ]);
+    });
+
+    it('recognizes any handoff notice: the model never reads what came before it', async () => {
+      await turnOn();
+      random = 0.99;
+      reply.mockResolvedValueOnce({
+        ...REPLY,
+        kind: 'handoff',
+        reason: 'customer_requested',
+      });
+      await receive(textMessage('quiero un asesor', 'wamid.A'));
+      await waitForRun();
+      expect(sendText).toHaveBeenLastCalledWith(
+        '584140000001',
+        first(HANDOFF_NOTICES[1] ?? '')
+      );
+      expect(await runs()).toEqual([
+        expect.objectContaining({
+          fixedText: 'handoff_notice',
+          fixedTextVariant: 2,
+        }),
+      ]);
+
+      await getTestDb()
+        .update(whatsappConversations)
+        .set({ status: 'resolved', handoffRequestedAt: null });
+      await receive(textMessage('¿dónde queda Catia?', 'wamid.B', 600));
+      await vi.waitFor(async () => expect(await runs()).toHaveLength(2));
+
+      expect(reply.mock.calls.at(-1)?.[0].turns).toEqual([
+        { role: 'user', content: '¿dónde queda Catia?' },
+      ]);
+    });
+  });
 
   it('stays silent after handing over, even if the customer keeps writing', async () => {
     await turnOn();

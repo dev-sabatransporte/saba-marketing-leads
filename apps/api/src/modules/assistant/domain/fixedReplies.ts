@@ -6,20 +6,8 @@ export type FixedReply = (typeof FIXED_REPLIES)[number];
 
 export const GREETING_REPLY =
   'Puedo ayudarte con nuestros productos, nuestras sedes y sus horarios de atención. ¿Qué necesitas?';
-export const CLOSING_REPLY =
-  '¡Con gusto! Si necesitas algo más, escríbeme por aquí.';
 export const PRICING_REPLY =
   'Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com';
-
-const TEXTS: Record<FixedReply, string> = {
-  greeting: GREETING_REPLY,
-  closing: CLOSING_REPLY,
-  pricing: PRICING_REPLY,
-};
-
-export function fixedReplyText(reply: FixedReply): string {
-  return TEXTS[reply];
-}
 
 export function greetingFor(now: Date): string {
   const hour = venezuelanHour(now);
