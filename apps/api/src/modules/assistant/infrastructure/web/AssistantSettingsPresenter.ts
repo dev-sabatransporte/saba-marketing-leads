@@ -26,6 +26,7 @@ export function toAssistantSettingsResponse({
       changes: {
         enabled: toChange(changes.enabled),
         simpleReplies: toChange(changes.simpleReplies),
+        advisorButton: toChange(changes.advisorButton),
         perContactDailyLimit: toChange(changes.perContactDailyLimit),
         debounceSeconds: toChange(changes.debounceSeconds),
         maxWaitSeconds: toChange(changes.maxWaitSeconds),

@@ -6,6 +6,8 @@ export interface AssistantSettings {
   dailyReplyLimit: number;
   /** Shortest possible answers and a low output cap, to spend fewer tokens. */
   simpleReplies: boolean;
+  /** "Hablar con asesor" among the buttons; asking in writing always works. */
+  advisorButton: boolean;
 }
 
 /** What applies if the row is missing: off, so nothing answers by accident. */
@@ -16,6 +18,7 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = {
   maxWaitSeconds: 30,
   dailyReplyLimit: 300,
   simpleReplies: true,
+  advisorButton: true,
 };
 
 export type AssistantSettingKey = keyof AssistantSettings;

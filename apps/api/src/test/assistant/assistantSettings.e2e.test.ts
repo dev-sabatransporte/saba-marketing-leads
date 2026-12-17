@@ -40,6 +40,7 @@ const AGENT = agent({ permissions: ['marketing:access'] });
 const NO_CHANGES = {
   enabled: null,
   simpleReplies: null,
+  advisorButton: null,
   perContactDailyLimit: null,
   debounceSeconds: null,
   maxWaitSeconds: null,
@@ -117,6 +118,7 @@ describe('/assistant/settings', () => {
       data: {
         enabled: false,
         simpleReplies: true,
+        advisorButton: true,
         perContactDailyLimit: 20,
         debounceSeconds: 8,
         maxWaitSeconds: 30,
@@ -140,6 +142,28 @@ describe('/assistant/settings', () => {
       },
     });
     expect((await get('manager')).body.data).toEqual(response.body.data);
+  });
+
+  it('switches the advisor button off, recording who and when', async () => {
+    const response = await patch('manager', { advisorButton: false }).expect(
+      200
+    );
+
+    expect(response.body.data.advisorButton).toBe(false);
+    expect(response.body.data.changes.advisorButton).toEqual({
+      changedBy: { id: MANAGER.id, name: 'Gerente' },
+      changedAt: NOW.toISOString(),
+    });
+    const reread = await get('manager').expect(200);
+    expect(reread.body.data.advisorButton).toBe(false);
+  });
+
+  it('does not let anyone without assistant:manage switch the advisor button', async () => {
+    await patch('agent', { advisorButton: false }).expect(403);
+
+    const unchanged = await get('manager').expect(200);
+    expect(unchanged.body.data.advisorButton).toBe(true);
+    expect(unchanged.body.data.changes.advisorButton).toBeNull();
   });
 
   it('records each setting with whoever last changed it', async () => {
@@ -189,6 +213,7 @@ describe('/assistant/settings', () => {
     expect(await settings.get()).toEqual({
       enabled: true,
       simpleReplies: false,
+      advisorButton: true,
       perContactDailyLimit: 10,
       debounceSeconds: 8,
       maxWaitSeconds: 60,

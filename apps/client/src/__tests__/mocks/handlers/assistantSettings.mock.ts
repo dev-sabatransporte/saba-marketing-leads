@@ -9,6 +9,7 @@ export function assistantSettingsFixture(): TAssistantSettings {
   return {
     enabled: false,
     simpleReplies: true,
+    advisorButton: true,
     perContactDailyLimit: 20,
     debounceSeconds: 8,
     maxWaitSeconds: 30,
@@ -19,6 +20,7 @@ export function assistantSettingsFixture(): TAssistantSettings {
         changedAt: '2026-10-20T14:30:00.000Z',
       },
       simpleReplies: null,
+      advisorButton: null,
       perContactDailyLimit: null,
       debounceSeconds: null,
       maxWaitSeconds: null,
