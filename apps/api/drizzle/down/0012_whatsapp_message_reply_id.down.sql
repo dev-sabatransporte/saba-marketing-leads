@@ -1,0 +1,1 @@
+ALTER TABLE "whatsapp_messages" DROP COLUMN IF EXISTS "reply_id";

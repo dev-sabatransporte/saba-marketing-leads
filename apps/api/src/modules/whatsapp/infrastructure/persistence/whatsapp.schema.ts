@@ -120,6 +120,8 @@ export const whatsappMessages = pgTable(
     mediaId: text('media_id'),
     // Interactive messages: the titles of the buttons or list rows it offered.
     options: text('options').array(),
+    // A customer's tap on a button or list row: the id we gave that option.
+    replyId: text('reply_id'),
     sentBy: uuid('sent_by'),
     status: text('status', {
       enum: ['pending', 'sent', 'delivered', 'read', 'failed'],
