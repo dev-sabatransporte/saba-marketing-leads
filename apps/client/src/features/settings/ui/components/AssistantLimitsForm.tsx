@@ -72,14 +72,14 @@ export function AssistantLimitsForm({
         onSubmit={form.handleSubmit(onSubmit)}
         className="flex flex-col gap-4"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {LIMIT_FIELDS.map(({ name, label, hint }) => (
             <FormField
               key={name}
               control={form.control}
               name={name}
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="content-start">
                   <FormLabel>{label}</FormLabel>
                   <FormControl>
                     <Input
