@@ -37,6 +37,27 @@ describe('startupBanner', () => {
     );
   });
 
+  it('says under the webhook whether Meta can verify it now', () => {
+    const banner = startupBanner({
+      ...BASE,
+      databaseUrl: LOCAL_DB,
+      webhookUrl: 'https://a-b.trycloudflare.com/api/v1/whatsapp/webhook',
+      webhookStatus: { tone: 'ok', text: '✓ listo para verificar en Meta' },
+    });
+
+    expect(banner).toMatch(/│ Estado\s+✓ listo para verificar en Meta\s+│/);
+  });
+
+  it('shows no status without a webhook', () => {
+    const banner = startupBanner({
+      ...BASE,
+      databaseUrl: LOCAL_DB,
+      webhookStatus: { tone: 'pending', text: 'comprobando…' },
+    });
+
+    expect(banner).not.toContain('Estado');
+  });
+
   it('against a remote database warns it is real data and hides the password', () => {
     const banner = startupBanner({ ...BASE, databaseUrl: REMOTE_DB });
 

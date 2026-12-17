@@ -1,4 +1,5 @@
 import { isLocalDatabaseUrl, redactDatabaseUrl } from '../database/databaseUrl';
+import type { WebhookStatus, WebhookStatusTone } from './webhookStatus';
 
 export interface StartupBannerInput {
   port: number;
@@ -10,6 +11,8 @@ export interface StartupBannerInput {
   sabaUrl?: string;
   /** WhatsApp webhook behind the dev tunnel, to paste in Meta. */
   webhookUrl?: string;
+  /** Whether Meta can verify `webhookUrl` right now (only `dev:info` checks it). */
+  webhookStatus?: WebhookStatus;
   /** What is missing or wrong in the configuration. */
   warnings?: string[];
   color: boolean;
@@ -31,7 +34,14 @@ interface Row {
   label: string;
   value: string;
   warning?: boolean;
+  tone?: WebhookStatusTone;
 }
+
+const TONE_COLOR: Record<WebhookStatusTone, string> = {
+  ok: ANSI.green,
+  pending: ANSI.yellow,
+  error: ANSI.red,
+};
 
 /** Colors only in development: on Cloud Run they would pollute the logs. */
 export function shouldColor(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -65,6 +75,15 @@ export function startupBanner(input: StartupBannerInput): string {
     ...(input.sabaUrl ? [{ label: 'Saba', value: input.sabaUrl }] : []),
     ...(input.webhookUrl
       ? [{ label: 'Webhook', value: input.webhookUrl }]
+      : []),
+    ...(input.webhookUrl && input.webhookStatus
+      ? [
+          {
+            label: 'Estado',
+            value: input.webhookStatus.text,
+            tone: input.webhookStatus.tone,
+          },
+        ]
       : []),
     ...(input.warnings ?? []).map((warning) => ({
       label: '⚠',
@@ -107,7 +126,10 @@ function drawBox(
       const padding = ' '.repeat(width - text(row).length);
       const content = row.warning
         ? paint(text(row), ANSI.yellow)
-        : paint(row.label.padEnd(LABEL_WIDTH), ANSI.dim) + row.value;
+        : paint(row.label.padEnd(LABEL_WIDTH), ANSI.dim) +
+          (row.tone
+            ? paint(row.value, ANSI.bold, TONE_COLOR[row.tone])
+            : row.value);
       return `${border('│')} ${content}${padding} ${border('│')}`;
     }),
     border(`╰${'─'.repeat(width + 2)}╯`),
