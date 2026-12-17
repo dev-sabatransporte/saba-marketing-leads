@@ -22,6 +22,8 @@ export function toAssistantMessageExplanationResponse(
         variant: explanation.fixedText.variant,
         variantCount: variantsOf(explanation.fixedText.text).length,
       },
+      decidedBy: explanation.decidedBy,
+      fellBackToText: explanation.fellBackToText,
     },
   };
 }

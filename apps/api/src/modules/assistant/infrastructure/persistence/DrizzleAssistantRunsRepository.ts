@@ -60,6 +60,8 @@ export class DrizzleAssistantRunsRepository
       toolCalls: run.toolCalls,
       fixedText: run.fixedText?.text ?? null,
       fixedTextVariant: run.fixedText?.variant ?? null,
+      decidedBy: run.decidedBy ?? null,
+      fellBackToText: run.fellBackToText ?? false,
       latencyMs: run.latencyMs,
       createdAt: run.createdAt,
     });
@@ -121,16 +123,24 @@ export class DrizzleAssistantRunsRepository
         toolCalls: assistantRuns.toolCalls,
         fixedText: assistantRuns.fixedText,
         fixedTextVariant: assistantRuns.fixedTextVariant,
+        decidedBy: assistantRuns.decidedBy,
+        fellBackToText: assistantRuns.fellBackToText,
       })
       .from(assistantRuns)
       .where(eq(assistantRuns.sentMessageId, messageId))
       .orderBy(desc(assistantRuns.createdAt))
       .limit(1);
     if (!row) return null;
-    const { toolCalls } = row;
+    const { toolCalls, decidedBy, fellBackToText } = row;
     const fixedText = toFixedTextChoice(row.fixedText, row.fixedTextVariant);
     if (row.outcome === 'answered') {
-      return { outcome: 'answered', toolCalls, fixedText };
+      return {
+        outcome: 'answered',
+        toolCalls,
+        fixedText,
+        decidedBy,
+        fellBackToText,
+      };
     }
     // Only answers and handoffs send a message; a reason outside the list
     // would be an old row, shown as the generic one.
@@ -139,6 +149,8 @@ export class DrizzleAssistantRunsRepository
       reason: isHandoffReason(row.reason) ? row.reason : 'error',
       toolCalls,
       fixedText,
+      decidedBy,
+      fellBackToText,
     };
   }
 
