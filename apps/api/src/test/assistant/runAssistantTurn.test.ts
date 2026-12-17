@@ -78,6 +78,17 @@ const IMAGE = {
   body: null,
   status: null,
 } as const;
+const tap = (id: string, replyId: string, body: string) =>
+  ({
+    id,
+    source: 'customer',
+    type: 'interactive',
+    body,
+    status: null,
+    replyId,
+  }) as const;
+const ADVISOR_TAP = tap('tap-1', 'welcome_advisor', 'Hablar con asesor');
+const PRODUCTS_TAP = tap('tap-1', 'welcome_products', 'Productos');
 const CHAT: ChannelChat = {
   waId: '584140000001',
   lastInboundAt: new Date(NOW.getTime() - 60_000),
@@ -800,6 +811,93 @@ describe('RunAssistantTurnUseCase', () => {
           errorDetail: expect.stringContaining('timeout'),
         })
       );
+    });
+  });
+
+  describe('taps', () => {
+    it('hands over at once with customer_requested on "Hablar con asesor", with the general notice', async () => {
+      const { turn, reply, requestHandoff, send, record, showTyping } = setup({
+        chat: { ...CHAT, messages: [ADVISOR_TAP] },
+      });
+
+      expect(await turn(['tap-1'])).toBe('handoff');
+      expect(reply).not.toHaveBeenCalled();
+      expect(showTyping).not.toHaveBeenCalled();
+      expect(requestHandoff).toHaveBeenCalledWith('c-1', 'customer_requested');
+      expect(send).toHaveBeenCalledWith('c-1', HANDOFF_NOTICE);
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          outcome: 'handoff',
+          reason: 'customer_requested',
+          fixedText: { text: 'handoff_notice', variant: 1 },
+          model: null,
+        })
+      );
+    });
+
+    it('takes "hablar con asesor" written as is like the tap', async () => {
+      const { turn, reply, requestHandoff } = setup({
+        chat: {
+          ...CHAT,
+          messages: [
+            {
+              id: 'in-1',
+              source: 'customer',
+              type: 'text',
+              body: 'hablar con asesor',
+              status: null,
+            },
+          ],
+        },
+      });
+
+      expect(await turn(['in-1'])).toBe('handoff');
+      expect(reply).not.toHaveBeenCalled();
+      expect(requestHandoff).toHaveBeenCalledWith('c-1', 'customer_requested');
+    });
+
+    it('hands over on "Hablar con asesor" even with other messages in the batch', async () => {
+      const { turn, reply, requestHandoff } = setup({
+        chat: { ...CHAT, messages: [...CHAT.messages, ADVISOR_TAP] },
+      });
+
+      expect(await turn(['in-1', 'in-2', 'tap-1'])).toBe('handoff');
+      expect(reply).not.toHaveBeenCalled();
+      expect(requestHandoff).toHaveBeenCalledWith('c-1', 'customer_requested');
+    });
+
+    it('passes any other tap to the model as its title, not as non_text', async () => {
+      const { turn, reply, requestHandoff } = setup({
+        chat: { ...CHAT, messages: [PRODUCTS_TAP] },
+      });
+
+      expect(await turn(['tap-1'])).toBe('answered');
+      expect(requestHandoff).not.toHaveBeenCalled();
+      expect(vi.mocked(reply).mock.calls[0]?.[0].turns).toEqual([
+        { role: 'user', content: 'Productos' },
+      ]);
+    });
+
+    it('stays silent on a tap while a person has the chat', async () => {
+      const { turn, requestHandoff, send } = setup({
+        chat: { ...CHAT, assigned: true, messages: [ADVISOR_TAP] },
+      });
+
+      expect(await turn(['tap-1'])).toBe('ignored');
+      expect(requestHandoff).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("stays silent on a tap once the day's limit is reached", async () => {
+      const { turn, requestHandoff, send } = setup({
+        chat: { ...CHAT, messages: [ADVISOR_TAP] },
+        countReplies: vi.fn(async () => 5),
+        limits: { dailyReplyLimit: 5 },
+      });
+
+      expect(await turn(['tap-1'])).toBe('daily_limit');
+      expect(requestHandoff).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
     });
   });
 

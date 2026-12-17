@@ -46,11 +46,21 @@ Al cliente que solo saluda o parece perdido ("hola", "info", "me interesa", el "
 - **Primera respuesta del chat**: un solo mensaje con presentación + texto + botones. Las siguientes, sin presentación.
 - **Si WhatsApp rechaza los botones**, sale el mismo texto con la línea "Escríbeme *Productos*, *Sedes y horarios* o *Hablar con asesor*". Si tampoco sale el texto, el chat pasa a un asesor como cualquier envío fallido.
 - **En el panel** el mensaje se ve como texto con "Opciones: …" debajo.
-- **Los toques** de los botones todavía siguen el camino de cualquier mensaje que no es texto; se atienden en el ticket siguiente.
 
 El módulo `whatsapp` envía botones (hasta 3, título de hasta 20 caracteres, texto de hasta 1024) y listas (hasta 10 filas en secciones, con su botón de apertura), solo dentro de la ventana de 24 h. Un mensaje fuera de esos límites se rechaza antes de guardarlo. Se guarda como tipo `interactive`, con los títulos de sus opciones en `whatsapp_messages.options`.
 
 **Variaciones.** Un texto fijo puede tener varias versiones (el cierre y los avisos de traspaso las tienen). Se elige una al azar, sin repetir la última que recibió **ese chat** de **ese mismo texto** desde que se abrió o reabrió: al reabrir, la cuenta empieza de nuevo. Las versiones viven en el código, no en "Ajustes"; una versión nueva se agrega **al final** de su lista, porque el registro guarda su número.
+
+### Toques de botones y listas
+
+El cliente puede **tocar** un botón o una fila de lista. El webhook guarda el **id** de la opción tocada (`whatsapp_messages.reply_id`) además de su título (`body`), y el asistente lo reconoce por ese id, sin pasar por el modelo cuando no hace falta:
+
+- **"Hablar con asesor"**: traspaso inmediato con el motivo "el cliente lo pide" (`customer_requested`) y el aviso de traspaso general, sin llamar al modelo. Basta con que uno de los mensajes del grupo sea ese toque.
+- **"Productos"** y **"Sedes y horarios"**: por ahora le llegan al modelo como texto (el título de la opción), igual que si el cliente lo hubiera escrito.
+- **Escribir el título** de un botón de la bienvenida tal cual ("hablar con asesor", sin importar mayúsculas, tildes ni espacios de más) cuenta como tocarlo: WhatsApp Web a veces muestra los botones sin dejar tocarlos. Una frase distinta ("quiero hablar con un asesor") la decide el modelo.
+- Un toque **no** se traspasa como "No es texto".
+- Un toque es un mensaje más: espera a que el cliente termine de escribir, le aplican los límites diarios y el silencio cuando una persona tiene el chat, y sus respuestas cuentan en el resumen semanal.
+- **En el panel** se ve como "👆 Hablar con asesor", también en la vista previa de la lista de chats.
 
 ### "Respuestas simples"
 
@@ -74,11 +84,11 @@ Después del aviso, el chat queda marcado como **"Necesita asesor"** en el panel
 
 | Motivo | Situación |
 | --- | --- |
-| El cliente lo pide | Quiere hablar con una persona, o insiste con los precios |
+| El cliente lo pide | Quiere hablar con una persona (también tocando "Hablar con asesor"), o insiste con los precios |
 | Sin stock | El producto existe pero no hay stock. El aviso dice que el modelo sí se maneja |
 | Dato no encontrado | El producto no aparece en el catálogo, o falta el dato de la sede |
 | Fuera de tema | La pregunta no es de productos, sedes ni horarios |
-| No es texto | El cliente manda audio, imagen u otro tipo de mensaje |
+| No es texto | El cliente manda audio, imagen u otro tipo de mensaje (un toque de botón o lista no cuenta) |
 | Límite por cliente | Ese contacto llegó a su límite de respuestas en 24 horas |
 | Error | Falla del modelo, de Saba o de la configuración |
 

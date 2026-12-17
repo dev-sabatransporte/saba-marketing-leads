@@ -177,7 +177,7 @@ describe('buildInstructions', () => {
 });
 
 describe('toModelTurns', () => {
-  it('reads the welcome the assistant sent with its options, but not yet a tap', () => {
+  it('reads the welcome the assistant sent with its options, and a tap as its title', () => {
     const welcome: ChatLine = {
       ...line('assistant', '¿En qué te puedo ayudar?', 'interactive', 'sent'),
       options: ['Productos', 'Sedes y horarios'],
@@ -187,8 +187,10 @@ describe('toModelTurns', () => {
       toModelTurns([
         line('customer', 'hola'),
         welcome,
-        line('customer', null, 'interactive'),
-        line('customer', 'Productos'),
+        {
+          ...line('customer', 'Productos', 'interactive'),
+          replyId: 'welcome_products',
+        },
       ])
     ).toEqual([
       { role: 'user', content: 'hola' },

@@ -112,6 +112,24 @@ export function optionsLabel(options: string[] | null): string | null {
   return options?.length ? `Opciones: ${options.join(' · ')}` : null;
 }
 
+/**
+ * The customer tapped a button or list row: the body is the option's title.
+ * Other interactive replies (a flow) carry no text and keep the notice.
+ */
+export function isTap(message: Message): boolean {
+  return (
+    message.direction === 'inbound' &&
+    message.type === 'interactive' &&
+    !!message.body
+  );
+}
+
+/** The text shown in the bubble: a tap reads "👆 Productos". */
+export function bodyText(message: Message): string | null {
+  if (!message.body) return null;
+  return isTap(message) ? `👆 ${message.body}` : message.body;
+}
+
 export type MediaShape = 'image' | 'audio' | 'video' | 'document';
 
 const SHAPES: Record<string, MediaShape> = {

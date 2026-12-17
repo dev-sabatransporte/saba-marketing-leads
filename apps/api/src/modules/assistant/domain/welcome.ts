@@ -1,11 +1,37 @@
 import { foldText } from './text';
 
 /** The welcome's buttons: WhatsApp shows `title` (≤ 20 characters). */
-export const WELCOME_OPTIONS: readonly { id: string; title: string }[] = [
+export const WELCOME_OPTIONS = [
   { id: 'welcome_products', title: 'Productos' },
   { id: 'welcome_stores', title: 'Sedes y horarios' },
   { id: 'welcome_advisor', title: 'Hablar con asesor' },
-];
+] as const satisfies readonly { id: string; title: string }[];
+export type WelcomeOption = (typeof WELCOME_OPTIONS)[number]['id'];
+
+function foldedTitle(text: string): string {
+  return foldText(text).trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * The welcome button a customer message picks: tapped, or its title written
+ * as is. WhatsApp Web may show the buttons without letting them be tapped.
+ */
+export function chosenWelcomeOption(message: {
+  type: string;
+  body: string | null;
+  replyId?: string | null;
+}): WelcomeOption | null {
+  const option =
+    message.type === 'interactive'
+      ? WELCOME_OPTIONS.find(({ id }) => id === message.replyId)
+      : message.type === 'text' && message.body
+        ? WELCOME_OPTIONS.find(
+            ({ title }) =>
+              foldedTitle(title) === foldedTitle(message.body ?? '')
+          )
+        : undefined;
+  return option?.id ?? null;
+}
 
 /** Added when WhatsApp rejects the buttons, so the customer still knows what to write. */
 export const WELCOME_FALLBACK_LINE =

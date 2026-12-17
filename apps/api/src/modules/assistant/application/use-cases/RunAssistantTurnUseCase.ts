@@ -9,6 +9,7 @@ import {
 } from '../../domain/AssistantRun';
 import {
   aPersonHasTheChat,
+  isTap,
   type ModelTurn,
   toModelTurns,
   withinReplyWindow,
@@ -36,6 +37,7 @@ import {
   startOfVenezuelanDay,
 } from '../../domain/replyLimits';
 import {
+  chosenWelcomeOption,
   isOnlyGreeting,
   WELCOME_OPTIONS,
   welcomeAsText,
@@ -237,9 +239,18 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         usage: null,
       });
     }
-    // One image among the texts is enough: someone has to open it.
     const batch = chat.messages.filter((m) => messageIds.includes(m.id));
-    if (batch.some((m) => m.type !== 'text')) {
+    // Asked in so many words: no need to ask the model what they want.
+    if (batch.some((m) => chosenWelcomeOption(m) === 'welcome_advisor')) {
+      return handOver('customer_requested', {
+        errorDetail: null,
+        model: null,
+        usage: null,
+      });
+    }
+    // One image among the texts is enough: someone has to open it. A tap
+    // reads as the title of the option, like text.
+    if (batch.some((m) => m.type !== 'text' && !isTap(m))) {
       return handOver('non_text', {
         errorDetail: null,
         model: null,

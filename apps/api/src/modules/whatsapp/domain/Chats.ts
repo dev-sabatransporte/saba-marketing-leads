@@ -35,6 +35,8 @@ export interface ChatMessage {
   hasMedia: boolean;
   /** Buttons or list rows offered with the text, in order; `null` for any other message. */
   options: string[] | null;
+  /** The id of the button or list row a customer tapped; `null` for any other message. */
+  replyId: string | null;
   waTimestamp: Date;
 }
 

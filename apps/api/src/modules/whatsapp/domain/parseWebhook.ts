@@ -50,8 +50,12 @@ const messageSchema = z.looseObject({
   text: z.looseObject({ body: z.string() }).optional(),
   interactive: z
     .looseObject({
-      button_reply: z.looseObject({ title: z.string() }).optional(),
-      list_reply: z.looseObject({ title: z.string() }).optional(),
+      button_reply: z
+        .looseObject({ id: z.string().optional(), title: z.string() })
+        .optional(),
+      list_reply: z
+        .looseObject({ id: z.string().optional(), title: z.string() })
+        .optional(),
     })
     .optional(),
   button: z.looseObject({ text: z.string() }).optional(),
@@ -143,14 +147,24 @@ function bodyOf(message: Message): string | null {
   }
 }
 
+/** The id we gave the button or list row the customer tapped. */
+function replyIdOf(message: Message): string | null {
+  if (message.type !== 'interactive') return null;
+  const reply =
+    message.interactive?.button_reply ?? message.interactive?.list_reply;
+  return reply?.id || null;
+}
+
 function mediaIdOf(message: Message): string | null {
   if (!TYPES_WITH_MEDIA.has(message.type)) return null;
   const media = mediaSchema.safeParse(message[message.type]);
   return media.success ? (media.data.id ?? null) : null;
 }
 
-function previewOf(type: string, body: string | null): string {
-  const text = body?.trim() || LABELS[type] || 'Mensaje';
+function previewOf(type: string, body: string | null, tapped: boolean): string {
+  const text = tapped
+    ? `👆 ${body?.trim() ?? ''}`
+    : body?.trim() || LABELS[type] || 'Mensaje';
   return text.length > PREVIEW_LENGTH
     ? `${text.slice(0, PREVIEW_LENGTH - 1)}…`
     : text;
@@ -171,6 +185,7 @@ function toInboundMessage(value: unknown, contacts: Contact[]): InboundMessage {
       (userId !== null && c.user_id === userId)
   );
   const body = bodyOf(message);
+  const replyId = replyIdOf(message);
   return {
     wamid: message.id,
     identity: {
@@ -181,8 +196,9 @@ function toInboundMessage(value: unknown, contacts: Contact[]): InboundMessage {
     type: message.type,
     body,
     mediaId: mediaIdOf(message),
+    replyId,
     waTimestamp: new Date(Number(message.timestamp) * 1000),
-    preview: previewOf(message.type, body),
+    preview: previewOf(message.type, body, replyId !== null),
     opensWindow: !TYPES_WITHOUT_WINDOW.has(message.type),
   };
 }

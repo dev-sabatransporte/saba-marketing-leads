@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { variantsOf } from '../../modules/assistant/domain/fixedTexts';
 import {
+  chosenWelcomeOption,
   isOnlyGreeting,
   WELCOME_FALLBACK_LINE,
   WELCOME_OPTIONS,
@@ -82,5 +83,47 @@ describe('the welcome', () => {
     expect(welcomeAsText('¿En qué te puedo ayudar?')).toBe(
       `¿En qué te puedo ayudar?\n\n${WELCOME_FALLBACK_LINE}`
     );
+  });
+});
+
+describe('chosenWelcomeOption', () => {
+  const tap = (replyId: string, body: string) => ({
+    type: 'interactive',
+    body,
+    replyId,
+  });
+  const text = (body: string) => ({ type: 'text', body, replyId: null });
+
+  it('recognizes a tapped welcome button by its id', () => {
+    expect(
+      chosenWelcomeOption(tap('welcome_advisor', 'Hablar con asesor'))
+    ).toBe('welcome_advisor');
+    expect(chosenWelcomeOption(tap('welcome_products', 'Productos'))).toBe(
+      'welcome_products'
+    );
+  });
+
+  it.each(['Hablar con asesor', 'hablar con asesor', '  HABLAR CON ASESOR '])(
+    'takes the exact title written (%o) as a tap',
+    (body) => {
+      expect(chosenWelcomeOption(text(body))).toBe('welcome_advisor');
+    }
+  );
+
+  it('takes the title written without its accents as a tap', () => {
+    expect(chosenWelcomeOption(text('sedes y horarios'))).toBe(
+      'welcome_stores'
+    );
+  });
+
+  it.each(['quiero hablar con un asesor', 'productos de Bera', 'asesor'])(
+    'leaves anything else (%o) to the model',
+    (body) => {
+      expect(chosenWelcomeOption(text(body))).toBeNull();
+    }
+  );
+
+  it('ignores a tap on an option that is not the welcome', () => {
+    expect(chosenWelcomeOption(tap('brand_bera', 'Bera'))).toBeNull();
   });
 });
