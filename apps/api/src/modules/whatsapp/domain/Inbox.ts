@@ -18,6 +18,8 @@ export interface InboundMessage {
   type: string;
   body: string | null;
   mediaId: string | null;
+  /** The id of the button or list row the customer tapped (type `interactive`). */
+  replyId: string | null;
   waTimestamp: Date;
   /** What shows in the conversation list. */
   preview: string;

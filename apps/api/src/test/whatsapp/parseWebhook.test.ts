@@ -25,6 +25,7 @@ describe('parseWebhook', () => {
           type: 'text',
           body: 'hola prueba',
           mediaId: null,
+          replyId: null,
           waTimestamp: new Date(1791403246 * 1000),
           preview: 'hola prueba',
           opensWindow: true,
@@ -84,6 +85,48 @@ describe('parseWebhook', () => {
         },
       },
       { message: { body: null, mediaId: 'MEDIA2', preview: '📷 Imagen' } },
+    ]);
+  });
+
+  it('keeps the id and title of a tapped button or list row', () => {
+    const actions = parseWebhook('messages', {
+      messages: [
+        {
+          id: 'wamid.B',
+          from: '584140000001',
+          timestamp: '1791403246',
+          type: 'interactive',
+          interactive: {
+            type: 'button_reply',
+            button_reply: { id: 'welcome_advisor', title: 'Hablar con asesor' },
+          },
+        },
+        {
+          id: 'wamid.L',
+          from: '584140000001',
+          timestamp: '1791403247',
+          type: 'interactive',
+          interactive: {
+            type: 'list_reply',
+            list_reply: { id: 'brand_bera', title: 'Bera' },
+          },
+        },
+      ],
+    });
+
+    expect(actions).toMatchObject([
+      {
+        message: {
+          type: 'interactive',
+          body: 'Hablar con asesor',
+          replyId: 'welcome_advisor',
+          preview: '👆 Hablar con asesor',
+          opensWindow: true,
+        },
+      },
+      {
+        message: { body: 'Bera', replyId: 'brand_bera', preview: '👆 Bera' },
+      },
     ]);
   });
 

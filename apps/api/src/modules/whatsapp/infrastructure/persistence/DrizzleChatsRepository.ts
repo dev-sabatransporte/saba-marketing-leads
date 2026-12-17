@@ -54,6 +54,7 @@ const messageColumns = {
   errorDetail: whatsappMessages.errorDetail,
   hasMedia: sql<boolean>`${whatsappMessages.mediaId} is not null`,
   options: whatsappMessages.options,
+  replyId: whatsappMessages.replyId,
   waTimestamp: whatsappMessages.waTimestamp,
 };
 

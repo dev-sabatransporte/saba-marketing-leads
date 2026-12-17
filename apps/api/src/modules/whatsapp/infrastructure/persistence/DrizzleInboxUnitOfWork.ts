@@ -125,6 +125,7 @@ class DrizzleInboxScope implements InboxTxScope {
         type: message.type,
         body: message.body,
         mediaId: message.mediaId,
+        replyId: message.replyId,
         waTimestamp: message.waTimestamp,
       })
       .onConflictDoNothing({ target: whatsappMessages.wamid })
