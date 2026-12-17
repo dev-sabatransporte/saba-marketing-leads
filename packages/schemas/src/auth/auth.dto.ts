@@ -9,10 +9,11 @@ export type TStaffRole = z.infer<typeof staffRoleSchema>;
 
 /**
  * Panel permissions, `<resource>:<action>`. Saba grants them and the API
- * enforces them; the client only uses them to render.
- * - `marketing:access`: `profiles.has_marketing_access`.
- * - `assistant:manage`: `profiles.can_manage_assistant` on top of panel access;
- *   turns the WhatsApp assistant on or off.
+ * enforces them; the client only uses them to render. Saba derives them from
+ * its Accesos catalog (per role or per person, a person's deny wins), staff only:
+ * - `marketing:access`: key `marketing_leads.panel.access`.
+ * - `assistant:manage`: key `marketing_leads.assistant.manage`, only on top of
+ *   panel access; turns the WhatsApp assistant on or off.
  */
 export const PERMISSIONS = ['marketing:access', 'assistant:manage'] as const;
 export const permissionSchema = z.enum(PERMISSIONS);
