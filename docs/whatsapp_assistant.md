@@ -22,6 +22,7 @@ Solo de tres temas:
 - **Muestra "escribiendo…"** en WhatsApp mientras prepara la respuesta.
 - **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas: "Buenos días / Buenas tardes / Buenas noches, te responde el asistente virtual de Saba Transporte 🤖."
 - **Responde directo al dato**, en español, en un mensaje corto y sin formato.
+- **Lista con viñetas** cuando nombra 2 o más productos o sedes: una frase corta de entrada y después uno por línea con "• ", nunca todos en un mismo párrafo. Con "Respuestas simples" la lista cuenta como una frase.
 
 ### Textos fijos (no consumen tokens)
 
@@ -72,7 +73,7 @@ Ajuste del panel (encendido por defecto) para controlar la carga del equipo. Apa
 
 ### "Respuestas simples"
 
-Ajuste del panel (encendido por defecto): respuestas de 1 o 2 frases, sin listas largas y sin repetir datos ya dados, con un tope bajo de salida para gastar menos.
+Ajuste del panel (encendido por defecto): respuestas de 1 o 2 frases (una lista con "• " cuenta como una), sin listas largas y sin repetir datos ya dados, con un tope bajo de salida para gastar menos.
 
 ## 3. Cuándo le pasa el chat a un asesor
 
