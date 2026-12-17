@@ -17,6 +17,12 @@ export interface AssistantChat {
   openedAt: Date;
   /** A person paused the assistant in this chat. */
   assistantPaused: boolean;
+  /** Raw: the assistant decides whether a name is fit to greet with. */
+  customer: {
+    /** `fullName` of the linked Saba customer; `null` while chats are not linked. */
+    sabaFullName: string | null;
+    profileName: string | null;
+  };
   /** The most recent ones, in chronological order. */
   messages: ChatMessage[];
 }

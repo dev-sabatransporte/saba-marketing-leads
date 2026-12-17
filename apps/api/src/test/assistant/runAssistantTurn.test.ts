@@ -99,6 +99,7 @@ const CHAT: ChannelChat = {
   assistantRepliedSinceOpened: true,
   openedAt: OPENED_AT,
   assistantPaused: false,
+  customer: { sabaFullName: null, profileName: null },
   messages: [
     {
       id: 'in-1',
@@ -632,6 +633,154 @@ describe('RunAssistantTurnUseCase', () => {
 
       await turn();
       expect(send).toHaveBeenCalledWith('c-1', CLOSING_REPLY);
+    });
+
+    describe("with the customer's name", () => {
+      const NAMED = {
+        ...FIRST,
+        customer: { sabaFullName: null, profileName: 'María José' },
+      };
+      const NAMED_INTRO =
+        'Buenos días, María, te responde el asistente virtual de Saba Transporte 🤖.';
+
+      it('greets by the first name of the WhatsApp profile', async () => {
+        const { turn, send } = setup({ chat: NAMED });
+
+        await turn();
+        expect(send).toHaveBeenCalledWith(
+          'c-1',
+          `${NAMED_INTRO} ${ANSWER_TEXT}`
+        );
+      });
+
+      it('prefers the name of the Saba customer the chat is linked to', async () => {
+        const { turn, send } = setup({
+          chat: {
+            ...FIRST,
+            customer: { sabaFullName: 'PEDRO GÓMEZ', profileName: 'Juan' },
+          },
+        });
+
+        await turn();
+        expect(send).toHaveBeenCalledWith(
+          'c-1',
+          `Buenos días, Pedro, te responde el asistente virtual de Saba Transporte 🤖. ${ANSWER_TEXT}`
+        );
+      });
+
+      it.each(['Mami 💕', 'Repuestos JJ', 'Juan 123', '💕✨'])(
+        'goes without a name with the profile %o',
+        async (profileName) => {
+          const { turn, send } = setup({
+            chat: { ...FIRST, customer: { sabaFullName: null, profileName } },
+          });
+
+          await turn();
+          expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${ANSWER_TEXT}`);
+        }
+      );
+
+      it('greets by name on the welcome and on a handoff notice too', async () => {
+        const welcome = setup({
+          chat: {
+            ...NAMED,
+            messages: [
+              {
+                id: 'in-1',
+                source: 'customer',
+                type: 'text',
+                body: 'hola',
+                status: null,
+              },
+            ],
+          },
+        });
+        await welcome.turn(['in-1']);
+        expect(
+          vi.mocked(welcome.sendInteractive).mock.calls[0]?.[1].body
+        ).toMatch(new RegExp(`^${NAMED_INTRO.replace(/[.?()]/g, '\\$&')}`));
+
+        const image = setup({ chat: { ...NAMED, messages: [IMAGE] } });
+        await image.turn(['img-1']);
+        expect(image.send).toHaveBeenCalledWith(
+          'c-1',
+          `${NAMED_INTRO} ${HANDOFF_NOTICE}`
+        );
+      });
+
+      it('never says it after the introduction', async () => {
+        const { turn, send } = setup({
+          chat: { ...NAMED, assistantRepliedSinceOpened: true },
+        });
+
+        await turn();
+        expect(send).toHaveBeenCalledWith('c-1', ANSWER_TEXT);
+      });
+
+      it('never sends it to the model', async () => {
+        const { turn, reply } = setup({
+          chat: {
+            ...FIRST,
+            customer: {
+              sabaFullName: 'Pedro Gómez',
+              profileName: 'María José',
+            },
+          },
+          reply: vi
+            .fn(async (): Promise<ModelReply> => ANSWER)
+            .mockResolvedValueOnce(SEARCH),
+        });
+
+        await turn();
+        const sent = JSON.stringify(vi.mocked(reply).mock.calls);
+        expect(sent).not.toMatch(/Pedro|María|Gómez/);
+      });
+    });
+
+    describe('one emoji per message', () => {
+      it("drops the model's emoji when the 🤖 goes with it", async () => {
+        const { turn, send } = setup({
+          chat: FIRST,
+          reply: vi.fn(
+            async (): Promise<ModelReply> => ({
+              ...ANSWER,
+              text: '¡Muy bien, gracias! 😊 Catia queda en la Av. Sucre.',
+            })
+          ),
+        });
+
+        await turn();
+        expect(send).toHaveBeenCalledWith(
+          'c-1',
+          `${INTRO} ¡Muy bien, gracias! Catia queda en la Av. Sucre.`
+        );
+      });
+
+      it('sends the courtesy the model wrote as is, before the data', async () => {
+        const courtesy = '¡Muy bien, gracias! Sí, tenemos la SBR 150.';
+        const { turn, send } = setup({
+          reply: vi.fn(
+            async (): Promise<ModelReply> => ({ ...ANSWER, text: courtesy })
+          ),
+        });
+
+        await turn();
+        expect(send).toHaveBeenCalledWith('c-1', courtesy);
+      });
+
+      it('keeps the first of the emoji the model wrote later in the chat', async () => {
+        const { turn, send } = setup({
+          reply: vi.fn(
+            async (): Promise<ModelReply> => ({
+              ...ANSWER,
+              text: '¡Claro! 😊 Sí, la tenemos 🏍️🔥',
+            })
+          ),
+        });
+
+        await turn();
+        expect(send).toHaveBeenCalledWith('c-1', '¡Claro! 😊 Sí, la tenemos');
+      });
     });
   });
 

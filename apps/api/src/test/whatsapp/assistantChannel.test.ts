@@ -286,6 +286,14 @@ describe('WhatsAppAssistantChannel (against Postgres)', () => {
     });
   });
 
+  it("hands over the customer's WhatsApp profile name, raw: the assistant filters it", async () => {
+    const conversationId = await createChat(TEN_MINUTES_AGO);
+    expect((await channel().read(conversationId, 20))?.customer).toEqual({
+      sabaFullName: null,
+      profileName: 'Cliente',
+    });
+  });
+
   it('says when the chat was opened or last reopened', async () => {
     const conversationId = await createChat(TEN_MINUTES_AGO);
     expect((await channel().read(conversationId, 20))?.openedAt).toEqual(

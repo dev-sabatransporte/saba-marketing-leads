@@ -156,6 +156,17 @@ describe('evaluateCase', () => {
     ).toEqual(['short_courtesy']);
   });
 
+  it('ends a courtesy in its own sentence where that sentence ends', () => {
+    expect(
+      failedRules(
+        bankCase({ courtesy: true }),
+        answer(
+          '¡Muy bien, gracias! Sí, tenemos la Sede Centro en la Av. Urdaneta.'
+        )
+      )
+    ).toEqual([]);
+  });
+
   it('measures the courtesy in the same sentence as the data', () => {
     expect(
       failedRules(

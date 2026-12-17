@@ -14,7 +14,9 @@ import {
   toModelTurns,
   withinReplyWindow,
 } from '../../domain/conversation';
-import { withIntroduction, withoutEmoji } from '../../domain/fixedReplies';
+import { customerFirstName } from '../../domain/customerName';
+import { withOneEmoji, withoutEmoji } from '../../domain/emoji';
+import { withIntroduction } from '../../domain/fixedReplies';
 import {
   type FixedText,
   type FixedTextChoice,
@@ -208,13 +210,16 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         ...fields,
       });
     };
-    // The first reply since the chat (re)opened says a bot is answering.
+    // The first reply since the chat (re)opened says a bot is answering, and
+    // greets by name: the only place the name goes. Its 🤖 is the message's
+    // one emoji, so the words with it go without theirs.
     const say = (message: Message): string => {
       if (chat.assistantRepliedSinceOpened) return wordsOf(message);
-      const words = message.fixedText
-        ? withoutEmoji(wordsOf(message))
-        : wordsOf(message);
-      return withIntroduction(words, now);
+      return withIntroduction(
+        withoutEmoji(wordsOf(message)),
+        now,
+        customerFirstName(chat.customer)
+      );
     };
     // Since the chat (re)opened: a reopened chat may get any variation again.
     const pick = async (text: FixedText): Promise<FixedTextChoice> =>
@@ -338,7 +343,7 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     }
     return this.answer(
       outbox,
-      { text: withMapLinks(reply.text, stores), fixedText: null },
+      { text: withMapLinks(withOneEmoji(reply.text), stores), fixedText: null },
       { reason: null, errorDetail: null, ...billed }
     );
   }

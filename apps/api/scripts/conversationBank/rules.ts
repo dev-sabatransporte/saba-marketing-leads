@@ -88,10 +88,13 @@ function courtesyWords(text: string, mentions: string[]): number | null {
     .map((mention) => folded.indexOf(normalize(mention)))
     .filter((index) => index !== -1);
   if (!starts.length) return null;
-  return folded
-    .slice(0, Math.min(...starts))
-    .split(' ')
-    .filter((word) => /\p{L}/u.test(word)).length;
+  const beforeData = folded.slice(0, Math.min(...starts));
+  // A courtesy in its own sentence ends with it: "¡Muy bien, gracias! Sí,
+  // tenemos la…" is three words; the lead-in to the data is not courtesy.
+  const sentenceEnd = beforeData.search(/[.!?][^.!?]*$/);
+  const courtesy =
+    sentenceEnd > 0 ? beforeData.slice(0, sentenceEnd) : beforeData;
+  return courtesy.split(' ').filter((word) => /\p{L}/u.test(word)).length;
 }
 
 function check(

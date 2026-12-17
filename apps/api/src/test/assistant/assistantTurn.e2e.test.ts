@@ -93,6 +93,10 @@ const INTRO =
   'Buenas tardes, te responde el asistente virtual de Saba Transporte 🤖.';
 /** The first reply since the chat (re)opened carries the introduction. */
 const first = (text: string): string => `${INTRO} ${text}`;
+// With the 🤖 the 📍 goes: one emoji per message.
+const FIRST_SENT_TEXT = first(
+  `${ANSWER_TEXT}\n\nCatia: https://maps.app.goo.gl/x`
+);
 const REPLY: ModelReply = {
   kind: 'answer',
   text: ANSWER_TEXT,
@@ -314,14 +318,14 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     ]);
 
     expect(sendText).toHaveBeenCalledTimes(1);
-    expect(sendText).toHaveBeenCalledWith('584140000001', first(SENT_TEXT));
+    expect(sendText).toHaveBeenCalledWith('584140000001', FIRST_SENT_TEXT);
 
     const sent = await getTestDb()
       .select()
       .from(whatsappMessages)
       .where(eq(whatsappMessages.source, 'assistant'));
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ body: first(SENT_TEXT), sentBy: null });
+    expect(sent[0]).toMatchObject({ body: FIRST_SENT_TEXT, sentBy: null });
 
     const [inbound] = await getTestDb()
       .select()
@@ -412,7 +416,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       expect(input?.instructions.includes('en 1 o 2 frases')).toBe(
         simpleReplies
       );
-      expect(sendText).toHaveBeenCalledWith('584140000001', first(SENT_TEXT));
+      expect(sendText).toHaveBeenCalledWith('584140000001', FIRST_SENT_TEXT);
       expect(run).toMatchObject({ outcome: 'answered' });
     }
   );
@@ -474,6 +478,28 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
   });
 
   describe('the introduction', () => {
+    it('greets by the first name of the WhatsApp profile, and only there; the model never gets it', async () => {
+      const fromMaria = (payload: unknown): unknown => ({
+        ...(payload as Record<string, unknown>),
+        contacts: [
+          { wa_id: '584140000001', profile: { name: 'María José 🌸' } },
+        ],
+      });
+      await turnOn();
+      await receive(fromMaria(textMessage('¿dónde queda Catia?', 'wamid.A')));
+      await waitForRun();
+
+      await receive(fromMaria(textMessage('¿y Catia?', 'wamid.B', 100)));
+
+      await vi.waitFor(() => expect(sendText).toHaveBeenCalledTimes(2));
+      expect(sendText.mock.calls.map(([, body]) => body)).toEqual([
+        `Buenas tardes, María, te responde el asistente virtual de Saba Transporte 🤖. ${ANSWER_TEXT}\n\nCatia: https://maps.app.goo.gl/x`,
+        SENT_TEXT,
+      ]);
+      const sentToModel = JSON.stringify(reply.mock.calls);
+      expect(sentToModel).not.toMatch(/María|José/);
+    });
+
     it('goes only on the first reply since the chat opened', async () => {
       await turnOn();
       await receive(textMessage('¿dónde queda Catia?', 'wamid.A'));
@@ -483,7 +509,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
       await vi.waitFor(() => expect(sendText).toHaveBeenCalledTimes(2));
       expect(sendText.mock.calls.map(([, body]) => body)).toEqual([
-        first(SENT_TEXT),
+        FIRST_SENT_TEXT,
         SENT_TEXT,
       ]);
     });
@@ -501,7 +527,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       await vi.waitFor(() => expect(sendText).toHaveBeenCalledTimes(2));
       expect(sendText).toHaveBeenLastCalledWith(
         '584140000001',
-        first(SENT_TEXT)
+        FIRST_SENT_TEXT
       );
     });
   });
@@ -623,7 +649,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
       expect(reply).toHaveBeenCalledTimes(1);
       expect(sendInteractive).not.toHaveBeenCalled();
-      expect(sendText).toHaveBeenCalledWith('584140000001', first(SENT_TEXT));
+      expect(sendText).toHaveBeenCalledWith('584140000001', FIRST_SENT_TEXT);
     });
 
     it('goes without the introduction later, and never repeats the last body of the chat', async () => {
@@ -1066,7 +1092,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
     await vi.waitFor(() => expect(reply).toHaveBeenCalledTimes(1));
     await vi.waitFor(() =>
-      expect(sendText).toHaveBeenCalledWith('584140000001', first(SENT_TEXT))
+      expect(sendText).toHaveBeenCalledWith('584140000001', FIRST_SENT_TEXT)
     );
   });
 
@@ -1466,7 +1492,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       );
       expect(sendText).toHaveBeenCalledWith(
         '584140000001',
-        `Buenas noches, te responde el asistente virtual de Saba Transporte 🤖. ${SENT_TEXT}`
+        `Buenas noches, te responde el asistente virtual de Saba Transporte 🤖. ${ANSWER_TEXT}\n\nCatia: https://maps.app.goo.gl/x`
       );
       expect((await runs()).at(-1)).toMatchObject({ outcome: 'answered' });
     });
@@ -1531,7 +1557,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       await startApp();
 
       expect(await sweepAfter(8)).toBe(1);
-      expect(sendText).toHaveBeenCalledWith('584140000001', first(SENT_TEXT));
+      expect(sendText).toHaveBeenCalledWith('584140000001', FIRST_SENT_TEXT);
     });
 
     it('a message that arrives after the reply starts a new wait', async () => {

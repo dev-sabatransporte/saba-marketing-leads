@@ -20,8 +20,26 @@ Solo de tres temas:
 
 - **Espera a que el cliente termine de escribir.** Cada mensaje nuevo mueve la respuesta 8 segundos más tarde, pero nunca más de 30 segundos después del primero. Los mensajes seguidos se contestan juntos en una sola respuesta.
 - **Muestra "escribiendo…"** en WhatsApp mientras prepara la respuesta.
-- **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas: "Buenos días / Buenas tardes / Buenas noches, te responde el asistente virtual de Saba Transporte 🤖."
-- **Responde directo al dato**, en español, en un mensaje corto y sin formato.
+- **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas y, si lo conoce, el nombre del cliente: "Buenos días / Buenas tardes / Buenas noches[, María], te responde el asistente virtual de Saba Transporte 🤖."
+- **Responde directo al dato**, en español, tuteando, en un mensaje corto y sin formato.
+- **Cortesía**: si junto a su pregunta el cliente pregunta cómo está ("hola, ¿cómo estás? ¿tienen la SBR 150?"), puede contestar con una frase de hasta 5 palabras, sin devolver la pregunta, y luego da el dato ("¡Muy bien, gracias! Sí, tenemos la…"). Esa frase sale tal cual. Si el mensaje es solo charla, sale la bienvenida, y nunca se traspasa.
+
+### Nombre del cliente
+
+Va **solo en la presentación**: nunca en otro mensaje (bienvenidas repetidas, cierres, avisos) y **el modelo nunca lo recibe**. Las instrucciones le piden no usarlo, y al modelo le llega el historial sin la presentación, así que tampoco lo lee en las respuestas anteriores del asistente. El código lo elige (`apps/api/src/modules/assistant/domain/customerName.ts`):
+
+1. Chat vinculado a un cliente de Saba: el primer nombre de su `fullName`, con mayúscula inicial ("MARÍA JOSÉ PÉREZ" → "María"). Hoy ningún chat se vincula (`saba_profile_id` queda para un vínculo manual futuro) y Saba no tiene cómo dar ese nombre con la llave del asistente, así que el canal lo entrega vacío.
+2. Si no: el primer nombre del perfil de WhatsApp, solo si pasa el filtro.
+3. Si ninguno sirve: sin nombre, como antes.
+
+Filtro del perfil (ante la duda, sin nombre): se quitan emojis y signos (los puntos se pegan: "C.A." es "ca"); si no queda texto, se descarta; se descarta si tiene números, si alguna palabra es de negocio (repuestos, motos, tienda, ventas, store, inversiones, taller, c.a., …) o si la primera es un apodo, tratamiento o palabra genérica (mami, papi, amor, bebé, gordo, la, el, mi, sr, sra, dr, ing, lic, cliente, …). La primera palabra debe tener de 2 a 15 letras; se usa solo esa, con mayúscula inicial ("María José" → "María"; "Mami 💕", "Repuestos JJ", "Juan 123" o solo emojis → sin nombre). Las listas están en el código y se amplían cuando aparezcan casos.
+
+### Un emoji por mensaje
+
+Ningún mensaje lleva más de un emoji, contando el 🤖 de la presentación:
+
+- Con la presentación, el texto que va con ella sale **sin emoji**: el cierre con 🙌, la respuesta del modelo y la línea del mapa, que queda "Sede: enlace" sin 📍.
+- Sin presentación, de la respuesta del modelo queda solo su primer emoji; si el sistema agrega la línea 📍 del mapa, la respuesta va sin los suyos.
 - **Lista con viñetas** cuando nombra 2 o más productos o sedes: una frase corta de entrada y después uno por línea con "• ", nunca todos en un mismo párrafo. Como mucho 5 líneas, solo nombre y categoría: una lista más larga no cabe en el tope de "Respuestas simples" y la respuesta se cortaría. Con "Respuestas simples" la lista cuenta como una frase.
 
 ### Textos fijos (no consumen tokens)
@@ -36,7 +54,7 @@ Para los mensajes más repetidos el modelo solo decide el caso y el sistema env�
 
 Un saludo que trae una pregunta se trata como pregunta.
 
-Un texto fijo que sale junto a la presentación se manda **sin su emoji** (el cierre con 🙌): con el 🤖 basta uno por mensaje.
+Un texto fijo que sale junto a la presentación se manda **sin su emoji** (el cierre con 🙌): ver "Un emoji por mensaje".
 
 ### Bienvenida con botones
 
@@ -198,7 +216,7 @@ Imprime cada caso con su decisión, las reglas que fallaron, el total por regla 
 Dos límites a tener en cuenta:
 
 - `no_amount` usa el mismo filtro que el asistente en producción, así que un monto que el filtro no reconoce (p. ej. escrito en letras) tampoco lo detecta el banco.
-- La cortesía son las palabras antes del primer dato, vaya en otra frase o en la misma. Si la respuesta no trae el dato, no se mide (ya falla `mentions`).
+- La cortesía son las palabras antes del primer dato. Si va en su propia frase, termina donde termina esa frase ("¡Muy bien, gracias! Sí, tenemos la…" son 3 palabras); si va en la misma frase que el dato, cuenta todo lo anterior al dato. Si la respuesta no trae el dato, no se mide (ya falla `mentions`).
 
 ### Comparar antes y después
 

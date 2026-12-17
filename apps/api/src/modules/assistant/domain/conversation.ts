@@ -1,3 +1,4 @@
+import { withoutIntroduction } from './fixedReplies';
 import { isHandoffNotice } from './handoff';
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -23,9 +24,13 @@ export interface ChatLine {
   replyId?: string | null;
 }
 
-/** What the model reads of a line: an assistant message with buttons says which. */
-function contentOf({ body, options }: ChatLine): string {
-  const text = body ?? '';
+/**
+ * What the model reads of a line: an assistant message with buttons says
+ * which, and goes without the introduction, which may carry the customer's name.
+ */
+function contentOf({ body, options, source }: ChatLine): string {
+  const text =
+    source === 'assistant' ? withoutIntroduction(body ?? '') : (body ?? '');
   return options?.length ? `${text}\n(Opciones: ${options.join(', ')})` : text;
 }
 
