@@ -983,15 +983,21 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       return getTestDb().select().from(assistantRuns);
     }
 
-    /** Waits until the turn of this message left its row. */
+    /**
+     * Waits until the turn of this message left its row. The default 1 s of
+     * `vi.waitFor` is too tight on a busy CI runner.
+     */
     async function receiveAndWait(payload: unknown): Promise<void> {
       const before = (await runs()).length;
       await receive(payload);
-      await vi.waitFor(async () => {
-        if ((await runs()).length === before) {
-          throw new Error('todavía no hay turno');
-        }
-      });
+      await vi.waitFor(
+        async () => {
+          if ((await runs()).length === before) {
+            throw new Error('todavía no hay turno');
+          }
+        },
+        { timeout: 5000 }
+      );
     }
 
     /** The customer writes `seconds` after the first message; the clock follows. */
