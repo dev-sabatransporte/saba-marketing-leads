@@ -84,7 +84,7 @@ Dos reglas que se rompen solas si no están escritas:
 - **La page no hace `map` sobre componentes.** Ese es el trabajo del widget. Si una page está iterando, falta un widget.
 - **El widget no contiene lógica de ruteo.** Ese es el trabajo de la page. Un widget que navega no se puede reutilizar en otra pantalla.
 
-`features/systemStatus/` es el ejemplo: `HomePage` compone `SystemStatusCard` (widget), que itera `DependencyRow` (component).
+`features/systemStatus/` es el ejemplo: `SystemStatusPage` compone `SystemStatusCard` (widget), que itera `DependencyRow` (component).
 
 ## Boundaries (avoid spaghetti)
 

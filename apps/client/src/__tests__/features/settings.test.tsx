@@ -321,3 +321,14 @@ describe('Settings page', () => {
     });
   });
 });
+
+describe('system status from settings', () => {
+  it('links to the system status page, which is not in the menu', async () => {
+    asManager();
+    render(<SettingsRoute />);
+
+    expect(
+      await screen.findByRole('link', { name: /estado del sistema/i })
+    ).toHaveAttribute('href', '/marketing/settings/status');
+  });
+});

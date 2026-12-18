@@ -5,7 +5,7 @@ Keep changes consistent with this repo. Prefer clarity, small diffs, and predict
 ## File & export conventions
 
 - **Carpetas: camelCase** (`features/systemStatus/`, `application/queries/`).
-- **Archivos de componente React: PascalCase**, igual que el componente que exportan (`StatusPill.tsx`, `SystemStatusCard.tsx`, `HomePage.tsx`).
+- **Archivos de componente React: PascalCase**, igual que el componente que exportan (`StatusPill.tsx`, `SystemStatusCard.tsx`, `SystemStatusPage.tsx`).
 - **Todo lo demás: camelCase**, con sufijo que declara el rol — `systemStatus.service.ts`, `systemStatus.transform.ts`, `systemStatus.model.ts`, `useSystemStatus.query.ts`, `crearActivo.useCase.ts`.
 - **One React component per file** (1 exported component).
 - Prefer **named exports** (`export function X()`); Next.js **route files** (`page.tsx`, `layout.tsx`, `error.tsx`, `loading.tsx`) may use **default exports**.
