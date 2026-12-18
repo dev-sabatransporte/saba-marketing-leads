@@ -9,7 +9,7 @@ export const authMessages = {
   AUTH_ACCOUNT_LOCKED:
     'Tu cuenta fue bloqueada por intentos fallidos. Contacta a un administrador para desbloquearla.',
   AUTH_NO_ACCESS:
-    'Tu cuenta no tiene acceso al panel de marketing. Pide que lo activen en tu perfil de Saba.',
+    'Tu cuenta no tiene acceso al panel. Pide que lo activen en tu perfil de Saba.',
   AUTH_INVALID_SESSION: 'Tu sesión expiró. Inicia sesión de nuevo.',
   AUTH_PERMISSION_DENIED: 'No tienes permiso para hacer esto.',
   AUTH_UNAVAILABLE:

@@ -32,9 +32,10 @@ export class FakeSabaAuthGateway implements SabaAuthGatewayPort {
   readonly sessions = new Map<string, AuthenticatedUser>();
   readonly loggedOut: string[] = [];
   sessionLookups = 0;
+  loginUser: AuthenticatedUser = agent();
 
   async login(): Promise<{ session: AuthSession; user: AuthenticatedUser }> {
-    return { session: session(), user: agent() };
+    return { session: session(), user: this.loginUser };
   }
 
   async refresh(refreshToken: string): Promise<AuthSession | null> {
