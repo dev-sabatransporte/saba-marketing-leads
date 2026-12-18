@@ -1,7 +1,10 @@
 import type { TSessionTokens, TSessionUser } from '@repo/schemas';
 import { NextRequest } from 'next/server';
+import { upstreamUrl } from '@/lib/session/upstream';
 
-export const API = 'http://localhost:8080/api';
+// From `API_URL` like the BFF itself: jest loads `.env.local`, which may point
+// the API at another port.
+export const API = upstreamUrl('');
 export const PANEL_URL = 'http://localhost:3002';
 
 export const user: TSessionUser = {
