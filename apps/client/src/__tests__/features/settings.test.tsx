@@ -7,7 +7,7 @@ import {
   weeklySummaryFixture,
 } from '@/__tests__/mocks/handlers/assistantSettings.mock';
 import { sessionUserFixture } from '@/__tests__/mocks/handlers/session.mock';
-import SettingsRoute from '@/app/(app)/settings/page';
+import SettingsRoute from '@/app/(app)/marketing/settings/page';
 import { server } from '../mocks/server';
 import {
   render,

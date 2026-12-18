@@ -4,6 +4,8 @@ import {
   type LucideIcon,
   MessageSquare,
   Settings,
+  Users,
+  Wallet,
 } from 'lucide-react';
 
 export interface NavigationItem {
@@ -17,23 +19,30 @@ export interface NavigationItem {
 export interface NavigationGroup {
   label: string;
   items: NavigationItem[];
+  /** A section's access: without it the whole group disappears. */
+  permission?: TPermission;
 }
 
 /** The panel's menu. A new item is added here, not in the component. */
 export const NAVIGATION: NavigationGroup[] = [
   {
     label: 'General',
-    items: [
-      { label: 'Inicio', href: '/', icon: LayoutDashboard },
-      { label: 'Chats', href: '/chats', icon: MessageSquare },
-    ],
+    items: [{ label: 'Inicio', href: '/', icon: LayoutDashboard }],
   },
   {
-    label: 'Administración',
+    label: 'Cobranza',
+    permission: 'collections:access',
+    items: [{ label: 'Resumen', href: '/collections', icon: Wallet }],
+  },
+  {
+    label: 'Mercadeo',
+    permission: 'marketing:access',
     items: [
+      { label: 'Chats', href: '/marketing/chats', icon: MessageSquare },
+      { label: 'Leads', href: '/marketing/leads', icon: Users },
       {
         label: 'Ajustes',
-        href: '/settings',
+        href: '/marketing/settings',
         icon: Settings,
         permission: 'assistant:manage',
       },
@@ -41,19 +50,26 @@ export const NAVIGATION: NavigationGroup[] = [
   },
 ];
 
+function allows(
+  permissions: readonly TPermission[],
+  permission: TPermission | undefined
+): boolean {
+  return !permission || permissions.includes(permission);
+}
+
 /** The menu for these permissions: groups left without items disappear. */
 export function navigationFor(
   permissions: readonly TPermission[]
 ): NavigationGroup[] {
-  return NAVIGATION.map((group) => ({
-    ...group,
-    items: group.items.filter(
-      (item) => !item.permission || permissions.includes(item.permission)
-    ),
-  })).filter((group) => group.items.length > 0);
+  return NAVIGATION.filter((group) => allows(permissions, group.permission))
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => allows(permissions, item.permission)),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
-/** `/chats/123` still highlights "Chats"; `/` only highlights itself. */
+/** `/marketing/chats/123` still highlights "Chats"; `/` only highlights itself. */
 export function isNavItemActive(href: string, pathname: string): boolean {
   return href === '/'
     ? pathname === '/'

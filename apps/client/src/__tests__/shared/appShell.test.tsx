@@ -1,7 +1,11 @@
+import type { TPermission } from '@repo/schemas';
 import { HttpResponse, http } from 'msw';
 import React from 'react';
 import { BACKEND_URL } from '@/__tests__/mocks/backendUrl';
-import { sessionUserFixture } from '@/__tests__/mocks/handlers/session.mock';
+import {
+  sessionUserFixture,
+  sessionUserWith,
+} from '@/__tests__/mocks/handlers/session.mock';
 import { SessionAppShell } from '@/features/auth/ui/layouts/SessionAppShell';
 import { server } from '../mocks/server';
 import { render, screen, userEvent, waitFor } from '../test-utils/test-utils';
@@ -29,6 +33,10 @@ beforeAll(() => {
   });
 });
 
+function asUserWith(permissions: TPermission[]): void {
+  server.use(sessionUserWith(permissions));
+}
+
 function renderShell(): void {
   render(
     <SessionAppShell defaultOpen>
@@ -43,18 +51,23 @@ describe('AppShell', () => {
     assign.mockClear();
   });
 
-  it('shows the general navigation and highlights the current route', () => {
-    pathname = '/chats';
+  it('shows Marketing to whoever has marketing:access and highlights the current route', async () => {
+    pathname = '/marketing/chats';
     renderShell();
 
-    expect(screen.getByText('General')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Inicio' })).toHaveAttribute(
       'href',
       '/'
     );
-    const chats = screen.getByRole('link', { name: 'Chats' });
-    expect(chats).toHaveAttribute('href', '/chats');
+    const chats = await screen.findByRole('link', { name: 'Chats' });
+    expect(chats).toHaveAttribute('href', '/marketing/chats');
     expect(chats).toHaveAttribute('data-active', 'true');
+    expect(screen.getByRole('link', { name: 'Leads' })).toHaveAttribute(
+      'href',
+      '/marketing/leads'
+    );
+    expect(screen.getByText('Mercadeo')).toBeInTheDocument();
+    expect(screen.queryByText('Cobranza')).not.toBeInTheDocument();
     expect(screen.getByText('contenido')).toBeInTheDocument();
   });
 
@@ -65,28 +78,41 @@ describe('AppShell', () => {
     expect(
       screen.queryByRole('link', { name: 'Ajustes' })
     ).not.toBeInTheDocument();
-    expect(screen.queryByText('Administración')).not.toBeInTheDocument();
+  });
+
+  it('shows only Collections to whoever has collections:access', async () => {
+    asUserWith(['collections:access']);
+    pathname = '/collections';
+    renderShell();
+
+    const summary = await screen.findByRole('link', { name: 'Resumen' });
+    expect(summary).toHaveAttribute('href', '/collections');
+    expect(summary).toHaveAttribute('data-active', 'true');
+    expect(screen.getByText('Cobranza')).toBeInTheDocument();
+    expect(screen.queryByText('Mercadeo')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Chats' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows both sections to whoever has both accesses', async () => {
+    asUserWith(['collections:access', 'marketing:access']);
+    renderShell();
+
+    expect(await screen.findByText('Cobranza')).toBeInTheDocument();
+    expect(screen.getByText('Mercadeo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Resumen' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Chats' })).toBeInTheDocument();
   });
 
   it('shows the settings to whoever has assistant:manage', async () => {
-    server.use(
-      http.get(`${BACKEND_URL}/v1/me`, () =>
-        HttpResponse.json({
-          success: true,
-          data: {
-            ...sessionUserFixture,
-            permissions: ['marketing:access', 'assistant:manage'],
-          },
-        })
-      )
-    );
-    pathname = '/settings';
+    asUserWith(['marketing:access', 'assistant:manage']);
+    pathname = '/marketing/settings';
     renderShell();
 
     const settings = await screen.findByRole('link', { name: 'Ajustes' });
-    expect(settings).toHaveAttribute('href', '/settings');
+    expect(settings).toHaveAttribute('href', '/marketing/settings');
     expect(settings).toHaveAttribute('data-active', 'true');
-    expect(screen.getByText('Administración')).toBeInTheDocument();
   });
 
   it('shows who holds the session', async () => {

@@ -237,7 +237,7 @@ Con la API, el túnel y las variables listas:
 
 1. Desde un celular **autorizado** (paso 3.4), escribir al número de WhatsApp.
 2. Studio → `whatsapp_webhook_events`: fila con el `phone_number_id` real (no `123456123`, que es el de las muestras de Meta). Luego aparecen el contacto, la conversación y el mensaje en `whatsapp_contacts`, `whatsapp_conversations` y `whatsapp_messages`.
-3. En el panel, `/chats`: el chat aparece en unos segundos. Responder desde ahí: llega al celular y el mensaje pasa a entregado y leído.
+3. En el panel, `/marketing/chats`: el chat aparece en unos segundos. Responder desde ahí: llega al celular y el mensaje pasa a entregado y leído.
 
 ### Errores frecuentes
 
