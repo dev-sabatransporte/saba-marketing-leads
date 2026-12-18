@@ -152,9 +152,12 @@ class DrizzleInboxScope implements InboxTxScope {
             }
           : {}),
         unreadCount: sql`${c.unreadCount} + 1`,
-        // Reopened: it starts at this message. New: the insert's clock is the
-        // database's, so it is aligned to the first message's own time.
-        openedAt: sql`case when ${c.status} = 'resolved' then ${moment} else least(${c.openedAt}, ${moment}) end`,
+        // Reopened: it starts at this message. New (no message yet): the
+        // insert's clock is the database's, so it is aligned to the first
+        // message's own time. Already open: it stays, or a message the phone
+        // delivers late would move it back and a person's earlier replies
+        // would count again, silencing the assistant.
+        openedAt: sql`case when ${c.status} = 'resolved' then ${moment} when ${c.lastMessageAt} is null then least(${c.openedAt}, ${moment}) else ${c.openedAt} end`,
         status: 'open',
         updatedAt: new Date(),
       })
