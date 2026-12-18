@@ -38,6 +38,8 @@ const VARIANTS: Record<FixedText, readonly [string, ...string[]]> = {
     'Cuéntame qué buscas: elige una opción o escríbeme lo que necesitas.',
     '¿Qué te gustaría saber? Puedes tocar una opción o escribirme directamente.',
   ],
+  // Goes out with the list of stores ("Ver sedes"). Tours have no variations.
+  stores_list: ['Elige una sede para ver su dirección y horario 👇'],
 };
 
 export function variantsOf(text: FixedText): readonly string[] {
