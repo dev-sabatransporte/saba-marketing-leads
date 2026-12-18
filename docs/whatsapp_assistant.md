@@ -121,7 +121,7 @@ Después del aviso, el chat queda marcado como **"Necesita asesor"** en el panel
 
 ## 4. Cuándo no responde
 
-- **Una persona tiene el chat:** está asignado, alguien respondió desde el panel o desde el teléfono, o el asistente está pausado en ese chat.
+- **Una persona tiene el chat:** está asignado, alguien respondió desde el panel o desde el teléfono, o el asistente está pausado en ese chat. Cuenta lo escrito desde que el chat se abrió o reabrió; un mensaje que WhatsApp entrega tarde, con una hora anterior, no mueve esa apertura hacia atrás.
 - **Ya traspasó el chat** y nadie lo ha resuelto.
 - **Pasaron más de 24 horas** desde el último mensaje del cliente (Meta no permite texto libre fuera de esa ventana).
 - **Se alcanzó el límite diario total.** En ese caso no traspasa: el equipo ve el aviso en el panel.

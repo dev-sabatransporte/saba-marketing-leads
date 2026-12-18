@@ -218,6 +218,32 @@ describe('ProcesarWebhookEventoUseCase (contra Postgres)', () => {
     });
   });
 
+  it('a late message does not move back when an open conversation was opened', async () => {
+    await process().execute(
+      await saveEvent(
+        'messages',
+        textMessage('wamid.first', T0 + 600, { from: '584140000001' })
+      )
+    );
+    // New: aligned to its first message, not to the database's clock.
+    const [opened] = await db().select().from(whatsappConversations);
+    expect(opened?.openedAt).toEqual(new Date((T0 + 600) * 1000));
+
+    // Sent from the phone long ago, delivered by WhatsApp only now.
+    await process().execute(
+      await saveEvent(
+        'messages',
+        textMessage('wamid.late', T0, { from: '584140000001' })
+      )
+    );
+
+    const [conversation] = await db().select().from(whatsappConversations);
+    expect(conversation).toMatchObject({
+      status: 'open',
+      openedAt: new Date((T0 + 600) * 1000),
+    });
+  });
+
   it('advances the status of an outbound message without going backwards', async () => {
     await process().execute(
       await saveEvent(
