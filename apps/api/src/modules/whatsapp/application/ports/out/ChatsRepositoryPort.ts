@@ -1,4 +1,8 @@
-import type { ChatMessage, ConversationSummary } from '../../../domain/Chats';
+import type {
+  ChatMessage,
+  ConversationCounts,
+  ConversationSummary,
+} from '../../../domain/Chats';
 
 /** Who writes: a person from the panel, or the assistant (no person behind it). */
 export type OutboundSender =
@@ -15,6 +19,8 @@ export type NewOutboundMessage = OutboundSender & {
 
 export interface ChatsRepositoryPort {
   listConversations(limit: number): Promise<ConversationSummary[]>;
+  /** Over every conversation, not just the ones the list returns. */
+  countConversations(): Promise<ConversationCounts>;
   getConversation(id: string): Promise<ConversationSummary | null>;
   /** The most recent ones, returned in chronological order. */
   listMessages(conversationId: string, limit: number): Promise<ChatMessage[]>;

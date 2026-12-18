@@ -15,12 +15,14 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   assistantSwitchSchema,
   chatSabaCustomersResponseSchema,
+  conversationCountsResponseSchema,
   conversationsResponseSchema,
   emptyResponseSchema,
   messageResponseSchema,
   messagesResponseSchema,
   sendMessageSchema,
   type TChatSabaCustomersResponse,
+  type TConversationCountsResponse,
   type TConversationsResponse,
   type TEmptyResponse,
   type TMessageResponse,
@@ -38,6 +40,7 @@ import type { AuthenticatedUser } from '../../../auth/domain/AuthSession';
 import { InvalidSessionException } from '../../../auth/domain/exceptions/InvalidSessionException';
 import { CurrentUser } from '../../../auth/infrastructure/web/CurrentUser';
 import type { ConversationActionsPort } from '../../application/ports/in/ConversationActionsPort';
+import type { CountConversationsPort } from '../../application/ports/in/CountConversationsPort';
 import type { GetSabaCustomerPort } from '../../application/ports/in/GetSabaCustomerPort';
 import type { ListConversationsPort } from '../../application/ports/in/ListConversationsPort';
 import type { ListMessagesPort } from '../../application/ports/in/ListMessagesPort';
@@ -47,6 +50,7 @@ import type { SendTypingIndicatorPort } from '../../application/ports/in/SendTyp
 import { WHATSAPP_TOKENS } from '../../tokens';
 import {
   toChatSabaCustomersResponse,
+  toConversationCountsResponse,
   toConversationsResponse,
   toMessageResponse,
   toMessagesResponse,
@@ -64,6 +68,8 @@ export class ChatsController {
   constructor(
     @Inject(WHATSAPP_TOKENS.ListConversations)
     private readonly listConversations: ListConversationsPort,
+    @Inject(WHATSAPP_TOKENS.CountConversations)
+    private readonly countConversations: CountConversationsPort,
     @Inject(WHATSAPP_TOKENS.ListMessages)
     private readonly listMessages: ListMessagesPort,
     @Inject(WHATSAPP_TOKENS.ReplyToConversation)
@@ -85,6 +91,19 @@ export class ChatsController {
   @ZodApiResponse(HttpStatus.OK, conversationsResponseSchema)
   async list(): Promise<TConversationsResponse> {
     return toConversationsResponse(await this.listConversations.execute());
+  }
+
+  @Get('counts')
+  @ApiOperation({
+    summary: 'Conversaciones abiertas y las que necesitan asesor',
+    description:
+      'Para la tarjeta de Mercadeo en Inicio: cuenta todas, con los mismos criterios que marcan la bandeja.',
+  })
+  @ZodApiResponse(HttpStatus.OK, conversationCountsResponseSchema)
+  async counts(): Promise<TConversationCountsResponse> {
+    return toConversationCountsResponse(
+      await this.countConversations.execute()
+    );
   }
 
   @Get(':id/messages')

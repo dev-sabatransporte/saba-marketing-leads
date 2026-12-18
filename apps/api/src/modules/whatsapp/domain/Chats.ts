@@ -24,6 +24,12 @@ export interface ConversationSummary {
   openedAt: Date;
 }
 
+export interface ConversationCounts {
+  open: number;
+  /** Handed to a person by the assistant: the inbox marks them "Necesita asesor". */
+  needsAgent: number;
+}
+
 export interface ChatMessage {
   id: string;
   direction: 'inbound' | 'outbound';

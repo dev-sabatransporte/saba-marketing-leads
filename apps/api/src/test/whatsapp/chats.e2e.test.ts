@@ -214,6 +214,44 @@ describe('WhatsApp chats (API)', () => {
     ]);
   });
 
+  it('counts the open chats and those needing an agent, as the inbox marks them', async () => {
+    await createChat({ waId: '584140000001', lastInboundAt: ONE_HOUR_AGO });
+    const handedOver = await createChat({
+      waId: '584140000002',
+      lastInboundAt: ONE_HOUR_AGO,
+    });
+    const resolved = await createChat({
+      waId: '584140000003',
+      lastInboundAt: TWO_DAYS_AGO,
+    });
+    await getTestDb()
+      .update(whatsappConversations)
+      .set({ handoffRequestedAt: ONE_HOUR_AGO, handoffReason: 'pricing' })
+      .where(eq(whatsappConversations.id, handedOver));
+    await getTestDb()
+      .update(whatsappConversations)
+      .set({ status: 'resolved' })
+      .where(eq(whatsappConversations.id, resolved));
+
+    const res = await request(app.getHttpServer()).get(
+      '/whatsapp/conversations/counts'
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      success: true,
+      data: { open: 2, needsAgent: 1 },
+    });
+  });
+
+  it('counts zero without chats', async () => {
+    const res = await request(app.getHttpServer()).get(
+      '/whatsapp/conversations/counts'
+    );
+
+    expect(res.body.data).toEqual({ open: 0, needsAgent: 0 });
+  });
+
   it('returns the messages in chronological order and 404 if the conversation does not exist', async () => {
     const id = await createChat({ lastInboundAt: ONE_HOUR_AGO });
     await getTestDb()
