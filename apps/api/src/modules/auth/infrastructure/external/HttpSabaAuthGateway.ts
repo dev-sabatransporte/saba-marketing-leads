@@ -150,7 +150,7 @@ function toSession(session: z.infer<typeof sessionSchema>): AuthSession {
   };
 }
 
-/** Same statuses as Saba's `loginAdmin`, plus 403 for `no_marketing_access`. */
+/** Same statuses as Saba's `loginAdmin`, plus 403 when the account has neither section access (Cobranza nor Mercadeo). */
 async function loginRejection(response: Response): Promise<Error> {
   switch (response.status) {
     case 400:
