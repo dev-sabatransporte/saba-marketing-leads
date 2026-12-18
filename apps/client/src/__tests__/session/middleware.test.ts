@@ -21,11 +21,11 @@ function refreshResponds(ok: boolean): void {
 
 describe('middleware', () => {
   it('sends to the login without a session, remembering where it was going', async () => {
-    const response = await middleware(panelRequest('/chats?id=1'));
+    const response = await middleware(panelRequest('/marketing/chats?id=1'));
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3002/login?next=%2Fchats%3Fid%3D1'
+      'http://localhost:3002/login?next=%2Fmarketing%2Fchats%3Fid%3D1'
     );
   });
 
@@ -58,10 +58,10 @@ describe('middleware', () => {
     refreshResponds(false);
 
     const response = await middleware(
-      panelRequest('/leads', { cookies: { saba_refresh: 'refresh-viejo' } })
+      panelRequest('/marketing/leads', { cookies: { saba_refresh: 'refresh-viejo' } })
     );
 
-    expect(response.headers.get('location')).toContain('/login?next=%2Fleads');
+    expect(response.headers.get('location')).toContain('/login?next=%2Fmarketing%2Fleads');
     expect(setCookies(response).get('saba_refresh')).toMatch(
       /Expires=Thu, 01 Jan 1970/
     );
