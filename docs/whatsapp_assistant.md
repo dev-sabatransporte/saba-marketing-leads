@@ -75,11 +75,26 @@ El módulo `whatsapp` envía botones (hasta 3, título de hasta 20 caracteres, t
 El cliente puede **tocar** un botón o una fila de lista. El webhook guarda el **id** de la opción tocada (`whatsapp_messages.reply_id`) además de su título (`body`), y el asistente lo reconoce por ese id, sin pasar por el modelo cuando no hace falta:
 
 - **"Hablar con asesor"**: traspaso inmediato con el motivo "el cliente lo pide" (`customer_requested`) y el aviso de traspaso general, sin llamar al modelo. Basta con que uno de los mensajes del grupo sea ese toque.
-- **"Productos"** y **"Sedes y horarios"**: por ahora le llegan al modelo como texto (el título de la opción), igual que si el cliente lo hubiera escrito.
-- **Escribir el título** de un botón de la bienvenida tal cual ("hablar con asesor", sin importar mayúsculas, tildes ni espacios de más) cuenta como tocarlo: WhatsApp Web a veces muestra los botones sin dejar tocarlos. Una frase distinta ("quiero hablar con un asesor") la decide el modelo.
+- **"Sedes y horarios"**: abre el recorrido de sedes (ver abajo), sin llamar al modelo.
+- **"Productos"**: por ahora le llega al modelo como texto (el título de la opción), igual que si el cliente lo hubiera escrito.
+- **Escribir el título** de un botón de la bienvenida tal cual ("hablar con asesor", "sedes y horarios", sin importar mayúsculas, tildes ni espacios de más) cuenta como tocarlo: WhatsApp Web a veces muestra los botones sin dejar tocarlos. Una frase distinta ("quiero hablar con un asesor") la decide el modelo.
 - Un toque **no** se traspasa como "No es texto".
 - Un toque es un mensaje más: espera a que el cliente termine de escribir, le aplican los límites diarios y el silencio cuando una persona tiene el chat, y sus respuestas cuentan en el resumen semanal.
 - **En el panel** se ve como "👆 Hablar con asesor", también en la vista previa de la lista de chats.
+
+### Recorrido de sedes
+
+Tocar o escribir **"Sedes y horarios"** responde, sin llamar al modelo, con la lista de sedes activas de Saba (`apps/api/src/modules/assistant/domain/storesTour.ts`):
+
+- **Lista**: "Elige una sede para ver su dirección y horario 👇", con el botón **"Ver sedes"**. Una fila por sede, con su nombre y su dirección debajo (el código corta el nombre a 24 caracteres y la dirección a 72, con "…": pasados esos límites WhatsApp rechaza la lista entera).
+- **Al elegir una sede**: su nombre, "Dirección: …", "Horario: …" y la línea "📍 Sede: enlace" del mapa, que agrega el código como en las respuestas del modelo. Si Saba no tiene el horario cargado dice "todavía no tengo el horario de esta sede" (igual con la dirección): nunca uno inventado. Sin enlace de mapa, no hay línea 📍.
+- **Lista vieja**: la fila guarda el nombre de la sede, no su posición, así que un toque en una lista de hace días responde con los datos de hoy. Si esa sede ya no está entre las activas, vuelve a salir la lista.
+- **Quién decide**: el **último** mensaje del grupo. Si el cliente toca "Sedes y horarios" y después escribe una pregunta, responde el modelo.
+- **Emoji**: junto a la presentación, la lista va sin 👇 y el detalle sin 📍 ("Sede: enlace").
+- **Más de 10 sedes** (el límite de una lista de WhatsApp): la lista va por páginas de 9 sedes, y la última fila, **"Ver más sedes"** ("Quedan N sedes"), abre la siguiente sin llamar al modelo. Si las sedes cambiaron y esa página ya no existe, vuelve a la primera.
+- **Si WhatsApp rechaza la lista**: sale el mismo texto con todas las sedes escritas, una por línea con "• ", y "Escríbeme el nombre de la sede que te interesa."; lo que escriba lo responde el modelo.
+- **Sin sedes** (Saba nunca respondió o no hay activas): traspaso con "Dato no encontrado".
+- En "¿Por qué?" la lista sale como "Texto fijo: Lista de sedes"; el detalle de una sede, como respuesta sin búsquedas.
 
 ### Botón "Hablar con asesor"
 
