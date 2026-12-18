@@ -28,6 +28,7 @@ import {
   handoffNoticeFor,
   mentionsAnAmount,
 } from '../../domain/handoff';
+import type { Store } from '../../domain/instructions';
 import { buildInstructions } from '../../domain/instructions';
 import { withMapLinks } from '../../domain/mapLinks';
 import {
@@ -38,6 +39,13 @@ import {
   contactWindowStart,
   startOfVenezuelanDay,
 } from '../../domain/replyLimits';
+import {
+  type StoresPick,
+  storeDetail,
+  storesList,
+  storesListAsText,
+  storesPick,
+} from '../../domain/storesTour';
 import {
   chosenWelcomeOption,
   isOnlyGreeting,
@@ -58,7 +66,7 @@ import type { AssistantRunsRepositoryPort } from '../ports/out/AssistantRunsRepo
 import type { AssistantSettingsRepositoryPort } from '../ports/out/AssistantSettingsRepositoryPort';
 import type {
   ChatChannelPort,
-  InteractiveButton,
+  InteractiveMessage,
 } from '../ports/out/ChatChannelPort';
 import type { ClockPort } from '../ports/out/ClockPort';
 import type { ProductCatalogPort } from '../ports/out/ProductCatalogPort';
@@ -105,9 +113,9 @@ type Message =
   | { text: string; fixedText: null }
   | { fixedText: FixedTextChoice };
 
-/** Buttons that go with a message, and its wording should WhatsApp reject them. */
-interface Buttons {
-  buttons: readonly InteractiveButton[];
+/** Buttons or a list that go with a message's words, and its wording should WhatsApp reject them. */
+interface ReplyOptions {
+  withText: (text: string) => InteractiveMessage;
   asText: (text: string) => string;
 }
 
@@ -118,10 +126,21 @@ interface Sent {
   detail: string | null;
 }
 
-function welcomeButtons(advisorButton: boolean): Buttons {
+function welcomeButtons(advisorButton: boolean): ReplyOptions {
   return {
-    buttons: welcomeOptions(advisorButton),
+    withText: (text) => ({
+      kind: 'buttons',
+      body: text,
+      buttons: welcomeOptions(advisorButton),
+    }),
     asText: (text) => welcomeAsText(text, advisorButton),
+  };
+}
+
+function storesOptions(stores: Store[], page: number): ReplyOptions {
+  return {
+    withText: (text) => storesList(text, stores, page),
+    asText: (text) => storesListAsText(text, stores),
   };
 }
 
@@ -291,6 +310,18 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       });
     }
 
+    // "Sedes y horarios" and its list need no model: the stores are at hand.
+    // The latest message decides, as it would for the model.
+    const lastMessage = batch.at(-1);
+    const knownStores = stores ?? [];
+    const tourPick = lastMessage ? storesPick(lastMessage, knownStores) : null;
+    if (
+      tourPick ||
+      (lastMessage && chosenWelcomeOption(lastMessage) === 'welcome_stores')
+    ) {
+      return this.storesTour(outbox, knownStores, tourPick);
+    }
+
     const decision = await this.decide(
       buildInstructions(stores, { simpleReplies }),
       turns,
@@ -367,8 +398,41 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
   }
 
   /**
+   * The store the customer picked, as Saba has it now; otherwise (the
+   * button, "Ver más sedes", or a row whose store is gone) the list of
+   * stores, on the page asked for. With none to show, a person has to give
+   * the data.
+   */
+  private async storesTour(
+    outbox: Outbox,
+    stores: Store[],
+    pick: StoresPick | null
+  ): Promise<TurnResult> {
+    const unbilled = { model: null, usage: null };
+    if (pick?.kind === 'store' && pick.store) {
+      return this.answer(
+        outbox,
+        { text: storeDetail(pick.store), fixedText: null },
+        { reason: null, errorDetail: null, ...unbilled }
+      );
+    }
+    if (!stores.length) {
+      return this.handOver(outbox, 'data_not_found', {
+        errorDetail: 'no hay sedes para mostrar',
+        ...unbilled,
+      });
+    }
+    return this.answer(
+      outbox,
+      { fixedText: await outbox.pick('stores_list') },
+      { reason: null, errorDetail: null, ...unbilled },
+      storesOptions(stores, pick?.kind === 'page' ? pick.page : 1)
+    );
+  }
+
+  /**
    * Sends the reply; if WhatsApp rejects it, someone has to pick the chat up.
-   * With buttons, a rejection first retries as plain text.
+   * With buttons or a list, a rejection first retries as plain text.
    */
   private async answer(
     outbox: Outbox,
@@ -377,13 +441,13 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       RunFields,
       'reason' | 'errorDetail' | 'model' | 'usage' | 'decidedBy'
     >,
-    buttons?: Buttons
+    options?: ReplyOptions
   ): Promise<TurnResult> {
     const { conversationId, run, say } = outbox;
     const text = say(message);
     let sent: Sent;
     try {
-      sent = await this.send(conversationId, text, buttons);
+      sent = await this.send(conversationId, text, options);
     } catch (error: unknown) {
       return this.handOver(outbox, 'error', {
         errorDetail: `send_failed: ${describe(error)}`,
@@ -409,22 +473,22 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
   private async send(
     conversationId: string,
     text: string,
-    buttons?: Buttons
+    options?: ReplyOptions
   ): Promise<Sent> {
-    if (!buttons) {
+    if (!options) {
       const { id } = await this.channel.sendAsAssistant(conversationId, text);
       return { id, fellBackToText: false, detail: null };
     }
     const result = await this.channel.sendInteractiveAsAssistant(
       conversationId,
-      { kind: 'buttons', body: text, buttons: buttons.buttons }
+      options.withText(text)
     );
     if (result.status === 'sent') {
       return { id: result.id, fellBackToText: false, detail: null };
     }
     const { id } = await this.channel.sendAsAssistant(
       conversationId,
-      buttons.asText(text)
+      options.asText(text)
     );
     return {
       id,
