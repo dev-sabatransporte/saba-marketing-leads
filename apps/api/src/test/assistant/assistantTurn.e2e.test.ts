@@ -917,6 +917,264 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     });
   });
 
+  describe('the stores tour', () => {
+    const LIST_BODY = variantsOf('stores_list')[0] ?? '';
+    const LA_GUAIRA: Store = {
+      name: 'La Guaira',
+      address: 'Calle Real',
+      mapUrl: null,
+      publicHours: null,
+    };
+
+    /** The customer taps a row of a list the assistant sent. */
+    const rowTap = (id: string, title: string, wamid: string, seconds = 120) =>
+      customerMessage(wamid, {
+        type: 'interactive',
+        interactive: { type: 'list_reply', list_reply: { id, title } },
+        timestamp: String(CUSTOMER_SENT_AT + seconds),
+      });
+
+    async function waitForRuns(count: number) {
+      return vi.waitFor(async () => {
+        const runs = await getTestDb()
+          .select()
+          .from(assistantRuns)
+          .orderBy(assistantRuns.createdAt);
+        if (runs.length < count) throw new Error('faltan turnos');
+        return runs;
+      });
+    }
+
+    /** The list went out, the first reply of the chat, and the store's row was tapped. */
+    async function pickFromTheList(store: Store): Promise<void> {
+      await turnOn();
+      await receive(tapMessage('welcome_stores', 'Sedes y horarios'));
+      await waitForRuns(1);
+      await receive(rowTap(`store:${store.name}`, store.name, 'wamid.ROW'));
+    }
+
+    beforeEach(() => {
+      currentStores.mockResolvedValue({
+        stores: [CATIA, LA_GUAIRA],
+        misconfigured: false,
+      });
+    });
+
+    it('answers "Sedes y horarios" with the list of stores, without the model', async () => {
+      await turnOn();
+
+      await receive(tapMessage('welcome_stores', 'Sedes y horarios'));
+      const run = await waitForRun();
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(LIST_BODY).toBe(
+        'Elige una sede para ver su dirección y horario 👇'
+      );
+      expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+        kind: 'list',
+        // With the 🤖 the 👇 goes: one emoji per message.
+        body: first('Elige una sede para ver su dirección y horario'),
+        button: 'Ver sedes',
+        sections: [
+          {
+            rows: [
+              { id: 'store:Catia', title: 'Catia', description: 'Av. Sucre' },
+              {
+                id: 'store:La Guaira',
+                title: 'La Guaira',
+                description: 'Calle Real',
+              },
+            ],
+          },
+        ],
+      });
+      expect(run).toMatchObject({
+        outcome: 'answered',
+        fixedText: 'stores_list',
+        fixedTextVariant: 1,
+        fellBackToText: false,
+      });
+      const [sent] = await getTestDb()
+        .select()
+        .from(whatsappMessages)
+        .where(eq(whatsappMessages.source, 'assistant'));
+      expect(sent).toMatchObject({
+        type: 'interactive',
+        options: ['Catia', 'La Guaira'],
+      });
+    });
+
+    it('takes "sedes y horarios" written as is like the tap', async () => {
+      await turnOn();
+
+      await receive(textMessage('Sedes y Horarios'));
+      await waitForRun();
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(sendInteractive).toHaveBeenCalledTimes(1);
+      expect(sendInteractive.mock.calls[0]?.[1]).toMatchObject({
+        kind: 'list',
+        button: 'Ver sedes',
+      });
+    });
+
+    it('answers a row with the name, address, hours and map of the store', async () => {
+      await pickFromTheList(CATIA);
+      const [, run] = await waitForRuns(2);
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(sendText).toHaveBeenLastCalledWith(
+        '584140000001',
+        'Catia\nDirección: Av. Sucre\nHorario: Lunes a viernes 8:00 a. m. a 5:00 p. m.\n\n📍 Catia: https://maps.app.goo.gl/x'
+      );
+      expect(run).toMatchObject({ outcome: 'answered', fixedText: null });
+      const [tap] = await getTestDb()
+        .select()
+        .from(whatsappMessages)
+        .where(eq(whatsappMessages.wamid, 'wamid.ROW'));
+      expect(tap).toMatchObject({ body: 'Catia', replyId: 'store:Catia' });
+    });
+
+    it('says a store has no hours instead of making them up', async () => {
+      await pickFromTheList(LA_GUAIRA);
+      await waitForRuns(2);
+
+      expect(sendText).toHaveBeenLastCalledWith(
+        '584140000001',
+        'La Guaira\nDirección: Calle Real\nHorario: todavía no tengo el horario de esta sede.'
+      );
+    });
+
+    it('answers a row of an old list with the store as it is now', async () => {
+      await turnOn();
+      await receive(tapMessage('welcome_stores', 'Sedes y horarios'));
+      await waitForRuns(1);
+      currentStores.mockResolvedValue({
+        stores: [{ ...CATIA, publicHours: 'Todos los días 9:00 a. m.' }],
+        misconfigured: false,
+      });
+
+      await receive(rowTap('store:Catia', 'Catia', 'wamid.ROW'));
+      await waitForRuns(2);
+
+      expect(sendText).toHaveBeenLastCalledWith(
+        '584140000001',
+        expect.stringContaining('Horario: Todos los días 9:00 a. m.')
+      );
+    });
+
+    it('sends the list again when the tapped store is gone', async () => {
+      await turnOn();
+      await receive(tapMessage('welcome_stores', 'Sedes y horarios'));
+      await waitForRuns(1);
+      currentStores.mockResolvedValue({
+        stores: [CATIA],
+        misconfigured: false,
+      });
+
+      await receive(rowTap('store:La Guaira', 'La Guaira', 'wamid.ROW'));
+      const [, run] = await waitForRuns(2);
+
+      expect(sendInteractive).toHaveBeenCalledTimes(2);
+      expect(sendInteractive.mock.calls[1]?.[1]).toMatchObject({
+        kind: 'list',
+        body: LIST_BODY,
+        sections: [{ rows: [{ id: 'store:Catia' }] }],
+      });
+      expect(run).toMatchObject({ fixedText: 'stores_list' });
+      expect(await conversation()).toMatchObject({ handoffReason: null });
+    });
+
+    it('carries the introduction on the first reply of the chat, without the 📍', async () => {
+      await turnOn();
+
+      await receive(rowTap('store:Catia', 'Catia', 'wamid.ROW', 0));
+      await waitForRun();
+
+      expect(sendText).toHaveBeenCalledWith(
+        '584140000001',
+        first(
+          'Catia\nDirección: Av. Sucre\nHorario: Lunes a viernes 8:00 a. m. a 5:00 p. m.\n\nCatia: https://maps.app.goo.gl/x'
+        )
+      );
+    });
+
+    it('writes the stores out when WhatsApp rejects the list', async () => {
+      await turnOn();
+      sendInteractive.mockRejectedValueOnce(
+        new MetaSendError(131009, 'Parameter value is not valid')
+      );
+
+      await receive(tapMessage('welcome_stores', 'Sedes y horarios'));
+      const run = await waitForRun();
+
+      expect(sendText).toHaveBeenCalledWith(
+        '584140000001',
+        first(
+          'Elige una sede para ver su dirección y horario\n\n• Catia\n• La Guaira\n\nEscríbeme el nombre de la sede que te interesa.'
+        )
+      );
+      expect(run).toMatchObject({
+        outcome: 'answered',
+        fixedText: 'stores_list',
+        fellBackToText: true,
+      });
+    });
+
+    it('pages through more stores than a list holds with "Ver más sedes"', async () => {
+      await turnOn();
+      const stores = Array.from({ length: 11 }, (_, i) => ({
+        ...LA_GUAIRA,
+        name: `Sede ${i + 1}`,
+      }));
+      currentStores.mockResolvedValue({ stores, misconfigured: false });
+
+      await receive(tapMessage('welcome_stores', 'Sedes y horarios'));
+      await waitForRuns(1);
+      const rowIds = (call: number) =>
+        (
+          sendInteractive.mock.calls[call]?.[1] as Extract<
+            InteractiveMessage,
+            { kind: 'list' }
+          >
+        ).sections[0]?.rows.map(({ id }) => id);
+
+      expect(rowIds(0)).toHaveLength(10);
+      expect(rowIds(0)?.at(-1)).toBe('stores_page:2');
+
+      await receive(rowTap('stores_page:2', 'Ver más sedes', 'wamid.MORE'));
+      const [, run] = await waitForRuns(2);
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(rowIds(1)).toEqual(['store:Sede 10', 'store:Sede 11']);
+      expect(run).toMatchObject({ fixedText: 'stores_list' });
+    });
+
+    it('hands over with data_not_found when there are no stores to show', async () => {
+      await turnOn();
+      currentStores.mockResolvedValue({ stores: null, misconfigured: false });
+
+      await receive(tapMessage('welcome_stores', 'Sedes y horarios'));
+
+      await expectHandoff('data_not_found');
+      expect(reply).not.toHaveBeenCalled();
+    });
+
+    it('stays silent on a row while a person has the chat', async () => {
+      const id = await chatStarted();
+      await getTestDb()
+        .update(whatsappConversations)
+        .set({ assignedTo: '11111111-1111-1111-1111-111111111111' })
+        .where(eq(whatsappConversations.id, id));
+
+      await receive(rowTap('store:Catia', 'Catia', 'wamid.ROW'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(sendText).not.toHaveBeenCalled();
+      expect(sendInteractive).not.toHaveBeenCalled();
+    });
+  });
+
   it('stays silent after handing over, even if the customer keeps writing', async () => {
     await turnOn();
     reply.mockResolvedValue({

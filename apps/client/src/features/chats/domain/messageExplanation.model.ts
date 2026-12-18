@@ -52,6 +52,7 @@ const FIXED_TEXT_LABELS: Record<FixedText, string> = {
   handoff_notice: 'Aviso de traspaso',
   out_of_stock_notice: 'Aviso de traspaso por falta de stock',
   welcome: 'Bienvenida',
+  stores_list: 'Lista de sedes',
 };
 
 /** "Texto fijo: Cierre, versión 2 de 3"; without the count if it has one version. */
