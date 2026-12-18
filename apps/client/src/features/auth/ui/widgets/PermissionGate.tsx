@@ -7,20 +7,26 @@ import { useSessionUser } from '../../application/queries/useSessionUser.query';
 
 /**
  * Renders `children` only to whoever has `permission`, so a screen without
- * access does not even ask the API (which would reject it anyway).
+ * access does not even ask the API (which would reject it anyway). Without it
+ * shows `fallback`; by default, a notice that access is missing.
  */
 export function PermissionGate({
   permission,
   children,
+  fallback = <NoAccessNotice />,
 }: {
   permission: TPermission;
   children: React.ReactNode;
+  fallback?: React.ReactNode;
 }): React.JSX.Element | null {
   const user = useSessionUser();
 
   if (!user.data) return null;
   if (user.data.permissions.includes(permission)) return <>{children}</>;
+  return <>{fallback}</>;
+}
 
+function NoAccessNotice(): React.JSX.Element {
   return (
     <div className="px-5 py-12 text-center text-muted-foreground">
       <LockKeyhole aria-hidden="true" className="mx-auto mb-2.5 size-10" />
