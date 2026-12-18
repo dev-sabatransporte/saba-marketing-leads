@@ -10,12 +10,19 @@ export type TStaffRole = z.infer<typeof staffRoleSchema>;
 /**
  * Panel permissions, `<resource>:<action>`. Saba grants them and the API
  * enforces them; the client only uses them to render. Saba derives them from
- * its Accesos catalog (per role or per person, a person's deny wins), staff only:
- * - `marketing:access`: key `marketing_leads.panel.access`.
+ * its Accesos catalog (per role or per person, a person's deny wins), staff only.
+ * Either section access lets the person into the panel:
+ * - `collections:access`: key `marketing_leads.collections.access` (Cobranza).
+ * - `marketing:access`: key `marketing_leads.panel.access` (Mercadeo: chats,
+ *   leads and the assistant).
  * - `assistant:manage`: key `marketing_leads.assistant.manage`, only on top of
- *   panel access; turns the WhatsApp assistant on or off.
+ *   Mercadeo access; turns the WhatsApp assistant on or off.
  */
-export const PERMISSIONS = ['marketing:access', 'assistant:manage'] as const;
+export const PERMISSIONS = [
+  'collections:access',
+  'marketing:access',
+  'assistant:manage',
+] as const;
 export const permissionSchema = z.enum(PERMISSIONS);
 export type TPermission = z.infer<typeof permissionSchema>;
 

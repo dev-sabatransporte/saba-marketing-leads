@@ -119,6 +119,19 @@ describe('HttpSabaAuthGateway', () => {
     expect(user.permissions).toEqual(['marketing:access', 'assistant:manage']);
   });
 
+  it('keeps collections:access, even as the only permission', async () => {
+    stubFetch(
+      reply(200, {
+        ok: true,
+        user: { ...SABA_USER, permissions: ['collections:access', 'future:x'] },
+      })
+    );
+
+    const user = await gateway.findSessionUser('access');
+
+    expect(user.permissions).toEqual(['collections:access']);
+  });
+
   it('tells an expired session apart from a wrong service key', async () => {
     stubFetch(reply(401, { ok: false }));
     await expect(gateway.findSessionUser('t')).rejects.toThrow(
