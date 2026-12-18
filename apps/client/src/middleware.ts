@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { legacyRouteTarget } from '@/lib/legacyRoutes';
 import { loginPathFor } from '@/lib/session/safeNextPath';
 import {
   clearSessionCookies,
@@ -25,6 +26,16 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const access = request.cookies.get(SESSION_COOKIES.access)?.value;
   const refresh = request.cookies.get(SESSION_COOKIES.refresh)?.value;
+
+  // Before the session check: a saved old link without a session still lands
+  // on the login with the new route as `next`.
+  const legacyTarget = legacyRouteTarget(pathname);
+  if (legacyTarget) {
+    // Temporary on purpose: browsers cache a permanent one for good.
+    return NextResponse.redirect(
+      new URL(`${legacyTarget}${search}`, request.url)
+    );
+  }
 
   if (pathname === LOGIN_PATH) {
     return access || refresh
