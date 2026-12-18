@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { SabaCustomersModule } from '../sabaCustomers/module';
 import { SABA_CUSTOMERS_TOKENS } from '../sabaCustomers/tokens';
 import { ConversationActionsUseCase } from './application/use-cases/ConversationActionsUseCase';
+import { CountConversationsUseCase } from './application/use-cases/CountConversationsUseCase';
 import { GetMediaUseCase } from './application/use-cases/GetMediaUseCase';
 import { GetSabaCustomerUseCase } from './application/use-cases/GetSabaCustomerUseCase';
 import { ListConversationsUseCase } from './application/use-cases/ListConversationsUseCase';
@@ -102,6 +103,11 @@ import { WHATSAPP_TOKENS } from './tokens';
     {
       provide: WHATSAPP_TOKENS.ListConversations,
       useExisting: ListConversationsUseCase,
+    },
+    CountConversationsUseCase,
+    {
+      provide: WHATSAPP_TOKENS.CountConversations,
+      useExisting: CountConversationsUseCase,
     },
     ListMessagesUseCase,
     {

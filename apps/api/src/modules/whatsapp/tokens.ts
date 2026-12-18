@@ -15,6 +15,7 @@ export const WHATSAPP_TOKENS = {
   WhatsAppCloud: Symbol('WhatsAppCloudPort'),
   Clock: Symbol('ClockPort'),
   ListConversations: Symbol('ListConversationsPort'),
+  CountConversations: Symbol('CountConversationsPort'),
   ListMessages: Symbol('ListMessagesPort'),
   ReplyToConversation: Symbol('ReplyToConversationPort'),
   MarkAsRead: Symbol('MarkAsReadPort'),

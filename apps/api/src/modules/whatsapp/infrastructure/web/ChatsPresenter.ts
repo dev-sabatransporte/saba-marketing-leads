@@ -1,6 +1,7 @@
 import type {
   TChatMessage,
   TChatSabaCustomersResponse,
+  TConversationCountsResponse,
   TConversationSummary,
   TConversationsResponse,
   TMessageResponse,
@@ -9,6 +10,7 @@ import type {
 import type { ChatSabaCustomers } from '../../application/ports/in/GetSabaCustomerPort';
 import {
   type ChatMessage,
+  type ConversationCounts,
   type ConversationSummary,
   windowExpiresAt,
 } from '../../domain/Chats';
@@ -54,6 +56,12 @@ export function toConversationsResponse(
   conversations: ConversationSummary[]
 ): TConversationsResponse {
   return { success: true, data: conversations.map(toConversation) };
+}
+
+export function toConversationCountsResponse(
+  counts: ConversationCounts
+): TConversationCountsResponse {
+  return { success: true, data: counts };
 }
 
 export function toMessagesResponse(messages: ChatMessage[]): TMessagesResponse {

@@ -1,5 +1,6 @@
 import type {
   TChatMessage,
+  TConversationCounts,
   TConversationSummary,
   TSabaCustomer,
 } from '@repo/schemas';
@@ -99,7 +100,15 @@ export const sabaCustomerFixture: TSabaCustomer = {
   ],
 };
 
+export const conversationCountsFixture: TConversationCounts = {
+  open: 12,
+  needsAgent: 3,
+};
+
 export const chatsHandlers = [
+  http.get(`${base}/counts`, () =>
+    HttpResponse.json({ success: true, data: conversationCountsFixture })
+  ),
   http.get(`${BACKEND_URL}/v1/assistant/daily-limit`, () =>
     HttpResponse.json({ success: true, data: { reached: false } })
   ),

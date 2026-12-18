@@ -23,7 +23,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const refresh = request.cookies.get(SESSION_COOKIES.refresh)?.value;
   const token =
     access ??
-    (refresh ? (await refreshSession(request, refresh))?.accessToken : null);
+    (refresh
+      ? (await refreshSession(request, refresh).catch(() => null))?.accessToken
+      : null);
 
   if (token) {
     // If the API does not respond, the local session is closed anyway: the user

@@ -110,6 +110,22 @@ describe('POST /api/session/logout', () => {
       /Expires=Thu, 01 Jan 1970/
     );
   });
+
+  it('closes the local session even if the API is down', async () => {
+    server.use(http.post(`${API}/v1/auth/refresh`, () => HttpResponse.error()));
+
+    const response = await logout(
+      panelRequest('/api/session/logout', {
+        method: 'POST',
+        cookies: { saba_refresh: 'refresh-1' },
+      })
+    );
+
+    expect(response.status).toBe(204);
+    expect(setCookies(response).get('saba_refresh')).toMatch(
+      /Expires=Thu, 01 Jan 1970/
+    );
+  });
 });
 
 describe('/api/backend/*', () => {

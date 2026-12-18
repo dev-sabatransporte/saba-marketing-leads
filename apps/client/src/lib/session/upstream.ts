@@ -38,7 +38,11 @@ export function forwardedHeaders(
   return headers;
 }
 
-/** `null` if the refresh token is no longer valid; the session must be treated as closed. */
+/**
+ * `null` if the refresh token is no longer valid; the session must be treated
+ * as closed. Throws if the API does not answer: that says nothing about the
+ * session.
+ */
 export async function refreshSession(
   request: NextRequest,
   refreshToken: string

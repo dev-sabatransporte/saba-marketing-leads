@@ -1,3 +1,4 @@
+import type { TSessionTokens } from '@repo/schemas';
 import { type NextRequest, NextResponse } from 'next/server';
 import { legacyRouteTarget } from '@/lib/legacyRoutes';
 import { loginPathFor } from '@/lib/session/safeNextPath';
@@ -6,7 +7,10 @@ import {
   SESSION_COOKIES,
   writeSessionCookies,
 } from '@/lib/session/sessionCookies';
-import { sessionExpiredResponse } from '@/lib/session/sessionErrors';
+import {
+  apiUnavailableResponse,
+  sessionExpiredResponse,
+} from '@/lib/session/sessionErrors';
 import { refreshSession } from '@/lib/session/upstream';
 
 const LOGIN_PATH = '/login';
@@ -44,7 +48,13 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   }
   if (PUBLIC_PATHS.has(pathname) || access) return NextResponse.next();
 
-  const tokens = refresh ? await refreshSession(request, refresh) : null;
+  const isApiCall = pathname.startsWith('/api/');
+  let tokens: TSessionTokens | null = null;
+  try {
+    tokens = refresh ? await refreshSession(request, refresh) : null;
+  } catch {
+    return apiUnavailableResponse(isApiCall);
+  }
   if (tokens) {
     // The in-flight request also has to carry the new token, not just the next
     // ones: the route handler or the page read it from here.
@@ -55,7 +65,7 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return response;
   }
 
-  if (pathname.startsWith('/api/')) return sessionExpiredResponse();
+  if (isApiCall) return sessionExpiredResponse();
 
   const response = NextResponse.redirect(
     new URL(loginPathFor(`${pathname}${search}`), request.url)

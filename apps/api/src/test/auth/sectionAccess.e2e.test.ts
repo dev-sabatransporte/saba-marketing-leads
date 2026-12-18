@@ -29,6 +29,7 @@ const PANEL_ROUTES: ReadonlyArray<readonly [HttpMethod, string]> = [
   ['get', '/leads'],
   ['post', '/leads'],
   ['get', '/whatsapp/conversations'],
+  ['get', '/whatsapp/conversations/counts'],
   ['get', `/whatsapp/conversations/${ID}/messages`],
   ['post', `/whatsapp/conversations/${ID}/messages`],
   ['post', `/whatsapp/conversations/${ID}/read`],
@@ -129,12 +130,14 @@ describe('Panel access by section (Cobranza or Mercadeo)', () => {
       expect(me.body.data.permissions).toEqual(['marketing:access']);
     });
 
-    it.each(['/leads', '/whatsapp/conversations', '/assistant/daily-limit'])(
-      'GET %s works as before',
-      async (path) => {
-        await requestAs('marketing', 'get', path).expect(200);
-      }
-    );
+    it.each([
+      '/leads',
+      '/whatsapp/conversations',
+      '/whatsapp/conversations/counts',
+      '/assistant/daily-limit',
+    ])('GET %s works as before', async (path) => {
+      await requestAs('marketing', 'get', path).expect(200);
+    });
 
     it('still needs assistant:manage for the assistant settings', async () => {
       const response = await requestAs(

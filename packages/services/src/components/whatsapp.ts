@@ -1,5 +1,6 @@
 import {
   chatSabaCustomersResponseSchema,
+  conversationCountsResponseSchema,
   conversationsResponseSchema,
   emptyResponseSchema,
   messageResponseSchema,
@@ -7,6 +8,7 @@ import {
   type TAssistantSwitch,
   type TChatMessage,
   type TChatSabaCustomers,
+  type TConversationCounts,
   type TConversationSummary,
   type TSendMessage,
 } from '@repo/schemas';
@@ -27,6 +29,17 @@ export class WhatsAppService {
       undefined,
       options,
       conversationsResponseSchema
+    );
+  }
+
+  async countConversations(
+    options?: HttpRequestOptions
+  ): Promise<Safe<TConversationCounts>> {
+    return await this.httpClient.get(
+      `${this.basePath}/counts`,
+      undefined,
+      options,
+      conversationCountsResponseSchema
     );
   }
 

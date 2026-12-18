@@ -42,6 +42,21 @@ export type TConversationsResponse = z.infer<
   typeof conversationsResponseSchema
 >;
 
+/** What Home shows of the inbox, with the same criteria as the list. */
+export const conversationCountsSchema = z.object({
+  open: z.number().int().nonnegative(),
+  /** The assistant handed them to a person: the "Necesita asesor" mark. */
+  needsAgent: z.number().int().nonnegative(),
+});
+export type TConversationCounts = z.infer<typeof conversationCountsSchema>;
+
+export const conversationCountsResponseSchema = buildSafeResponseSchema(
+  conversationCountsSchema
+);
+export type TConversationCountsResponse = z.infer<
+  typeof conversationCountsResponseSchema
+>;
+
 export const chatMessageSchema = z.object({
   id: z.string(),
   direction: z.enum(['inbound', 'outbound']),

@@ -18,7 +18,11 @@ import type {
   ChatsRepositoryPort,
   NewOutboundMessage,
 } from '../../application/ports/out/ChatsRepositoryPort';
-import type { ChatMessage, ConversationSummary } from '../../domain/Chats';
+import type {
+  ChatMessage,
+  ConversationCounts,
+  ConversationSummary,
+} from '../../domain/Chats';
 import {
   whatsappContacts,
   whatsappConversations,
@@ -120,6 +124,17 @@ export class DrizzleChatsRepository implements ChatsRepositoryPort {
       )
       .limit(limit);
     return rows.map(toConversation);
+  }
+
+  async countConversations(): Promise<ConversationCounts> {
+    const conversations = whatsappConversations;
+    const [row] = await this.db
+      .select({
+        open: sql<number>`count(*) filter (where ${conversations.status} = 'open')::int`,
+        needsAgent: sql<number>`count(*) filter (where ${conversations.handoffRequestedAt} is not null)::int`,
+      })
+      .from(conversations);
+    return { open: row?.open ?? 0, needsAgent: row?.needsAgent ?? 0 };
   }
 
   async getConversation(id: string): Promise<ConversationSummary | null> {
