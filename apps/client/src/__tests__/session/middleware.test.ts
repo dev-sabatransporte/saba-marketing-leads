@@ -71,6 +71,39 @@ describe('middleware', () => {
     );
   });
 
+  describe('with the API down while renewing', () => {
+    beforeEach(() => {
+      server.use(
+        http.post(`${API}/v1/auth/refresh`, () => HttpResponse.error())
+      );
+    });
+
+    it('answers 503 on a page and keeps the session to retry', async () => {
+      const response = await middleware(
+        panelRequest('/marketing/chats', {
+          cookies: { saba_refresh: 'refresh-1' },
+        })
+      );
+
+      expect(response.status).toBe(503);
+      expect(response.headers.get('retry-after')).toBe('5');
+      expect(await response.text()).toMatch(/no pudo conectar con la API/i);
+      expect(setCookies(response).size).toBe(0);
+    });
+
+    it('answers 503 in the API shape to a BFF call', async () => {
+      const response = await middleware(
+        panelRequest('/api/backend/v1/me', {
+          cookies: { saba_refresh: 'refresh-1' },
+        })
+      );
+
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ success: false });
+      expect(setCookies(response).size).toBe(0);
+    });
+  });
+
   it('answers 401 instead of redirecting API calls', async () => {
     const response = await middleware(panelRequest('/api/backend/v1/me'));
 
