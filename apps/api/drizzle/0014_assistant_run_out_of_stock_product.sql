@@ -1,0 +1,1 @@
+ALTER TABLE "assistant_runs" ADD COLUMN "out_of_stock_product" text;

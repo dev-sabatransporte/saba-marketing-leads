@@ -18,6 +18,12 @@ export interface AssistantRunsRepositoryPort {
     text: FixedText;
     since: Date;
   }): Promise<number | null>;
+  /** This chat got similar motos for `product` (case aside) since `since`. */
+  offeredSimilarMotos(filter: {
+    conversationId: string;
+    product: string;
+    since: Date;
+  }): Promise<boolean>;
   /** From the run that sent this message; `null` if no run did. */
   explainSentMessage(messageId: string): Promise<MessageExplanation | null>;
   /** The runs created in `[from, to]`, added up for the weekly summary. */

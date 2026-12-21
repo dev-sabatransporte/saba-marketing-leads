@@ -81,6 +81,9 @@ export const assistantRuns = pgTable(
     // whether it went out as plain text because WhatsApp rejected the buttons.
     decidedBy: text('decided_by', { enum: WELCOME_DECIDERS }),
     fellBackToText: boolean('fell_back_to_text').notNull().default(false),
+    // The moto without stock the turn was about: once it got similar motos,
+    // asking for it again goes straight to a person.
+    outOfStockProduct: text('out_of_stock_product'),
     latencyMs: integer('latency_ms').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

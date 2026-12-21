@@ -227,6 +227,49 @@ describe('assistant persistence (against Postgres)', () => {
     expect(stored).toEqual({ fixedText: 'closing', fixedTextVariant: 3 });
   });
 
+  it('knows whether a chat got similar motos for a product since a moment', async () => {
+    const runs = new DrizzleAssistantRunsRepository(getTestDb());
+    const mine = crypto.randomUUID();
+    const other = crypto.randomUUID();
+    const turn = (
+      conversationId: string,
+      outcome: 'answered' | 'handoff',
+      outOfStockProduct: string | null,
+      createdAt: string
+    ) =>
+      runs.record({
+        conversationId,
+        inboundMessageIds: [crypto.randomUUID()],
+        sentMessageId: crypto.randomUUID(),
+        outcome,
+        reason: outcome === 'handoff' ? 'out_of_stock' : null,
+        errorDetail: null,
+        model: null,
+        usage: null,
+        toolCalls: [],
+        fixedText: null,
+        outOfStockProduct,
+        latencyMs: 10,
+        createdAt: new Date(createdAt),
+      });
+    await turn(mine, 'answered', 'Bera Cobra 200', '2026-10-21T11:00:00Z');
+    await turn(mine, 'handoff', 'Vento Crossmax 250', '2026-10-21T12:00:00Z');
+    await turn(other, 'answered', 'Empire Horse 150', '2026-10-21T12:00:00Z');
+
+    const offered = (product: string, since = '2026-10-21T10:00:00Z') =>
+      runs.offeredSimilarMotos({
+        conversationId: mine,
+        product,
+        since: new Date(since),
+      });
+    expect(await offered('BERA COBRA 200')).toBe(true);
+    // Reopened after it: they may be offered again.
+    expect(await offered('Bera Cobra 200', '2026-10-21T11:30:00Z')).toBe(false);
+    // Handed over, not offered.
+    expect(await offered('Vento Crossmax 250')).toBe(false);
+    expect(await offered('Empire Horse 150')).toBe(false);
+  });
+
   it('never stores a fixed text without its variation', async () => {
     await expect(
       getTestDb().insert(assistantRuns).values({

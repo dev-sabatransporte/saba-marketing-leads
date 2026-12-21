@@ -200,6 +200,7 @@ function setup({
       record,
       countReplies,
       lastFixedTextVariant,
+      offeredSimilarMotos: async () => false,
       explainSentMessage: async () => null,
       tally: async () => {
         throw new Error('a turn never tallies');

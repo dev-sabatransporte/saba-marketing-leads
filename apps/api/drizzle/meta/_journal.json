@@ -99,6 +99,13 @@
       "when": 1797530171954,
       "tag": "0013_assistant_advisor_button",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797862885671,
+      "tag": "0014_assistant_run_out_of_stock_product",
+      "breakpoints": true
     }
   ]
 }

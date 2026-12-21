@@ -62,6 +62,7 @@ export class DrizzleAssistantRunsRepository
       fixedTextVariant: run.fixedText?.variant ?? null,
       decidedBy: run.decidedBy ?? null,
       fellBackToText: run.fellBackToText ?? false,
+      outOfStockProduct: run.outOfStockProduct ?? null,
       latencyMs: run.latencyMs,
       createdAt: run.createdAt,
     });
@@ -111,6 +112,31 @@ export class DrizzleAssistantRunsRepository
       .orderBy(desc(assistantRuns.createdAt))
       .limit(1);
     return row?.variant ?? null;
+  }
+
+  async offeredSimilarMotos({
+    conversationId,
+    product,
+    since,
+  }: {
+    conversationId: string;
+    product: string;
+    since: Date;
+  }): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: assistantRuns.id })
+      .from(assistantRuns)
+      .where(
+        and(
+          eq(assistantRuns.conversationId, conversationId),
+          eq(assistantRuns.outcome, 'answered'),
+          gte(assistantRuns.createdAt, since),
+          // Case aside, the same name: the builder has no case-insensitive equality.
+          sql`lower(${assistantRuns.outOfStockProduct}) = lower(${product})`
+        )
+      )
+      .limit(1);
+    return !!row;
   }
 
   async explainSentMessage(
