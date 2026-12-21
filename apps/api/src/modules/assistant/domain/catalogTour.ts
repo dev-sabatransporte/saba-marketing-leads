@@ -21,6 +21,11 @@ const MOTO_ID_PREFIX = 'moto:';
 const BRANDS_PAGE_ID = /^brands_page:([1-9]\d*)$/;
 /** Opens the first page of brands, from any list or button. */
 export const BRANDS_FIRST_PAGE_ID = 'brands_page:1';
+/** A button that opens the brands, next to a text that offers them. */
+export const SEE_BRANDS_BUTTON = {
+  id: BRANDS_FIRST_PAGE_ID,
+  title: BRANDS_LIST_BUTTON,
+};
 const MOTOS_PAGE_ID = /^motos_page:([1-9]\d*):(.+)$/;
 
 const PRODUCT_PAGE = 'https://sabatransporte.com/product/';
