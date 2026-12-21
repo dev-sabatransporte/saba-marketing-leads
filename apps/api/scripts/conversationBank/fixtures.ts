@@ -35,6 +35,7 @@ export const BANK_STORES: Store[] = [
 
 export const BANK_PRODUCTS: Product[] = [
   {
+    id: 'bera-sbr-150',
     name: 'Bera SBR 150',
     model: 'SBR 150',
     brand: 'Bera',
@@ -42,6 +43,7 @@ export const BANK_PRODUCTS: Product[] = [
     inStock: true,
   },
   {
+    id: 'bera-cobra-200',
     name: 'Bera Cobra 200',
     model: 'Cobra 200',
     brand: 'Bera',
@@ -49,6 +51,7 @@ export const BANK_PRODUCTS: Product[] = [
     inStock: false,
   },
   {
+    id: 'empire-horse-150',
     name: 'Empire Horse 150',
     model: 'Horse 150',
     brand: 'Empire',
@@ -56,6 +59,7 @@ export const BANK_PRODUCTS: Product[] = [
     inStock: true,
   },
   {
+    id: 'empire-arsen-150',
     name: 'Empire Arsen 150',
     model: 'Arsen 150',
     brand: 'Empire',
@@ -63,6 +67,7 @@ export const BANK_PRODUCTS: Product[] = [
     inStock: true,
   },
   {
+    id: 'haojue-dk-150',
     name: 'Haojue DK 150',
     model: 'DK 150',
     brand: 'Haojue',
@@ -70,6 +75,7 @@ export const BANK_PRODUCTS: Product[] = [
     inStock: true,
   },
   {
+    id: 'vento-tornado-250',
     name: 'Vento Tornado 250',
     model: 'Tornado 250',
     brand: 'Vento',
@@ -77,6 +83,7 @@ export const BANK_PRODUCTS: Product[] = [
     inStock: true,
   },
   {
+    id: 'vento-crossmax-250',
     name: 'Vento Crossmax 250',
     model: 'Crossmax 250',
     brand: 'Vento',

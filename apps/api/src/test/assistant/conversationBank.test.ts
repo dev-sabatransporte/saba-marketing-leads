@@ -160,6 +160,21 @@ describe('evaluateCase', () => {
     expect(failedRules(testCase, outcome())).toEqual(['product']);
   });
 
+  it('checks that a price question about no one moto names none', () => {
+    const testCase = bankCase({
+      expected: { kind: 'fixed', reply: 'pricing', product: null },
+    });
+    const outcome = (product?: string): BankOutcome => ({
+      kind: 'fixed',
+      reply: 'pricing',
+      product,
+      searches: [],
+    });
+
+    expect(failedRules(testCase, outcome())).toEqual([]);
+    expect(failedRules(testCase, outcome('Bera SBR 150'))).toEqual(['product']);
+  });
+
   it('fails the data rule when the answer leaves out what it must mention', () => {
     expect(
       failedRules(bankCase(), answer('Queda en la Av. Urdaneta.'))
@@ -439,6 +454,22 @@ describe('BANK_CASES', () => {
       notFound.filter(({ searched }) => searched).length
     ).toBeGreaterThanOrEqual(3);
     expect(notFound.every(({ searched }) => searched !== undefined)).toBe(true);
+  });
+
+  it('covers price questions with and without a moto, saying which', () => {
+    const pricing = BANK_CASES.filter(
+      ({ expected }) =>
+        expected.kind === 'fixed' && expected.reply === 'pricing'
+    );
+    expect(
+      pricing.every(({ expected }) => expected.product !== undefined)
+    ).toBe(true);
+    expect(
+      pricing.filter(({ expected }) => expected.product).length
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      pricing.filter(({ expected }) => expected.product === null).length
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it('covers requests naming only a brand with show_brand', () => {

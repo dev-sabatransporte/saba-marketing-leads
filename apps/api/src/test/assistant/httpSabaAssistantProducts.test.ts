@@ -7,6 +7,7 @@ const CONFIG = {
   sabaAssistantKey: 'assistant-key',
 };
 const BERA = {
+  id: 'p-1',
   name: 'Moto Bera SBR 150',
   model: 'SBR 150',
   brand: 'Bera',
@@ -41,6 +42,7 @@ describe('HttpSabaAssistantProducts', () => {
 
     expect(await products.search('moto bera')).toEqual([
       {
+        id: 'p-1',
         name: 'Moto Bera SBR 150',
         model: 'SBR 150',
         brand: 'Bera',
@@ -63,12 +65,13 @@ describe('HttpSabaAssistantProducts', () => {
     const { products } = setup(
       reply(200, {
         ok: true,
-        products: [{ ...BERA, id: 'p-1', price: 1200, model: null }],
+        products: [{ ...BERA, price: 1200, model: null }],
       })
     );
 
     expect(await products.search('bera')).toEqual([
       {
+        id: 'p-1',
         name: 'Moto Bera SBR 150',
         model: null,
         brand: 'Bera',
@@ -76,6 +79,18 @@ describe('HttpSabaAssistantProducts', () => {
         inStock: true,
       },
     ]);
+  });
+
+  it.each([
+    ['a numeric id as text', 42, '42'],
+    ['a missing id as none', undefined, null],
+    ['a null id as none', null, null],
+  ])('reads %s', async (_case, id, expected) => {
+    const { products } = setup(
+      reply(200, { ok: true, products: [{ ...BERA, id }] })
+    );
+
+    expect(await products.search('bera')).toMatchObject([{ id: expected }]);
   });
 
   it('treats a search Saba finds no words in as no results', async () => {

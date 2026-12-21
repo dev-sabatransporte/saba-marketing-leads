@@ -19,10 +19,7 @@ import {
   type AssistantSettings,
   DEFAULT_ASSISTANT_SETTINGS,
 } from '../../modules/assistant/domain/AssistantSettings';
-import {
-  type FixedReply,
-  PRICING_REPLY,
-} from '../../modules/assistant/domain/fixedReplies';
+import { type FixedReply } from '../../modules/assistant/domain/fixedReplies';
 import {
   type FixedText,
   variantsOf,
@@ -42,6 +39,7 @@ const NOW = new Date('2026-10-21T15:00:00Z');
 const OPENED_AT = new Date(NOW.getTime() - 60 * 60_000);
 // With no variation sent yet and `random` at 0, the first one goes out.
 const CLOSING_REPLY = variantsOf('closing')[0];
+const PRICES_HOME = variantsOf('pricing')[0];
 const HANDOFF_NOTICE = variantsOf('handoff_notice')[0];
 const handoffNotice = (reason: HandoffReason): string | undefined =>
   variantsOf(handoffNoticeFor(reason))[0];
@@ -59,6 +57,7 @@ const ANSWER: ModelReply = {
   usage: USAGE,
 };
 const BERA: Product = {
+  id: 'p-1',
   name: 'Moto Bera SBR 150',
   model: 'SBR 150',
   brand: 'Bera',
@@ -449,10 +448,7 @@ describe('RunAssistantTurnUseCase', () => {
     expect(send).toHaveBeenCalledWith('c-1', handoffNotice('out_of_stock'));
   });
 
-  it.each([
-    ['closing', CLOSING_REPLY],
-    ['pricing', PRICING_REPLY],
-  ] as const)(
+  it.each([['closing', CLOSING_REPLY]] as const)(
     'sends the fixed %s text the model picked, as an answer that counts',
     async (fixed, text) => {
       const { turn, send, requestHandoff, record } = setup({
@@ -483,7 +479,7 @@ describe('RunAssistantTurnUseCase', () => {
   );
 
   it('never sends an answer with an amount: it sends the prices text, without a handoff', async () => {
-    const { turn, send, requestHandoff, record } = setup({
+    const { turn, send, sendInteractive, requestHandoff, record } = setup({
       reply: vi.fn(
         async (): Promise<ModelReply> => ({
           ...ANSWER,
@@ -494,8 +490,11 @@ describe('RunAssistantTurnUseCase', () => {
 
     expect(await turn()).toBe('answered');
     expect(requestHandoff).not.toHaveBeenCalled();
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith('c-1', PRICING_REPLY);
+    expect(send).not.toHaveBeenCalled();
+    expect(sendInteractive).toHaveBeenCalledWith(
+      'c-1',
+      expect.objectContaining({ kind: 'buttons', body: PRICES_HOME })
+    );
     expect(record).toHaveBeenCalledWith(
       expect.objectContaining({
         outcome: 'answered',
@@ -555,16 +554,16 @@ describe('RunAssistantTurnUseCase', () => {
       expect(send).toHaveBeenCalledWith('c-1', `${INTRO}\n\n${ANSWER_TEXT}`);
     });
 
-    it.each([
-      ['closing', CLOSING_REPLY],
-      ['pricing', PRICING_REPLY],
-    ] as const)('puts it before the fixed %s text', async (fixed, text) => {
-      const { turn, send } = setup({ chat: FIRST, reply: fixedReply(fixed) });
+    it.each([['closing', CLOSING_REPLY]] as const)(
+      'puts it before the fixed %s text',
+      async (fixed, text) => {
+        const { turn, send } = setup({ chat: FIRST, reply: fixedReply(fixed) });
 
-      await turn();
-      expect(send).toHaveBeenCalledTimes(1);
-      expect(send).toHaveBeenCalledWith('c-1', `${INTRO}\n\n${text}`);
-    });
+        await turn();
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(send).toHaveBeenCalledWith('c-1', `${INTRO}\n\n${text}`);
+      }
+    );
 
     it('drops the emoji of the fixed text that goes with it', async () => {
       const { turn, send } = setup({
@@ -581,7 +580,7 @@ describe('RunAssistantTurnUseCase', () => {
     });
 
     it('puts it before the prices text that replaces an answer with an amount', async () => {
-      const { turn, send } = setup({
+      const { turn, sendInteractive } = setup({
         chat: FIRST,
         reply: vi.fn(
           async (): Promise<ModelReply> => ({
@@ -592,7 +591,10 @@ describe('RunAssistantTurnUseCase', () => {
       });
 
       await turn();
-      expect(send).toHaveBeenCalledWith('c-1', `${INTRO}\n\n${PRICING_REPLY}`);
+      expect(sendInteractive).toHaveBeenCalledWith(
+        'c-1',
+        expect.objectContaining({ body: `${INTRO}\n\n${PRICES_HOME}` })
+      );
     });
 
     it("puts it before a handoff notice, the model's or the code's", async () => {

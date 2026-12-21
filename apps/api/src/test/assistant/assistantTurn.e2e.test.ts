@@ -25,7 +25,6 @@ import {
   CatalogUnavailableError,
   ModelUnavailableError,
 } from '../../modules/assistant/domain/AssistantErrors';
-import { PRICING_REPLY } from '../../modules/assistant/domain/fixedReplies';
 import { variantsOf } from '../../modules/assistant/domain/fixedTexts';
 import {
   type HandoffReason,
@@ -124,6 +123,7 @@ const stockMotos =
   vi.fn<(filter: { brand?: string }) => Promise<CatalogMoto[]>>();
 
 const BERA: Product = {
+  id: 'p-1',
   name: 'Moto Bera SBR 150',
   model: 'SBR 150',
   brand: 'Bera',
@@ -1547,6 +1547,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
   describe('similar motos when one has no stock', () => {
     const COBRA_200: Product = {
+      id: 'p-cobra',
       name: 'Bera Cobra 200',
       model: 'Cobra 200',
       brand: 'Bera',
@@ -2368,72 +2369,251 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       });
     });
 
-    /** The prices text went out as an answer: no "Necesita asesor". */
-    async function expectPricesText() {
-      const run = await waitForRun();
-      expect(sendText).toHaveBeenCalledTimes(1);
-      expect(sendText).toHaveBeenCalledWith(
-        '584140000001',
-        first(PRICING_REPLY)
-      );
-      expect(await conversation()).toMatchObject({
-        handoffRequestedAt: null,
-        handoffReason: null,
-      });
-      expect(run).toMatchObject({ outcome: 'answered', reason: 'pricing' });
-      return run;
-    }
-
-    it('answers a price question with the prices text and never sends an amount', async () => {
-      await turnOn();
-      searchThen('bera sbr', {
+    describe('the prices text', () => {
+      const PRICES = variantsOf('pricing');
+      const BERA_PAGE = 'https://sabatransporte.com/product/p-1';
+      const BERA_PRICES = `Los precios y el financiamiento de la Moto Bera SBR 150 los ves aquí: ${BERA_PAGE}\nSi quieres verla en persona, te digo dónde están nuestras sedes.`;
+      const STORES_BUTTON = { id: 'welcome_stores', title: 'Sedes y horarios' };
+      const ADVISOR_BUTTON = {
+        id: 'welcome_advisor',
+        title: 'Hablar con asesor',
+      };
+      const pricing = (product?: string): ModelReply => ({
         ...REPLY,
-        text: 'La Bera SBR 150 tiene una inicial de US$ 300.',
+        kind: 'fixed',
+        reply: 'pricing',
+        ...(product ? { product } : {}),
       });
 
-      await receive(textMessage('¿cuánto es la inicial de la bera sbr?'));
-      const run = await expectPricesText();
+      /** It went out with its buttons, as an answer: no "Necesita asesor". */
+      async function expectPricesText(
+        body: string,
+        buttons = [STORES_BUTTON, ADVISOR_BUTTON]
+      ) {
+        const run = await waitForRun();
+        expect(sendText).not.toHaveBeenCalled();
+        expect(sendInteractive).toHaveBeenCalledTimes(1);
+        expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+          kind: 'buttons',
+          body: first(body),
+          buttons,
+        });
+        expect(await conversation()).toMatchObject({
+          handoffRequestedAt: null,
+          handoffReason: null,
+        });
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          reason: 'pricing',
+          fixedText: 'pricing',
+          fixedTextVariant: 1,
+        });
+        return run;
+      }
 
-      expect(sendText).not.toHaveBeenCalledWith(
-        '584140000001',
-        expect.stringContaining('300')
-      );
-      expect(run.errorDetail).toContain('monto');
-    });
+      it('links the page of the one moto found, and keeps answering', async () => {
+        await turnOn();
+        // What the adapter returns for `transfer_to_human` with `pricing` and `product`.
+        searchThen('bera sbr', pricing('Moto Bera SBR 150'));
 
-    it('sends the prices text when the model picks pricing after finding the product, and keeps answering', async () => {
-      await turnOn();
-      // What the adapter returns for `transfer_to_human` with `pricing`.
-      searchThen('bera sbr', { ...REPLY, kind: 'fixed', reply: 'pricing' });
+        await receive(
+          textMessage('¿en cuántas cuotas me dan la bera sbr?', 'wamid.A')
+        );
+        const run = await expectPricesText(BERA_PRICES);
+        expect(run.toolCalls).toEqual([
+          { tool: 'search_products', query: 'bera sbr', resultCount: 1 },
+        ]);
 
-      await receive(
-        textMessage('¿en cuántas cuotas me dan la bera sbr?', 'wamid.A')
-      );
-      const run = await expectPricesText();
-      expect(run.toolCalls).toEqual([
-        { tool: 'search_products', query: 'bera sbr', resultCount: 1 },
-      ]);
+        await receive(textMessage('¿y dónde queda Catia?', 'wamid.B', 100));
 
-      await receive(textMessage('¿y dónde queda Catia?', 'wamid.B', 100));
-
-      await vi.waitFor(() => expect(sendText).toHaveBeenCalledTimes(2));
-      expect(sendText).toHaveBeenLastCalledWith('584140000001', SENT_TEXT);
-    });
-
-    it('never sends an amount even without a currency sign', async () => {
-      await turnOn();
-      searchThen('bera sbr', {
-        ...REPLY,
-        text: 'La Bera SBR 150 sale en 12 cuotas de 80.',
+        await vi.waitFor(() => expect(sendText).toHaveBeenCalledTimes(1));
+        expect(sendText).toHaveBeenLastCalledWith('584140000001', SENT_TEXT);
       });
 
-      await receive(textMessage('¿cuánto pago al mes por la bera sbr?'));
-      await expectPricesText();
+      it('looks up the id of a moto found earlier in the chat', async () => {
+        await turnOn();
+        reply.mockResolvedValue(pricing('Moto Bera SBR 150'));
 
-      expect(sendText).not.toHaveBeenCalledWith(
-        '584140000001',
-        expect.stringContaining('cuotas de 80')
-      );
+        await receive(textMessage('¿y cuánto cuesta?'));
+        await expectPricesText(BERA_PRICES);
+
+        expect(searchProducts).toHaveBeenCalledWith('Moto Bera SBR 150');
+      });
+
+      it.each([
+        ['prices in general', pricing(), [BERA]],
+        ['a moto Saba does not have', pricing('Bera SBR 900'), [BERA]],
+        [
+          'a moto without id',
+          pricing('Moto Bera SBR 150'),
+          [{ ...BERA, id: null }],
+        ],
+        [
+          'a name two motos share',
+          pricing('Moto Bera SBR 150'),
+          [BERA, { ...BERA, id: 'p-2' }],
+        ],
+      ])('links the home page for %s', async (_case, decision, products) => {
+        await turnOn();
+        searchProducts.mockResolvedValue(products);
+        searchThen('bera', decision);
+
+        await receive(textMessage('¿cuánto cuestan las motos?'));
+        await expectPricesText(PRICES[0] ?? '');
+      });
+
+      it('links the home page when Saba does not answer the lookup', async () => {
+        await turnOn();
+        searchProducts.mockRejectedValue(
+          new CatalogUnavailableError(false, 'Saba respondió 503')
+        );
+        reply.mockResolvedValue(pricing('Moto Bera SBR 150'));
+
+        await receive(textMessage('¿y cuánto cuesta?'));
+        await expectPricesText(PRICES[0] ?? '');
+      });
+
+      it('replaces an answer with an amount by the home page text, even about a moto found', async () => {
+        await turnOn();
+        searchThen('bera sbr', {
+          ...REPLY,
+          text: 'La Bera SBR 150 tiene una inicial de US$ 300.',
+        });
+
+        await receive(textMessage('¿cuánto es la inicial de la bera sbr?'));
+        const run = await expectPricesText(PRICES[0] ?? '');
+
+        expect(JSON.stringify(sendInteractive.mock.calls)).not.toContain('300');
+        expect(run.errorDetail).toContain('monto');
+      });
+
+      it('never sends an amount even without a currency sign', async () => {
+        await turnOn();
+        searchThen('bera sbr', {
+          ...REPLY,
+          text: 'La Bera SBR 150 sale en 12 cuotas de 80.',
+        });
+
+        await receive(textMessage('¿cuánto pago al mes por la bera sbr?'));
+        await expectPricesText(PRICES[0] ?? '');
+
+        expect(JSON.stringify(sendInteractive.mock.calls)).not.toContain(
+          'cuotas de 80'
+        );
+      });
+
+      it('offers only "Sedes y horarios" with the advisor button off', async () => {
+        await getTestDb()
+          .insert(assistantSettings)
+          .values({ enabled: true, advisorButton: false });
+        reply.mockResolvedValue(pricing());
+
+        await receive(textMessage('¿cuánto cuesta una moto?'));
+        await expectPricesText(PRICES[0] ?? '', [STORES_BUTTON]);
+      });
+
+      it('goes as plain text when WhatsApp rejects the buttons', async () => {
+        await turnOn();
+        sendInteractive.mockRejectedValueOnce(
+          new MetaSendError(131009, 'Parameter value is not valid')
+        );
+        reply.mockResolvedValue(pricing());
+
+        await receive(textMessage('¿cuánto cuesta una moto?'));
+        const run = await waitForRun();
+
+        expect(sendText).toHaveBeenCalledWith(
+          '584140000001',
+          first(PRICES[0] ?? '')
+        );
+        expect(run).toMatchObject({ reason: 'pricing', fellBackToText: true });
+      });
+
+      it('does not repeat the variation the chat got last', async () => {
+        await turnOn();
+        reply.mockResolvedValue(pricing());
+        await receive(textMessage('¿cuánto cuesta una moto?', 'wamid.A'));
+        await waitForRun();
+
+        reply.mockResolvedValue(pricing('Moto Bera SBR 150'));
+        await receive(textMessage('¿y la bera sbr?', 'wamid.B', 100));
+
+        await vi.waitFor(() =>
+          expect(sendInteractive).toHaveBeenCalledTimes(2)
+        );
+        expect(sendInteractive).toHaveBeenLastCalledWith('584140000001', {
+          kind: 'buttons',
+          body: `Aquí tienes el precio y las opciones de financiamiento de la Moto Bera SBR 150: ${BERA_PAGE}\n¿Quieres pasar a verla? Te cuento dónde quedan nuestras sedes.`,
+          buttons: [STORES_BUTTON, ADVISOR_BUTTON],
+        });
+      });
+
+      it('shows the stores when the customer taps "Sedes y horarios"', async () => {
+        await turnOn();
+        reply.mockResolvedValue(pricing());
+        await receive(textMessage('¿cuánto cuesta una moto?', 'wamid.A'));
+        await waitForRun();
+
+        await receive(
+          tapMessage('welcome_stores', 'Sedes y horarios', 'wamid.B', 100)
+        );
+
+        await vi.waitFor(() =>
+          expect(sendInteractive).toHaveBeenCalledTimes(2)
+        );
+        expect(sendInteractive).toHaveBeenLastCalledWith(
+          '584140000001',
+          expect.objectContaining({ kind: 'list' })
+        );
+        expect(reply).toHaveBeenCalledTimes(1);
+      });
+
+      it('hands over as asked when the customer taps "Hablar con asesor"', async () => {
+        await turnOn();
+        reply.mockResolvedValue(pricing());
+        await receive(textMessage('¿cuánto cuesta una moto?', 'wamid.A'));
+        await waitForRun();
+
+        await receive(
+          tapMessage('welcome_advisor', 'Hablar con asesor', 'wamid.B', 100)
+        );
+
+        await vi.waitFor(async () =>
+          expect(await conversation()).toMatchObject({
+            handoffReason: 'customer_requested',
+          })
+        );
+        expect(sendText).toHaveBeenLastCalledWith(
+          '584140000001',
+          HANDOFF_NOTICE
+        );
+      });
+
+      it('hands over as asked when the customer insists on the price', async () => {
+        await turnOn();
+        reply.mockResolvedValue(pricing());
+        await receive(textMessage('¿cuánto cuesta una moto?', 'wamid.A'));
+        await waitForRun();
+
+        reply.mockResolvedValue({
+          ...REPLY,
+          kind: 'handoff',
+          reason: 'customer_requested',
+        });
+        await receive(
+          textMessage('no me abre, dime tú cuánto es', 'wamid.B', 100)
+        );
+
+        await vi.waitFor(async () =>
+          expect(await conversation()).toMatchObject({
+            handoffReason: 'customer_requested',
+          })
+        );
+        expect(sendText).toHaveBeenLastCalledWith(
+          '584140000001',
+          HANDOFF_NOTICE
+        );
+      });
     });
 
     it('hands over with error when Saba is down, without telling the customer why', async () => {

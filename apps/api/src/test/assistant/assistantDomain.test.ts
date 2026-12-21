@@ -13,7 +13,6 @@ import {
   GREETING_REPLY,
   greetingFor,
   introduction,
-  PRICING_REPLY,
   withIntroduction,
 } from '../../modules/assistant/domain/fixedReplies';
 import {
@@ -104,6 +103,13 @@ describe('buildInstructions', () => {
     expect(text).toContain('data_not_found');
     expect(text).toContain('pricing');
     expect(text).toContain('customer_requested');
+  });
+
+  it('tells the model to name the one moto a price question is about', () => {
+    const text = buildInstructions(null, PLAIN);
+    expect(text).toContain(
+      'Si pregunta por una sola moto, búscala antes con search_products y, si la encuentras, agrega product con su name exacto'
+    );
   });
 
   it('tells the model to search products and to answer only with what comes back', () => {
@@ -757,19 +763,11 @@ describe('emoji', () => {
     expect(emojiCount(withOneEmoji('👋 hola 👍🏽\n📍 Catia'))).toBe(1);
   });
 
-  it('has a fixed text for greetings and prices', () => {
+  it('has a fixed text for greetings', () => {
     expect(variantsOf('greeting')).toEqual([GREETING_REPLY]);
     expect(GREETING_REPLY).toBe(
       'Puedo ayudarte con nuestros productos, nuestras sedes y sus horarios de atención. ¿Qué necesitas?'
     );
-    expect(variantsOf('pricing')).toEqual([PRICING_REPLY]);
-    expect(PRICING_REPLY).toBe(
-      'Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com'
-    );
-  });
-
-  it('the prices text never trips the amount check', () => {
-    expect(mentionsAnAmount(PRICING_REPLY)).toBe(false);
   });
 });
 
