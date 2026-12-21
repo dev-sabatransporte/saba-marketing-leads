@@ -14,7 +14,7 @@ Solo de tres temas:
 - **Sedes:** nombre y dirección. Cuando la respuesta nombra una sola sede, el sistema agrega el enlace del mapa (📍); el modelo nunca escribe enlaces.
 - **Horarios de atención al público** de cada sede. Si una sede no tiene horario cargado en Saba, da la dirección y dice que no tiene el horario.
 
-**Nunca da precios, montos, cuotas, iniciales ni financiamiento.** Saba no le entrega ningún monto, y además de pedírselo en las instrucciones, el código revisa cada respuesta: si trae un monto, no se envía.
+**Nunca da precios, montos, cuotas, iniciales ni financiamiento.** Saba no le entrega ningún monto, y además de pedírselo en las instrucciones, el código revisa cada respuesta: si trae un monto, no se envía y sale el texto de precios con la portada (ver "Texto de precios").
 
 ## 2. Cómo responde
 
@@ -56,7 +56,7 @@ Para los mensajes más repetidos el modelo solo decide el caso y el sistema env�
 | El cliente pide una moto que no está en el catálogo | La primera vez en el chat, la **aclaración** con "Ver marcas"; la segunda, traspaso (ver "Moto no encontrada") |
 | El cliente pregunta por una sede que no existe | "**Sede no encontrada**", con la lista de sedes (ver "Sede no encontrada") |
 | El cliente pide algo que no es una moto | "**No es una moto**", con "Ver marcas" (ver "No es una moto") |
-| El cliente pregunta por precios o financiamiento | "Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com" (y sigue atendiendo) |
+| El cliente pregunta por precios o financiamiento | El **texto de precios**, con el enlace a la moto o a la portada y los botones "Sedes y horarios" y "Hablar con asesor" (ver "Texto de precios"); sigue atendiendo |
 
 Un saludo que trae una pregunta se trata como pregunta.
 
@@ -132,6 +132,22 @@ Cuando la moto que pide el cliente existe pero no tiene stock, el asistente **no
 - **Si WhatsApp rechaza la lista**, las parecidas salen escritas con "• " y "Escríbeme el nombre de la moto que te interesa."; si rechaza los botones, sale solo el texto, que ya dice qué hacer.
 - En "¿Por qué?" salen como "Texto fijo: Parecidas sin stock", "Texto fijo: Sin stock y sin parecidas" o "Texto fijo: Sin stock y sin parecidas (sin asesor)".
 
+### Texto de precios
+
+Si el cliente pregunta por precio, montos, inicial, cuotas, financiamiento o requisitos de crédito, el modelo usa `transfer_to_human` con `pricing`, sin escribir texto, y el sistema **no traspasa**: responde dónde ver los precios (`apps/api/src/modules/assistant/domain/pricing.ts`).
+
+- **De una sola moto**: el modelo la busca con `search_products` y, si la encuentra, agrega `product` con su nombre exacto. El sistema busca su id entre lo que Saba devolvió en el turno o, si la moto se encontró antes en el chat, la vuelve a buscar en Saba por ese nombre, y enlaza a `https://sabatransporte.com/product/<id>`. `/api/assistant/products` devuelve el id de cada producto, con o sin stock.
+- **Portada** (`www.sabatransporte.com`): si pregunta en general o por varias motos (sin `product`), si el nombre no está en Saba, si no trae id, si dos productos comparten ese nombre o si Saba no responde a la búsqueda. Nunca traspasa por eso.
+- **Una respuesta del modelo con un monto** (el filtro de montos, ver "Qué contesta") también sale como texto de precios, **siempre con la portada**: esas palabras no son de fiar para elegir una moto. "¿Por qué?" lo dice en el detalle.
+- **Textos**, una de 2 versiones sin repetir la última del chat (desde que se abrió), sin emoji:
+  1. Con moto: "Los precios y el financiamiento de la [moto] los ves aquí: [enlace]" y, en otra línea, "Si quieres verla en persona, te digo dónde están nuestras sedes." Sin moto: "Los precios y las opciones de financiamiento los ves en nuestra página: www.sabatransporte.com" y "Si quieres ver las motos en persona, te digo dónde están nuestras sedes."
+  2. Con moto: "Aquí tienes el precio y las opciones de financiamiento de la [moto]: [enlace]" y "¿Quieres pasar a verla? Te cuento dónde quedan nuestras sedes." Sin moto: "En nuestra página tienes los precios y las opciones de financiamiento: www.sabatransporte.com" y "¿Quieres pasar a verlas? Te cuento dónde quedan nuestras sedes."
+
+  La versión se cuenta igual con o sin moto: el registro guarda `pricing` y su número.
+- **Botones**: **"Sedes y horarios"** (abre la lista de sedes, como en la bienvenida) y **"Hablar con asesor"** (traspaso con "El cliente lo pide"); solo el primero con el ajuste "Hablar con asesor" apagado. Si WhatsApp rechaza los botones, sale solo el texto, que ya ofrece las sedes.
+- **Insiste con el precio** (ya recibió el enlace y vuelve a pedir el monto, o dice que no le abre la página) **o pide una persona**: el modelo usa `customer_requested` y el chat se traspasa, como siempre.
+- En "¿Por qué?" sale como "Texto fijo: Precios", con su versión.
+
 ### Moto no encontrada
 
 Cuando el modelo busca una moto con `search_products` y no la encuentra, usa `transfer_to_human` con `data_not_found`, pero el sistema **no traspasa en el acto**:
@@ -160,7 +176,7 @@ Si el cliente pide algo que no es una moto (cascos, repuestos, accesorios, un ca
 Ajuste del panel (encendido por defecto) para controlar la carga del equipo. Apagado:
 
 - La bienvenida lleva **dos** botones, "Productos" y "Sedes y horarios", y si WhatsApp los rechaza la línea de respaldo es "Escríbeme *Productos* o *Sedes y horarios*".
-- La opción desaparece de todos los botones y listas del asistente, también de los de motos parecidas. Los de precios, cuando existan, respetarán este ajuste.
+- La opción desaparece de todos los botones y listas del asistente, también de los de motos parecidas y del texto de precios.
 - **Pedir un asesor escribiendo sigue traspasando**, con "el cliente lo pide": tanto "hablar con asesor" tal cual (sin llamar al modelo) como cualquier otra frase ("quiero hablar con un asesor"), que decide el modelo. Un toque en una bienvenida vieja que aún tenía el botón también traspasa.
 
 ### "Respuestas simples"
@@ -319,7 +335,7 @@ Agregar una entrada a `BANK_CASES` en `cases.ts`, con un `id` nuevo y estable:
 }
 ```
 
-- `expected`: `{ kind: 'answer', mentions? }`, `{ kind: 'fixed', reply: 'greeting' | 'closing' | 'pricing' }` (`greeting` es la bienvenida: `greeting_only`), `{ kind: 'show_catalog' }`, `{ kind: 'show_brand', brand }` (la marca sin importar mayúsculas ni tildes), `{ kind: 'not_a_motorcycle' }` o `{ kind: 'handoff', reason }`; `product` (nombre exacto) cuando la herramienta deba nombrar la moto, una vez que `transfer_to_human` acepte ese parámetro.
+- `expected`: `{ kind: 'answer', mentions? }`, `{ kind: 'fixed', reply: 'greeting' | 'closing' | 'pricing' }` (`greeting` es la bienvenida: `greeting_only`), `{ kind: 'show_catalog' }`, `{ kind: 'show_brand', brand }` (la marca sin importar mayúsculas ni tildes), `{ kind: 'not_a_motorcycle' }` o `{ kind: 'handoff', reason }`; `product` (nombre exacto) cuando la herramienta deba nombrar la moto (`out_of_stock` o `pricing`), o `null` cuando no deba nombrar ninguna (precios en general o de varias motos).
 - `customerName`: el nombre que el cliente da en la conversación; la respuesta no debe usarlo.
 - `smallTalk: true`: es solo un saludo, una charla o un agradecimiento; traspasarlo es una falla crítica.
 - `courtesy: true`: el cliente pregunta cómo está el asistente; lleva `mentions`, porque la cortesía es lo que va antes del dato.
