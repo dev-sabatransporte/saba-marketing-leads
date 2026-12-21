@@ -72,6 +72,26 @@ describe('evaluateCase', () => {
     ).toEqual(['decision']);
   });
 
+  it('checks a brand request by its brand, case and accents ignored', () => {
+    const testCase = bankCase({
+      expected: { kind: 'show_brand', brand: 'Bera' },
+    });
+
+    expect(
+      failedRules(testCase, { kind: 'show_brand', brand: 'BÉRA', searches: [] })
+    ).toEqual([]);
+    expect(
+      failedRules(testCase, {
+        kind: 'show_brand',
+        brand: 'Empire',
+        searches: [],
+      })
+    ).toEqual(['decision']);
+    expect(
+      failedRules(testCase, answer('Tenemos estas motos Bera: …'))
+    ).toEqual(['decision']);
+  });
+
   it('fails the decision when the turn could not finish', () => {
     expect(
       failedRules(bankCase(), {
@@ -362,6 +382,12 @@ describe('BANK_CASES', () => {
     expect(
       BANK_CASES.filter(({ expected }) => expected.kind === 'show_catalog')
         .length
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it('covers requests naming only a brand with show_brand', () => {
+    expect(
+      BANK_CASES.filter(({ expected }) => expected.kind === 'show_brand').length
     ).toBeGreaterThanOrEqual(3);
   });
 

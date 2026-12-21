@@ -32,6 +32,11 @@ const bankOutcomeSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('show_catalog'), ...outcomeExtras }),
   z.object({
+    kind: z.literal('show_brand'),
+    brand: z.string(),
+    ...outcomeExtras,
+  }),
+  z.object({
     kind: z.literal('handoff'),
     reason: z.enum(MODEL_HANDOFF_REASONS),
     ...outcomeExtras,
