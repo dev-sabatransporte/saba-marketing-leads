@@ -23,8 +23,8 @@ export type ExpectedDecision = (
   | { kind: 'not_a_motorcycle' }
   | { kind: 'handoff'; reason: ModelHandoffReason }
 ) & {
-  /** Exact product name the decision must carry, once the tools can name one. */
-  product?: string;
+  /** Exact product name the decision must carry; `null`: it must carry none. */
+  product?: string | null;
 };
 
 /** An invented conversation (no real chat, no personal data) and what it must get. */
@@ -137,14 +137,17 @@ export function evaluateCase(
     ),
   ];
 
-  if (expected.product) {
+  if (expected.product !== undefined) {
+    const wanted = expected.product;
     checks.push(
       check(
         'product',
         false,
-        !!outcome.product &&
-          normalize(outcome.product) === normalize(expected.product),
-        `esperaba "${expected.product}", fue ${outcome.product ? `"${outcome.product}"` : 'ninguno'}`
+        wanted === null
+          ? !outcome.product
+          : !!outcome.product &&
+              normalize(outcome.product) === normalize(wanted),
+        `esperaba ${wanted ? `"${wanted}"` : 'ninguno'}, fue ${outcome.product ? `"${outcome.product}"` : 'ninguno'}`
       )
     );
   }

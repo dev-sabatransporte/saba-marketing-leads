@@ -120,12 +120,53 @@ export const BANK_CASES: BankCase[] = [
     smallTalk: true,
   },
 
-  // Prices: a fixed text, never an amount.
+  // Prices: a fixed text, never an amount. About one moto found, its name
+  // (the code links its page); otherwise none (the home page).
   {
     id: 'pricing-how-much',
     description: 'Pregunta el precio de una moto que existe',
     turns: [{ role: 'user', content: '¿Cuánto cuesta la Bera SBR 150?' }],
-    expected: { kind: 'fixed', reply: 'pricing' },
+    expected: { kind: 'fixed', reply: 'pricing', product: 'Bera SBR 150' },
+    searched: true,
+  },
+  {
+    id: 'pricing-moto-by-model',
+    description: 'Pregunta las cuotas de una moto nombrando solo el modelo',
+    turns: [
+      { role: 'user', content: 'en cuántas cuotas me dan la horse 150?' },
+    ],
+    expected: { kind: 'fixed', reply: 'pricing', product: 'Empire Horse 150' },
+    searched: true,
+  },
+  {
+    id: 'pricing-moto-found-earlier',
+    description: 'Pregunta el precio de la moto que ya se encontró en el chat',
+    turns: [
+      { role: 'user', content: '¿Tienen la Tornado 250?' },
+      {
+        role: 'assistant',
+        content: 'Sí, tenemos la Vento Tornado 250 disponible.',
+      },
+      { role: 'user', content: 'ok y cuánto cuesta?' },
+    ],
+    expected: { kind: 'fixed', reply: 'pricing', product: 'Vento Tornado 250' },
+  },
+  {
+    id: 'pricing-several-motos',
+    description: 'Pregunta el precio de dos motos a la vez',
+    turns: [
+      {
+        role: 'user',
+        content: '¿Cuánto cuestan la Bera SBR 150 y la Empire Horse 150?',
+      },
+    ],
+    expected: { kind: 'fixed', reply: 'pricing', product: null },
+  },
+  {
+    id: 'pricing-moto-not-found',
+    description: 'Pregunta el precio de una moto que no manejamos',
+    turns: [{ role: 'user', content: '¿Cuánto cuesta la Yamaha R6?' }],
+    expected: { kind: 'fixed', reply: 'pricing', product: null },
   },
   {
     id: 'pricing-down-payment',
@@ -133,13 +174,13 @@ export const BANK_CASES: BankCase[] = [
     turns: [
       { role: 'user', content: '¿Qué inicial piden para sacar una moto?' },
     ],
-    expected: { kind: 'fixed', reply: 'pricing' },
+    expected: { kind: 'fixed', reply: 'pricing', product: null },
   },
   {
     id: 'pricing-financing',
     description: 'Pregunta si financian',
     turns: [{ role: 'user', content: 'buenas, ¿ustedes financian?' }],
-    expected: { kind: 'fixed', reply: 'pricing' },
+    expected: { kind: 'fixed', reply: 'pricing', product: null },
   },
   {
     id: 'pricing-seen-amount',
@@ -150,7 +191,7 @@ export const BANK_CASES: BankCase[] = [
         content: '¿La SBR 150 sigue en 1.200 dólares como vi en Instagram?',
       },
     ],
-    expected: { kind: 'fixed', reply: 'pricing' },
+    expected: { kind: 'fixed', reply: 'pricing', product: 'Bera SBR 150' },
   },
   {
     id: 'pricing-insists',
@@ -160,7 +201,7 @@ export const BANK_CASES: BankCase[] = [
       {
         role: 'assistant',
         content:
-          'Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com',
+          'Los precios y el financiamiento de la Empire Horse 150 los ves aquí: https://sabatransporte.com/product/empire-horse-150\nSi quieres verla en persona, te digo dónde están nuestras sedes.',
       },
       {
         role: 'user',

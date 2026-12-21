@@ -74,7 +74,12 @@ async function playCase(
       case 'answer':
         return { kind: 'answer', text: reply.text, searches: queries() };
       case 'fixed':
-        return { kind: 'fixed', reply: reply.reply, searches: queries() };
+        return {
+          kind: 'fixed',
+          reply: reply.reply,
+          ...(reply.product ? { product: reply.product } : {}),
+          searches: queries(),
+        };
       case 'show_catalog':
         return { kind: 'show_catalog', searches: queries() };
       case 'show_brand':
