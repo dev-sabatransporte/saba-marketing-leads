@@ -18,6 +18,8 @@ const responseSchema = z.object({
   ok: z.literal(true),
   products: z.array(
     z.object({
+      // Only to link the product's page; without one the link is the home page.
+      id: z.union([z.string(), z.number()]).nullish(),
       name: z.string(),
       model: z.string().nullable(),
       brand: z.string().nullable(),
@@ -70,6 +72,7 @@ export class HttpSabaAssistantProducts implements ProductCatalogPort {
         responseSchema
       );
       return products.map((p) => ({
+        id: p.id == null ? null : String(p.id),
         name: p.name,
         model: p.model,
         brand: p.brand,

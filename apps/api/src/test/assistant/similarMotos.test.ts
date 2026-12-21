@@ -88,6 +88,7 @@ describe('similarMotos', () => {
 
 const PRODUCTS: Product[] = [
   {
+    id: 'p-1',
     name: 'Bera Cobra 200',
     model: 'Cobra 200',
     brand: 'Bera',
@@ -95,6 +96,7 @@ const PRODUCTS: Product[] = [
     inStock: false,
   },
   {
+    id: 'p-2',
     name: 'Vento Crossmax 250 Pro Edición',
     model: 'Crossmax 250',
     brand: 'Vento',

@@ -197,6 +197,7 @@ describe('AnthropicAssistantModel', () => {
           query: 'bera sbr',
           products: [
             {
+              id: 'p-1',
               name: 'Moto Bera SBR 150',
               model: 'SBR 150',
               brand: 'Bera',

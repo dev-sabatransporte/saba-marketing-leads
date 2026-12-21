@@ -1,5 +1,7 @@
 /** An active product as Saba's `/api/assistant/products` returns it: never an amount. */
 export interface Product {
+  /** Saba's product id, for its page; `null` when Saba sends none. */
+  id: string | null;
   name: string;
   model: string | null;
   brand: string | null;

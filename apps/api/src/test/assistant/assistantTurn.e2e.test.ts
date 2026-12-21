@@ -124,6 +124,7 @@ const stockMotos =
   vi.fn<(filter: { brand?: string }) => Promise<CatalogMoto[]>>();
 
 const BERA: Product = {
+  id: 'p-1',
   name: 'Moto Bera SBR 150',
   model: 'SBR 150',
   brand: 'Bera',
@@ -1547,6 +1548,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
   describe('similar motos when one has no stock', () => {
     const COBRA_200: Product = {
+      id: 'p-cobra',
       name: 'Bera Cobra 200',
       model: 'Cobra 200',
       brand: 'Bera',
