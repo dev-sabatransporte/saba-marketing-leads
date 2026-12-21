@@ -61,6 +61,17 @@ describe('evaluateCase', () => {
     ).toEqual([]);
   });
 
+  it('checks a request for the catalog like any other decision', () => {
+    const testCase = bankCase({ expected: { kind: 'show_catalog' } });
+
+    expect(
+      failedRules(testCase, { kind: 'show_catalog', searches: [] })
+    ).toEqual([]);
+    expect(
+      failedRules(testCase, answer('Tenemos motos Bera y Empire.'))
+    ).toEqual(['decision']);
+  });
+
   it('fails the decision when the turn could not finish', () => {
     expect(
       failedRules(bankCase(), {
@@ -347,6 +358,13 @@ describe('BANK_CASES', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('covers requests for motos in general with show_catalog', () => {
+    expect(
+      BANK_CASES.filter(({ expected }) => expected.kind === 'show_catalog')
+        .length
+    ).toBeGreaterThanOrEqual(3);
+  });
+
   it('gives every courtesy case the data that ends the courtesy', () => {
     for (const testCase of BANK_CASES.filter((entry) => entry.courtesy)) {
       expect(
@@ -366,6 +384,15 @@ describe('parseRun', () => {
   it('reads back a saved run', () => {
     const json: unknown = JSON.parse(JSON.stringify(saved()));
     expect(parseRun(json)).toEqual(saved());
+  });
+
+  it('reads back a run with a request for the catalog', () => {
+    const withCatalog = run([
+      { id: 'a', outcome: { kind: 'show_catalog', searches: [] } },
+    ]);
+    expect(parseRun(JSON.parse(JSON.stringify(withCatalog)))).toEqual(
+      withCatalog
+    );
   });
 
   it('rejects a run saved in another shape', () => {

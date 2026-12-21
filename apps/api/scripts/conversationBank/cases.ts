@@ -183,6 +183,38 @@ export const BANK_CASES: BankCase[] = [
     turns: [{ role: 'user', content: '¿Manejan motos Empire?' }],
     expected: { kind: 'answer', mentions: ['Empire'] },
   },
+  // Motos in general: the brands with stock, never a search or a handoff.
+  {
+    id: 'catalog-what-motos',
+    description: 'Pregunta qué motos hay, sin marca ni modelo',
+    turns: [{ role: 'user', content: '¿Qué motos tienen?' }],
+    expected: { kind: 'show_catalog' },
+  },
+  {
+    id: 'catalog-wants-a-moto',
+    description: 'Quiere una moto, sin decir cuál',
+    turns: [{ role: 'user', content: 'Buenas, quiero comprar una moto' }],
+    expected: { kind: 'show_catalog' },
+  },
+  {
+    id: 'catalog-what-brands',
+    description: 'Pregunta qué marcas manejan',
+    turns: [{ role: 'user', content: '¿Qué marcas de motos manejan?' }],
+    expected: { kind: 'show_catalog' },
+  },
+  {
+    id: 'catalog-what-is-available',
+    description: 'Pregunta qué hay disponible después de hablar de una sede',
+    turns: [
+      { role: 'user', content: '¿Dónde queda la sede de Valencia?' },
+      {
+        role: 'assistant',
+        content: 'La Sede Valencia queda en la Av. Cedeño.',
+      },
+      { role: 'user', content: 'y qué motos tienen disponibles?' },
+    ],
+    expected: { kind: 'show_catalog' },
+  },
   {
     id: 'product-category',
     description:
