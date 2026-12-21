@@ -13,3 +13,13 @@ export const MAX_PRODUCT_SEARCHES = 3;
 export function tooManySearchesDetail(): string {
   return `el modelo pidió más de ${MAX_PRODUCT_SEARCHES} búsquedas`;
 }
+
+/** A moto with stock as Saba's `/api/assistant/motos` returns it: never an amount. */
+export interface CatalogMoto {
+  /** Saba's product id: its page is `/product/<id>`. */
+  id: string;
+  name: string;
+  model: string | null;
+  brand: string | null;
+  categories: string[];
+}
