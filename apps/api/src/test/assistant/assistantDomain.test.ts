@@ -13,7 +13,6 @@ import {
   GREETING_REPLY,
   greetingFor,
   introduction,
-  PRICING_REPLY,
   withIntroduction,
 } from '../../modules/assistant/domain/fixedReplies';
 import {
@@ -757,19 +756,11 @@ describe('emoji', () => {
     expect(emojiCount(withOneEmoji('👋 hola 👍🏽\n📍 Catia'))).toBe(1);
   });
 
-  it('has a fixed text for greetings and prices', () => {
+  it('has a fixed text for greetings', () => {
     expect(variantsOf('greeting')).toEqual([GREETING_REPLY]);
     expect(GREETING_REPLY).toBe(
       'Puedo ayudarte con nuestros productos, nuestras sedes y sus horarios de atención. ¿Qué necesitas?'
     );
-    expect(variantsOf('pricing')).toEqual([PRICING_REPLY]);
-    expect(PRICING_REPLY).toBe(
-      'Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com'
-    );
-  });
-
-  it('the prices text never trips the amount check', () => {
-    expect(mentionsAnAmount(PRICING_REPLY)).toBe(false);
   });
 });
 

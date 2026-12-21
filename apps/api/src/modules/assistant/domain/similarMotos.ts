@@ -27,7 +27,8 @@ const ADVISOR_TITLE = 'Hablar con asesor';
 // A moto whose displacement Saba lacks goes after every one that has it.
 const UNKNOWN_DISTANCE = Number.MAX_SAFE_INTEGER;
 
-function sameText(a: string | null, b: string | null): boolean {
+/** The same name, case, accents and surrounding spaces aside. */
+export function sameText(a: string | null, b: string | null): boolean {
   return !!a && !!b && foldText(a).trim() === foldText(b).trim();
 }
 

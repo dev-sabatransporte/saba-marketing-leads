@@ -6,7 +6,8 @@ export const WELCOME_OPTIONS = [
   { id: 'welcome_stores', title: 'Sedes y horarios' },
   { id: 'welcome_advisor', title: 'Hablar con asesor' },
 ] as const satisfies readonly { id: string; title: string }[];
-export type WelcomeOption = (typeof WELCOME_OPTIONS)[number]['id'];
+export type WelcomeButton = (typeof WELCOME_OPTIONS)[number];
+export type WelcomeOption = WelcomeButton['id'];
 
 function foldedTitle(text: string): string {
   return foldText(text).trim().replace(/\s+/g, ' ');
@@ -39,7 +40,7 @@ export function chosenWelcomeOption(message: {
  */
 export function welcomeOptions(
   advisorButton: boolean
-): readonly (typeof WELCOME_OPTIONS)[number][] {
+): readonly WelcomeButton[] {
   return advisorButton
     ? WELCOME_OPTIONS
     : WELCOME_OPTIONS.filter(({ id }) => id !== 'welcome_advisor');

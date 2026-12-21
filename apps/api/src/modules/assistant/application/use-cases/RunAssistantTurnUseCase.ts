@@ -47,8 +47,15 @@ import type { Store } from '../../domain/instructions';
 import { buildInstructions } from '../../domain/instructions';
 import { withMapLinks } from '../../domain/mapLinks';
 import {
+  type PricedMoto,
+  pricedMoto,
+  pricingButtons,
+  pricingText,
+} from '../../domain/pricing';
+import {
   type CatalogMoto,
   MAX_PRODUCT_SEARCHES,
+  type Product,
   tooManySearchesDetail,
 } from '../../domain/product';
 import {
@@ -141,9 +148,12 @@ interface Outbox {
   pick: (text: FixedText) => Promise<FixedTextChoice>;
 }
 
-/** What goes out: the model's words, or a fixed text in one of its variations. */
+/**
+ * What goes out: the model's words, or a fixed text in one of its
+ * variations, worded as is or, with `text`, filled in by the code.
+ */
 type Message =
-  | { text: string; fixedText: null }
+  | { text: string; fixedText: FixedTextChoice | null }
   | { fixedText: FixedTextChoice };
 
 /** Buttons or a list that go with a message's words, and its wording should WhatsApp reject them. */
@@ -228,7 +238,19 @@ const seeBrandsOptions: ReplyOptions = {
 };
 
 function wordsOf(message: Message): string {
-  return message.fixedText ? wordingOf(message.fixedText) : message.text;
+  return 'text' in message ? message.text : wordingOf(message.fixedText);
+}
+
+// Without the buttons the words already offer the stores: the customer can ask.
+function pricingOptions(advisorButton: boolean): ReplyOptions {
+  return {
+    withText: (text) => ({
+      kind: 'buttons',
+      body: text,
+      buttons: pricingButtons(advisorButton),
+    }),
+    asText: (text) => text,
+  };
 }
 
 type Decision =
@@ -513,6 +535,13 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     if (reply.kind === 'fixed' && reply.reply === 'greeting') {
       return this.welcome(outbox, 'model', advisorButton, billed);
     }
+    if (reply.kind === 'fixed' && reply.reply === 'pricing') {
+      const moto = await this.pricedMoto(
+        reply.product ?? null,
+        searches.flatMap(({ products }) => products)
+      );
+      return this.pricing(outbox, moto, null, advisorButton, billed);
+    }
     if (reply.kind === 'fixed') {
       return this.answer(
         outbox,
@@ -520,15 +549,14 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         { reason: reply.reply, errorDetail: null, ...billed }
       );
     }
+    // Never the moto's page: the model's words are not to be trusted here.
     if (mentionsAnAmount(reply.text)) {
-      return this.answer(
+      return this.pricing(
         outbox,
-        { fixedText: await outbox.pick('pricing') },
-        {
-          reason: 'pricing',
-          errorDetail: 'la respuesta mencionaba un monto; no se envió',
-          ...billed,
-        }
+        null,
+        'la respuesta mencionaba un monto; no se envió',
+        advisorButton,
+        billed
       );
     }
     return this.answer(
@@ -536,6 +564,46 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       { text: withMapLinks(withOneEmoji(reply.text), stores), fixedText: null },
       { reason: null, errorDetail: null, ...billed }
     );
+  }
+
+  /**
+   * Where to see the prices, never an amount: the page of the one moto asked
+   * about or the home page, inviting to visit a store, with "Sedes y
+   * horarios" and, unless the setting is off, "Hablar con asesor".
+   */
+  private async pricing(
+    outbox: Outbox,
+    moto: PricedMoto | null,
+    errorDetail: string | null,
+    advisorButton: boolean,
+    billed: Billed
+  ): Promise<TurnResult> {
+    const choice = await outbox.pick('pricing');
+    return this.answer(
+      outbox,
+      { text: pricingText(choice, moto), fixedText: choice },
+      { reason: 'pricing', errorDetail, ...billed },
+      pricingOptions(advisorButton)
+    );
+  }
+
+  /**
+   * The moto a price question names, with its id: among this turn's
+   * searches or, found earlier in the chat, searched again by its name.
+   * `null` (the home page) when none matches or Saba does not answer.
+   */
+  private async pricedMoto(
+    name: string | null,
+    searched: Product[]
+  ): Promise<PricedMoto | null> {
+    if (!name) return null;
+    if (productNamed(name, searched)) return pricedMoto(name, searched);
+    try {
+      return pricedMoto(name, await this.products.search(name));
+    } catch (error: unknown) {
+      if (!(error instanceof CatalogUnavailableError)) throw error;
+      return null;
+    }
   }
 
   /**

@@ -7,8 +7,6 @@ export type FixedReply = (typeof FIXED_REPLIES)[number];
 
 export const GREETING_REPLY =
   'Puedo ayudarte con nuestros productos, nuestras sedes y sus horarios de atención. ¿Qué necesitas?';
-export const PRICING_REPLY =
-  'Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com';
 
 const GREETINGS = ['Buenos días', 'Buenas tardes', 'Buenas noches'] as const;
 const INTRODUCTION_TAIL =

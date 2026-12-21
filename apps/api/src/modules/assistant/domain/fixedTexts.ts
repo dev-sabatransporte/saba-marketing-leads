@@ -1,5 +1,5 @@
 import { ASSISTANT_FIXED_TEXTS } from '@repo/schemas';
-import { GREETING_REPLY, PRICING_REPLY } from './fixedReplies';
+import { GREETING_REPLY } from './fixedReplies';
 
 /** Texts the code sends on its own; each has one or more variations. */
 export const FIXED_TEXTS = ASSISTANT_FIXED_TEXTS;
@@ -21,7 +21,12 @@ const VARIANTS: Record<FixedText, readonly [string, ...string[]]> = {
     '¡A la orden! Aquí estoy si te surge otra duda.',
     'Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌',
   ],
-  pricing: [PRICING_REPLY],
+  // Without a moto, with "Sedes y horarios" and "Hablar con asesor". With
+  // one, the same variation links its page (`PRICING_WITH_MOTO_VARIANTS`).
+  pricing: [
+    'Los precios y las opciones de financiamiento los ves en nuestra página: www.sabatransporte.com\nSi quieres ver las motos en persona, te digo dónde están nuestras sedes.',
+    'En nuestra página tienes los precios y las opciones de financiamiento: www.sabatransporte.com\n¿Quieres pasar a verlas? Te cuento dónde quedan nuestras sedes.',
+  ],
   // No promise of a time: a handoff may come at night or on a holiday.
   handoff_notice: [
     'Te paso con un asesor de Saba. Te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas.',
