@@ -36,14 +36,20 @@ globalThis.fetch = async (input, init) => {
     stop: copy.stop_reason,
     out: copy.usage?.output_tokens,
     blocks: (copy.content ?? [])
-      .map((b: { type: string; text?: string; thinking?: string; name?: string }) =>
-        b.type === 'text'
-          ? `text(${b.text?.length}ch)`
-          : b.type === 'thinking'
-            ? `thinking(${b.thinking?.length}ch)`
-            : b.type === 'tool_use'
-              ? `tool:${b.name}`
-              : b.type
+      .map(
+        (b: {
+          type: string;
+          text?: string;
+          thinking?: string;
+          name?: string;
+        }) =>
+          b.type === 'text'
+            ? `text(${b.text?.length}ch)`
+            : b.type === 'thinking'
+              ? `thinking(${b.thinking?.length}ch)`
+              : b.type === 'tool_use'
+                ? `tool:${b.name}`
+                : b.type
       )
       .join(' + '),
   };
@@ -55,7 +61,9 @@ async function main(): Promise<void> {
   const config = loadAssistantConfig();
   const model = new AnthropicAssistantModel(config);
   const instructions = buildInstructions(BANK_STORES, { simpleReplies: true });
-  console.log(`model=${config.model} mode=${mode} runs=${runs} max=${maxTokens || 'adapter'}`);
+  console.log(
+    `model=${config.model} mode=${mode} runs=${runs} max=${maxTokens || 'adapter'}`
+  );
   for (const id of ids) {
     const bankCase = BANK_CASES.find((c) => c.id === id);
     if (!bankCase) throw new Error(id);
