@@ -15,6 +15,7 @@ import {
   brandsListAsText,
   type CatalogPick,
   catalogPick,
+  matchBrand,
   motoDetail,
   motosList,
   motosListAsText,
@@ -466,6 +467,15 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     if (reply.kind === 'handoff') {
       return handOver(reply.reason, { errorDetail: null, ...billed });
     }
+    if (reply.kind === 'show_brand') {
+      return this.catalogTour(
+        outbox,
+        { kind: 'named_brand', name: reply.brand },
+        null,
+        advisorButton,
+        billed
+      );
+    }
     if (reply.kind === 'show_catalog') {
       return this.catalogTour(
         outbox,
@@ -558,11 +568,13 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
    * The catalog with stock, as Saba has it now: the moto picked, a brand's
    * motos, or the brands. A brand left without stock shows the brands again;
    * a moto left without stock gets similar motos, and no stock at all goes to
-   * a person. `rowTitle` is what the tapped row showed.
+   * a person. A brand the customer named (`named_brand`) is looked up among
+   * those with stock; an unknown one shows the brands. `rowTitle` is what the
+   * tapped row showed.
    */
   private async catalogTour(
     outbox: Outbox,
-    pick: CatalogPick,
+    pick: CatalogPick | { kind: 'named_brand'; name: string },
     rowTitle: string | null,
     advisorButton: boolean,
     billed: Billed
@@ -587,14 +599,16 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
           answered
         );
       }
-      if (pick.kind === 'brand') {
-        const motos = await this.products.stockMotos({ brand: pick.brand });
+      const tour =
+        pick.kind === 'named_brand' ? await this.namedBrand(pick.name) : pick;
+      if (tour.kind === 'brand') {
+        const motos = await this.products.stockMotos({ brand: tour.brand });
         if (motos.length) {
           return this.answer(
             outbox,
-            { text: motosListBody(pick.brand), fixedText: null },
+            { text: motosListBody(tour.brand), fixedText: null },
             answered,
-            motosOptions(pick.brand, motos, pick.page)
+            motosOptions(tour.brand, motos, tour.page)
           );
         }
       }
@@ -609,7 +623,7 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         outbox,
         { fixedText: await outbox.pick('brands_list') },
         answered,
-        brandsOptions(brands, pick.kind === 'brands' ? pick.page : 1)
+        brandsOptions(brands, tour.kind === 'brands' ? tour.page : 1)
       );
     } catch (error: unknown) {
       // Only Saba's failures: a failed send already handed over inside answer().
@@ -619,6 +633,12 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         ...billed,
       });
     }
+  }
+
+  /** A brand the customer named, as a tap on it; an unknown one opens the brands. */
+  private async namedBrand(name: string): Promise<CatalogPick> {
+    const brand = matchBrand(name, await this.products.stockBrands());
+    return brand ? { kind: 'brand', brand, page: 1 } : BRANDS_FIRST_PAGE;
   }
 
   /**
