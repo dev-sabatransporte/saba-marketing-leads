@@ -95,7 +95,7 @@ const SENT_TEXT = `${ANSWER_TEXT}\n\n📍 Catia: https://maps.app.goo.gl/x`;
 const INTRO =
   'Buenas tardes, te responde el asistente virtual de Saba Transporte 🤖.';
 /** The first reply since the chat (re)opened carries the introduction. */
-const first = (text: string): string => `${INTRO} ${text}`;
+const first = (text: string): string => `${INTRO}\n\n${text}`;
 // With the 🤖 the 📍 goes: one emoji per message.
 const FIRST_SENT_TEXT = first(
   `${ANSWER_TEXT}\n\nCatia: https://maps.app.goo.gl/x`
@@ -501,7 +501,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
       await vi.waitFor(() => expect(sendText).toHaveBeenCalledTimes(2));
       expect(sendText.mock.calls.map(([, body]) => body)).toEqual([
-        `Buenas tardes, María, te responde el asistente virtual de Saba Transporte 🤖. ${ANSWER_TEXT}\n\nCatia: https://maps.app.goo.gl/x`,
+        `Buenas tardes, María, te responde el asistente virtual de Saba Transporte 🤖.\n\n${ANSWER_TEXT}\n\nCatia: https://maps.app.goo.gl/x`,
         SENT_TEXT,
       ]);
       const sentToModel = JSON.stringify(reply.mock.calls);
@@ -1187,7 +1187,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       categories: ['Urbana'],
     };
     const SBR_DETAIL =
-      'La Bera SBR 250 (250 CC, Deportiva) está disponible ✅ Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-1';
+      'La Bera SBR 250 (250 CC, Deportiva) está disponible ✅\n\nMira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-1';
 
     const rowTap = (id: string, title: string, wamid: string, seconds = 120) =>
       customerMessage(wamid, {
@@ -1319,7 +1319,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       expect(sendText).toHaveBeenCalledWith(
         '584140000001',
         first(
-          'La Bera SBR 250 (250 CC, Deportiva) está disponible Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-1'
+          'La Bera SBR 250 (250 CC, Deportiva) está disponible\n\nMira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-1'
         )
       );
     });
@@ -2306,7 +2306,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       );
       expect(sendText).toHaveBeenCalledWith(
         '584140000001',
-        `Buenas noches, te responde el asistente virtual de Saba Transporte 🤖. ${ANSWER_TEXT}\n\nCatia: https://maps.app.goo.gl/x`
+        `Buenas noches, te responde el asistente virtual de Saba Transporte 🤖.\n\n${ANSWER_TEXT}\n\nCatia: https://maps.app.goo.gl/x`
       );
       expect((await runs()).at(-1)).toMatchObject({ outcome: 'answered' });
     });

@@ -162,9 +162,9 @@ export function productUrl(id: string): string {
   return `${PRODUCT_PAGE}${encodeURIComponent(id)}`;
 }
 
-/** The ✅ is the message's one emoji, as with the model's replies. */
+/** The ✅ is the message's one emoji, as with the model's replies. The link goes in its own paragraph. */
 export function motoDetail(moto: CatalogMoto): string {
   const facts = motoFacts(moto);
   const name = facts.length ? `${moto.name} (${facts.join(', ')})` : moto.name;
-  return `La ${name} está disponible ✅ Mira fotos, precios y financiamiento aquí: ${productUrl(moto.id)}`;
+  return `La ${name} está disponible ✅\n\nMira fotos, precios y financiamiento aquí: ${productUrl(moto.id)}`;
 }

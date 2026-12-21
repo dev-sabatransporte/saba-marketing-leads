@@ -197,13 +197,13 @@ describe('catalogPick', () => {
 describe('motoDetail', () => {
   it('says it is available with its displacement, category and page', () => {
     expect(motoDetail(SBR)).toBe(
-      'La Bera SBR 250 (250 CC, Deportiva) está disponible ✅ Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-1'
+      'La Bera SBR 250 (250 CC, Deportiva) está disponible ✅\n\nMira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-1'
     );
   });
 
   it('leaves out the parentheses when Saba has neither', () => {
     expect(motoDetail(COBRA)).toBe(
-      'La Bera Cobra está disponible ✅ Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-2'
+      'La Bera Cobra está disponible ✅\n\nMira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-2'
     );
   });
 
