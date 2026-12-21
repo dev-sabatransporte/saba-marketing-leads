@@ -53,7 +53,7 @@ const TRANSFER_TO_HUMAN = {
       product: {
         type: 'string',
         description:
-          'Solo con out_of_stock: el nombre exacto (name) del producto sin stock, tal como lo devolvió search_products.',
+          'Con out_of_stock: el nombre exacto (name) del producto sin stock. Con pricing: el nombre exacto (name) de la única moto por cuyo precio pregunta, si la encontraste. Siempre tal como lo devolvió search_products.',
       },
     },
     required: ['reason'],
@@ -287,9 +287,12 @@ export class AnthropicAssistantModel implements AssistantModelPort {
         );
       }
       const { reason, product } = input.data;
-      if (reason === 'pricing')
-        return { kind: 'fixed', reply: 'pricing', ...billed };
-      // Only a stock handoff looks for similar motos: the name means nothing else.
+      if (reason === 'pricing') {
+        return product
+          ? { kind: 'fixed', reply: 'pricing', product, ...billed }
+          : { kind: 'fixed', reply: 'pricing', ...billed };
+      }
+      // A stock handoff looks for similar motos: other reasons need no name.
       return reason === 'out_of_stock' && product
         ? { kind: 'handoff', reason, product, ...billed }
         : { kind: 'handoff', reason, ...billed };

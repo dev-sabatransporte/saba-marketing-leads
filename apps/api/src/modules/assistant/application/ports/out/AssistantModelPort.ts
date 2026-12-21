@@ -14,7 +14,12 @@ import type { Product } from '../../../domain/product';
  */
 export type ModelDecision =
   | { kind: 'answer'; text: string }
-  | { kind: 'fixed'; reply: FixedReply }
+  | {
+      kind: 'fixed';
+      reply: FixedReply;
+      /** With `pricing`: the exact name of the one moto found it asks about. */
+      product?: string;
+    }
   | { kind: 'show_catalog' }
   /** The brand as the customer named it: the code finds it in the catalog. */
   | { kind: 'show_brand'; brand: string }

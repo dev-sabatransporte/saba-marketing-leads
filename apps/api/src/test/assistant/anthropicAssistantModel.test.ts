@@ -351,6 +351,50 @@ describe('AnthropicAssistantModel', () => {
     ).toMatchObject({ kind: 'fixed', reply: 'pricing' });
   });
 
+  it('a transfer for pricing keeps the product it names, trimmed', async () => {
+    stubFetch(
+      message({
+        stop_reason: 'tool_use',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'transfer_to_human',
+            input: { reason: 'pricing', product: ' Moto Bera SBR 150 ' },
+          },
+        ],
+      })
+    );
+
+    expect(
+      await new AnthropicAssistantModel(CONFIG).reply(INPUT)
+    ).toMatchObject({
+      kind: 'fixed',
+      reply: 'pricing',
+      product: 'Moto Bera SBR 150',
+    });
+  });
+
+  it('a transfer for pricing without a product carries none', async () => {
+    stubFetch(
+      message({
+        stop_reason: 'tool_use',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'transfer_to_human',
+            input: { reason: 'pricing', product: '  ' },
+          },
+        ],
+      })
+    );
+
+    const reply = await new AnthropicAssistantModel(CONFIG).reply(INPUT);
+    expect(reply).toMatchObject({ kind: 'fixed', reply: 'pricing' });
+    expect(reply).not.toHaveProperty('product');
+  });
+
   it.each([
     ['greeting_only', 'greeting'],
     ['closing', 'closing'],
