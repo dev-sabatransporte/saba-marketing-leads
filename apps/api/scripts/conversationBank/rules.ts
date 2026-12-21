@@ -20,6 +20,7 @@ export type ExpectedDecision = (
   | { kind: 'fixed'; reply: FixedReply }
   | { kind: 'show_catalog' }
   | { kind: 'show_brand'; brand: string }
+  | { kind: 'not_a_motorcycle' }
   | { kind: 'handoff'; reason: ModelHandoffReason }
 ) & {
   /** Exact product name the decision must carry, once the tools can name one. */
@@ -71,6 +72,8 @@ export function decisionLabel(
       return 'show_catalog';
     case 'show_brand':
       return `show_brand:${normalize(decision.brand)}`;
+    case 'not_a_motorcycle':
+      return 'not_a_motorcycle';
     case 'handoff':
       return `handoff:${decision.reason}`;
     case 'failed':

@@ -2107,6 +2107,54 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       ]);
     });
 
+    describe('something that is not a moto (not_a_motorcycle)', () => {
+      const NOT_A_MOTORCYCLE_TEXT =
+        'Por ahora solo vendemos motos, así que ese producto no lo tenemos. Si te interesa, puedes ver las marcas de motos que tenemos disponibles.';
+
+      it('says only motos are sold and offers the brands, without handing over', async () => {
+        await turnOn();
+        reply.mockResolvedValue({ ...REPLY, kind: 'not_a_motorcycle' });
+
+        await receive(textMessage('¿Venden cascos?'));
+        const run = await waitForRun();
+
+        expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+          kind: 'buttons',
+          body: first(NOT_A_MOTORCYCLE_TEXT),
+          buttons: [{ id: 'brands_page:1', title: 'Ver marcas' }],
+        });
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          reason: null,
+          fixedText: 'not_a_motorcycle',
+          model: 'claude-sonnet-5-5',
+        });
+        expect(await conversation()).toMatchObject({
+          handoffReason: null,
+          handoffRequestedAt: null,
+        });
+      });
+
+      it('says it every time: it never hands over', async () => {
+        await turnOn();
+        reply.mockResolvedValue({ ...REPLY, kind: 'not_a_motorcycle' });
+        await receive(textMessage('¿Venden cascos?', 'wamid.IN1'));
+        await waitForRun();
+
+        await receive(textMessage('¿y repuestos?', 'wamid.IN2', 60));
+        await vi.waitFor(async () =>
+          expect(await getTestDb().select().from(assistantRuns)).toHaveLength(2)
+        );
+
+        expect(sendInteractive).toHaveBeenLastCalledWith('584140000001', {
+          kind: 'buttons',
+          body: NOT_A_MOTORCYCLE_TEXT,
+          buttons: [{ id: 'brands_page:1', title: 'Ver marcas' }],
+        });
+        expect(await conversation()).toMatchObject({ handoffReason: null });
+      });
+    });
+
     /** The prices text went out as an answer: no "Necesita asesor". */
     async function expectPricesText() {
       const run = await waitForRun();

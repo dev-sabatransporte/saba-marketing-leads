@@ -114,6 +114,11 @@ describe('AnthropicAssistantModel', () => {
           strict: true,
           input_schema: expect.objectContaining({ required: ['brand'] }),
         }),
+        expect.objectContaining({
+          name: 'not_a_motorcycle',
+          strict: true,
+          input_schema: expect.objectContaining({ properties: {} }),
+        }),
       ],
     });
   });
@@ -381,6 +386,27 @@ describe('AnthropicAssistantModel', () => {
     expect(
       await new AnthropicAssistantModel(CONFIG).reply(INPUT)
     ).toMatchObject({ kind: 'show_catalog', model: 'claude-sonnet-5-5' });
+  });
+
+  it('not_a_motorcycle says only motos are sold, ignoring any text the model wrote', async () => {
+    stubFetch(
+      message({
+        stop_reason: 'tool_use',
+        content: [
+          { type: 'text', text: 'No vendemos cascos.' },
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'not_a_motorcycle',
+            input: {},
+          },
+        ],
+      })
+    );
+
+    expect(
+      await new AnthropicAssistantModel(CONFIG).reply(INPUT)
+    ).toMatchObject({ kind: 'not_a_motorcycle', model: 'claude-sonnet-5-5' });
   });
 
   it('show_brand asks for the motos of the brand it names', async () => {

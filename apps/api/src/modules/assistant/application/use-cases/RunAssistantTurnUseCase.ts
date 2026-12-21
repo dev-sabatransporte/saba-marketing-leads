@@ -20,6 +20,7 @@ import {
   motosList,
   motosListAsText,
   motosListBody,
+  SEE_BRANDS_BUTTON,
 } from '../../domain/catalogTour';
 import {
   aPersonHasTheChat,
@@ -215,6 +216,16 @@ function noSimilarOptions(advisorButton: boolean): ReplyOptions {
     asText: (text) => text,
   };
 }
+
+// Without the button the words already offer the brands: the customer can write it.
+const seeBrandsOptions: ReplyOptions = {
+  withText: (text) => ({
+    kind: 'buttons',
+    body: text,
+    buttons: [SEE_BRANDS_BUTTON],
+  }),
+  asText: (text) => text,
+};
 
 function wordsOf(message: Message): string {
   return message.fixedText ? wordingOf(message.fixedText) : message.text;
@@ -466,6 +477,14 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     }
     if (reply.kind === 'handoff') {
       return handOver(reply.reason, { errorDetail: null, ...billed });
+    }
+    if (reply.kind === 'not_a_motorcycle') {
+      return this.answer(
+        outbox,
+        { fixedText: await outbox.pick('not_a_motorcycle') },
+        { reason: null, errorDetail: null, ...billed },
+        seeBrandsOptions
+      );
     }
     if (reply.kind === 'show_brand') {
       return this.catalogTour(

@@ -130,6 +130,11 @@ describe('buildInstructions', () => {
     expect(text).not.toMatch(/como "motos"/);
   });
 
+  it('sends a product that is not a moto (helmets, parts, a car) to not_a_motorcycle, without a search', () => {
+    const text = buildInstructions(null, PLAIN);
+    expect(text).toMatch(/no es una moto[^\n]*cascos[^\n]*not_a_motorcycle/);
+  });
+
   it('sends a request naming only a brand to show_brand, and a model or category to a search', () => {
     const text = buildInstructions(null, PLAIN);
     expect(text).toMatch(
