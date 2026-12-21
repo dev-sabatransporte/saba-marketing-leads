@@ -44,6 +44,19 @@ const VARIANTS: Record<FixedText, readonly [string, ...string[]]> = {
   brands_list: [
     'Estas son las marcas que tenemos disponibles. Elige una para ver sus motos 👇',
   ],
+  // Goes out with the list of similar motos with stock ("Ver opciones").
+  similar_motos: [
+    'Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te muestro otras parecidas que sí están disponibles.',
+    'Por ahora no tenemos stock de ese modelo. Mira estas opciones parecidas que sí tenemos disponibles.',
+  ],
+  // Goes out with the buttons "Ver marcas" and "Hablar con asesor".
+  no_similar_motos: [
+    'Ese modelo sí lo manejamos, pero ahora no tenemos stock, ni de otras parecidas. Puedes ver lo que tenemos disponible o hablar con un asesor.',
+  ],
+  // The same with the advisor button off: only "Ver marcas".
+  no_similar_motos_no_advisor: [
+    'Ese modelo sí lo manejamos, pero ahora no tenemos stock, ni de otras parecidas. Puedes ver lo que tenemos disponible.',
+  ],
 };
 
 export function variantsOf(text: FixedText): readonly string[] {

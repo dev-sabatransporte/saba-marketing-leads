@@ -35,6 +35,9 @@ export const ASSISTANT_FIXED_TEXTS = [
   'welcome',
   'stores_list',
   'brands_list',
+  'similar_motos',
+  'no_similar_motos',
+  'no_similar_motos_no_advisor',
 ] as const;
 export const assistantFixedTextSchema = z.enum(ASSISTANT_FIXED_TEXTS);
 export type TAssistantFixedText = z.infer<typeof assistantFixedTextSchema>;
