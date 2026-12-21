@@ -54,6 +54,9 @@ const FIXED_TEXT_LABELS: Record<FixedText, string> = {
   welcome: 'Bienvenida',
   stores_list: 'Lista de sedes',
   brands_list: 'Lista de marcas',
+  similar_motos: 'Parecidas sin stock',
+  no_similar_motos: 'Sin stock y sin parecidas',
+  no_similar_motos_no_advisor: 'Sin stock y sin parecidas (sin asesor)',
 };
 
 /** "Texto fijo: Cierre, versión 2 de 3"; without the count if it has one version. */

@@ -78,7 +78,12 @@ async function playCase(
       case 'show_catalog':
         return { kind: 'show_catalog', searches: queries() };
       case 'handoff':
-        return { kind: 'handoff', reason: reply.reason, searches: queries() };
+        return {
+          kind: 'handoff',
+          reason: reply.reason,
+          ...(reply.product ? { product: reply.product } : {}),
+          searches: queries(),
+        };
       case 'search_products':
         if (searches.length === MAX_PRODUCT_SEARCHES) {
           return {

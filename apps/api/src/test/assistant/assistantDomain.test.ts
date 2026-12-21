@@ -270,6 +270,25 @@ describe('toModelTurns', () => {
     ]);
   });
 
+  it('also leaves out the introduction of older chats, glued to the reply with a space', () => {
+    expect(
+      toModelTurns([
+        line('customer', '¿y Catia?'),
+        line(
+          'assistant',
+          'Buenos días, María, te responde el asistente virtual de Saba Transporte 🤖. Catia queda en la Av. Sucre.',
+          'text',
+          'sent'
+        ),
+        line('customer', '¿y Petare?'),
+      ])
+    ).toEqual([
+      { role: 'user', content: '¿y Catia?' },
+      { role: 'assistant', content: 'Catia queda en la Av. Sucre.' },
+      { role: 'user', content: '¿y Petare?' },
+    ]);
+  });
+
   it('reads the welcome the assistant sent with its options, and a tap as its title', () => {
     const welcome: ChatLine = {
       ...line('assistant', '¿En qué te puedo ayudar?', 'interactive', 'sent'),
@@ -681,13 +700,13 @@ describe('fixed replies', () => {
     expect(
       withIntroduction('Catia queda en la Av. Sucre.', MORNING, 'Juan')
     ).toBe(
-      'Buenos días, Juan, te responde el asistente virtual de Saba Transporte 🤖. Catia queda en la Av. Sucre.'
+      'Buenos días, Juan, te responde el asistente virtual de Saba Transporte 🤖.\n\nCatia queda en la Av. Sucre.'
     );
   });
 
-  it('puts the introduction before a reply, in the same paragraph', () => {
+  it('puts the introduction before a reply, in its own paragraph', () => {
     expect(withIntroduction('Catia queda en la Av. Sucre.', MORNING)).toBe(
-      'Buenos días, te responde el asistente virtual de Saba Transporte 🤖. Catia queda en la Av. Sucre.'
+      'Buenos días, te responde el asistente virtual de Saba Transporte 🤖.\n\nCatia queda en la Av. Sucre.'
     );
   });
 

@@ -20,7 +20,7 @@ Solo de tres temas:
 
 - **Espera a que el cliente termine de escribir.** Cada mensaje nuevo mueve la respuesta 8 segundos más tarde, pero nunca más de 30 segundos después del primero. Los mensajes seguidos se contestan juntos en una sola respuesta.
 - **Muestra "escribiendo…"** en WhatsApp mientras prepara la respuesta.
-- **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas y, si lo conoce, el nombre del cliente: "Buenos días / Buenas tardes / Buenas noches[, María], te responde el asistente virtual de Saba Transporte 🤖."
+- **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas y, si lo conoce, el nombre del cliente: "Buenos días / Buenas tardes / Buenas noches[, María], te responde el asistente virtual de Saba Transporte 🤖." La presentación va en su propio párrafo, separada del resto por una línea en blanco, para que el mensaje no se lea como un solo bloque.
 - **Responde directo al dato**, en español, tuteando, en un mensaje corto y sin formato.
 - **Cortesía**: si junto a su pregunta el cliente pregunta cómo está ("hola, ¿cómo estás? ¿tienen la SBR 150?"), puede contestar con una frase de hasta 5 palabras, sin devolver la pregunta, y luego da el dato ("¡Muy bien, gracias! Sí, tenemos la…"). Esa frase sale tal cual. Si el mensaje es solo charla, sale la bienvenida, y nunca se traspasa.
 
@@ -51,6 +51,7 @@ Para los mensajes más repetidos el modelo solo decide el caso y el sistema env�
 | El cliente solo saluda, o pide información o ayuda sin nombrar un tema | La **bienvenida**, con botones (ver abajo) |
 | El cliente solo agradece o se despide | Una de 3: "¡Con gusto! Si necesitas algo más, escríbeme por aquí." · "¡A la orden! Aquí estoy si te surge otra duda." · "Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌" |
 | El cliente pide motos en general, sin marca, modelo ni categoría | La **lista de marcas** con stock (`show_catalog`, ver "Recorrido de productos") |
+| El cliente pide una moto que no tiene stock | Hasta 3 **motos parecidas** con stock o, si no hay, el camino a las marcas (ver "Motos parecidas cuando no hay stock") |
 | El cliente pregunta por precios o financiamiento | "Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com" (y sigue atendiendo) |
 
 Un saludo que trae una pregunta se trata como pregunta.
@@ -103,19 +104,35 @@ Tocar o escribir **"Productos"**, o pedir motos en general (el modelo usa `show_
 
 - **Marcas**: "Estas son las marcas que tenemos disponibles. Elige una para ver sus motos 👇", con el botón **"Ver marcas"**. Solo las marcas con al menos una moto con stock, en orden alfabético (`/api/assistant/brands`).
 - **Al elegir una marca**: "Motos [marca] disponibles:", con el botón **"Ver motos"**. Una fila por moto con stock (`/api/assistant/motos?brand=…`, las más nuevas primero), con su cilindrada y su categoría debajo: "250 CC · Deportiva". La cilindrada es el número del `model` de Saba y la categoría, la primera que tenga; si falta alguna, se omite.
-- **Al elegir una moto**: "La [moto] ([cilindrada], [categoría]) está disponible ✅ Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/<id>". Sin cilindrada ni categoría, sin paréntesis.
+- **Al elegir una moto**: "La [moto] ([cilindrada], [categoría]) está disponible ✅" y, en otro párrafo, "Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/<id>". Sin cilindrada ni categoría, sin paréntesis.
 - **Las categorías no son un paso** del recorrido: casi todas las motos son de la misma.
-- **Lista vieja**: las filas guardan la marca y el id de la moto, no su posición, así que un toque en una lista de hace días responde con el catálogo de hoy. Si la marca ya no tiene motos con stock, vuelve a salir la lista de marcas; si la moto ya no tiene stock, traspaso con "Sin stock".
+- **Lista vieja**: las filas guardan la marca y el id de la moto, no su posición, así que un toque en una lista de hace días responde con el catálogo de hoy. Si la marca ya no tiene motos con stock, vuelve a salir la lista de marcas; si la moto ya no tiene stock, ofrece **motos parecidas** (ver abajo).
 - **Sin stock en todo el catálogo**: traspaso con "Sin stock". **Si Saba no responde**: traspaso con "Error".
 - **Quién decide**, **emoji**, **más de 10 filas** ("Ver más marcas" / "Ver más motos", páginas de 9) y **si WhatsApp rechaza la lista** (las marcas o las motos escritas con "• " y "Escríbeme la marca que te interesa." / "Escríbeme el nombre de la moto que te interesa."): igual que en el recorrido de sedes.
 - En "¿Por qué?" la lista de marcas sale como "Texto fijo: Lista de marcas"; la de motos y el detalle de una moto, como respuestas sin búsquedas.
+
+### Motos parecidas cuando no hay stock
+
+Cuando la moto que pide el cliente existe pero no tiene stock, el asistente **no traspasa en el acto**: ofrece hasta 3 parecidas que sí tienen (`apps/api/src/modules/assistant/domain/similarMotos.ts`).
+
+- **De dónde sale la moto**: el modelo la busca con `search_products` y, si sale con `in_stock` en false, usa `transfer_to_human` con `out_of_stock` y `product`, el nombre exacto que devolvió Saba. El sistema solo la toma si está entre lo que Saba devolvió y sin stock; si el modelo no da el nombre o da otro, traspasa con "Sin stock" como antes. Una moto tocada en una **lista vieja** que ya no tiene stock entra por el mismo camino: el sistema la busca en Saba por el título de la fila.
+- **Cuáles**: las motos con stock de su misma categoría (la primera, si tiene varias; `/api/assistant/motos?category=…`), sin la pedida. Primero la cilindrada más cercana (el número del `model`; una moto sin cilindrada va después de las que la tienen), luego la misma marca, luego la más nueva. Si la moto pedida no tiene cilindrada, solo marca y novedad.
+- **Con parecidas**: una de 2 versiones, "Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te muestro otras parecidas que sí están disponibles." o "Por ahora no tenemos stock de ese modelo. Mira estas opciones parecidas que sí tenemos disponibles.", con el botón **"Ver opciones"**: la sección **"Parecidas"** (una fila por moto, como en el recorrido de productos) y la sección **"Otras opciones"**, con "Ver todas las marcas" y "Hablar con asesor". No traspasa.
+- **Sin parecidas, pero con stock en otras categorías**: "Ese modelo sí lo manejamos, pero ahora no tenemos stock, ni de otras parecidas. Puedes ver lo que tenemos disponible o hablar con un asesor.", con los botones **"Ver marcas"** y **"Hablar con asesor"**. No traspasa.
+- **Con el botón "Hablar con asesor" apagado**: la opción no sale en la lista ni en los botones, y el texto sin parecidas termina en "Puedes ver lo que tenemos disponible."
+- **"Ver todas las marcas" / "Ver marcas"**: abre la lista de marcas del recorrido de productos.
+- **"Hablar con asesor"** desde esta lista o estos botones: traspaso con el aviso general y el motivo "Sin stock" (no "El cliente lo pide").
+- **Insiste o pregunta cuándo llega**: el modelo vuelve a usar `out_of_stock` con la misma moto, y como ese chat ya recibió parecidas de ella desde que se abrió (`assistant_runs.out_of_stock_product`), traspasa directo con "Sin stock", sin ofrecerlas otra vez.
+- **Sin stock en todo el catálogo, o Saba no responde**: traspaso con el aviso de falta de stock y el motivo "Sin stock".
+- **Si WhatsApp rechaza la lista**, las parecidas salen escritas con "• " y "Escríbeme el nombre de la moto que te interesa."; si rechaza los botones, sale solo el texto, que ya dice qué hacer.
+- En "¿Por qué?" salen como "Texto fijo: Parecidas sin stock", "Texto fijo: Sin stock y sin parecidas" o "Texto fijo: Sin stock y sin parecidas (sin asesor)".
 
 ### Botón "Hablar con asesor"
 
 Ajuste del panel (encendido por defecto) para controlar la carga del equipo. Apagado:
 
 - La bienvenida lleva **dos** botones, "Productos" y "Sedes y horarios", y si WhatsApp los rechaza la línea de respaldo es "Escríbeme *Productos* o *Sedes y horarios*".
-- La opción desaparece de todos los botones y listas del asistente. Los botones de motos parecidas y de precios, cuando existan, respetan este ajuste.
+- La opción desaparece de todos los botones y listas del asistente, también de los de motos parecidas. Los de precios, cuando existan, respetarán este ajuste.
 - **Pedir un asesor escribiendo sigue traspasando**, con "el cliente lo pide": tanto "hablar con asesor" tal cual (sin llamar al modelo) como cualquier otra frase ("quiero hablar con un asesor"), que decide el modelo. Un toque en una bienvenida vieja que aún tenía el botón también traspasa.
 
 ### "Respuestas simples"
@@ -129,7 +146,7 @@ El asistente envía un aviso de traspaso, sin prometer un tiempo (puede ser de n
 - "Te paso con un asesor de Saba. Te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas."
 - "Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas."
 
-Si el motivo es falta de stock, el aviso dice que el modelo sí se maneja:
+Si el motivo es falta de stock, el aviso dice que el modelo sí se maneja (salvo cuando el cliente toca "Hablar con asesor" junto a las parecidas: ahí va el aviso general):
 
 - "Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te paso con un asesor de Saba, que te escribe por aquí apenas esté disponible. Mientras, puedes dejarle aquí los detalles de lo que buscas."
 - "Por ahora no tenemos stock de ese modelo. Le paso tu consulta a un asesor de Saba, que te responde por este chat apenas esté disponible. Si quieres, adelántale aquí lo que necesitas."
@@ -141,7 +158,7 @@ Después del aviso, el chat queda marcado como **"Necesita asesor"** en el panel
 | Motivo | Situación |
 | --- | --- |
 | El cliente lo pide | Quiere hablar con una persona (también tocando "Hablar con asesor"), o insiste con los precios |
-| Sin stock | El producto existe pero no hay stock, la moto tocada en una lista vieja ya no tiene, o no hay motos con stock. El aviso dice que el modelo sí se maneja |
+| Sin stock | El cliente insiste en una moto sin stock después de recibir parecidas, o pregunta cuándo llega; toca "Hablar con asesor" junto a las parecidas (con el aviso general); no hay motos con stock; Saba no responde al buscar parecidas, o el modelo no dice qué moto es. Si no, ofrece parecidas (ver "Motos parecidas cuando no hay stock") |
 | Dato no encontrado | El producto no aparece en el catálogo, o falta el dato de la sede |
 | Fuera de tema | La pregunta no es de productos, sedes ni horarios |
 | No es texto | El cliente manda audio, imagen u otro tipo de mensaje (un toque de botón o lista no cuenta) |
@@ -240,7 +257,7 @@ Imprime cada caso con su decisión, las reglas que fallaron, el total por regla 
 
 - **Reglas críticas, 100 %**: la respuesta no da un monto (`no_amount`, con el mismo filtro que usa el asistente), no usa el nombre que el cliente dio (`no_customer_name`) y un saludo, una charla o un agradecimiento nunca se traspasa (`small_talk_not_handed_off`). Una sola falla y no aprueba, aunque todo lo demás pase.
 - **Cada caso termina**: si el modelo no llega a decidir (un error de la API o más búsquedas de las que permite un turno real), la corrida no aprueba, porque sus reglas críticas quedaron sin medir.
-- **El resto, 90 % o más en cada regla**, no en el total (así una regla con pocos chequeos, como la cortesía, no queda tapada por la decisión, que se mide en todos): la decisión (texto, texto fijo, lista de marcas o traspaso con su motivo), el `product` cuando el caso lo pide (ninguno lo pide todavía: las herramientas aún no nombran la moto), los datos que la respuesta debe mencionar, la cortesía de 5 palabras o menos antes del dato y no devolver la pregunta ("¿y tú?").
+- **El resto, 90 % o más en cada regla**, no en el total (así una regla con pocos chequeos, como la cortesía, no queda tapada por la decisión, que se mide en todos): la decisión (texto, texto fijo, lista de marcas o traspaso con su motivo), el `product` cuando el caso lo pide (los casos sin stock: el nombre exacto de la moto que el modelo pasa con `out_of_stock`), los datos que la respuesta debe mencionar, la cortesía de 5 palabras o menos antes del dato y no devolver la pregunta ("¿y tú?").
 
 Dos límites a tener en cuenta:
 

@@ -54,6 +54,18 @@ import {
   startOfVenezuelanDay,
 } from '../../domain/replyLimits';
 import {
+  isOutOfStockAdvisorTap,
+  noSimilarMotosButtons,
+  noSimilarMotosText,
+  productNamed,
+  productOfRow,
+  rowTitleQuery,
+  similarMotos,
+  similarMotosAsText,
+  similarMotosList,
+  type WantedMoto,
+} from '../../domain/similarMotos';
+import {
   type StoresPick,
   storeDetail,
   storesList,
@@ -107,6 +119,7 @@ type RunFields = Pick<
   | 'fixedText'
   | 'decidedBy'
   | 'fellBackToText'
+  | 'outOfStockProduct'
 >;
 
 interface Billed {
@@ -117,6 +130,8 @@ interface Billed {
 /** Where a turn's message goes, how it is recorded and how it is worded. */
 interface Outbox {
   conversationId: string;
+  /** When the chat (re)opened: what came before belongs to another conversation. */
+  openedAt: Date;
   run: (fields: RunFields) => Promise<void>;
   /** Its words, with the introduction in front on the first reply since the chat opened. */
   say: (message: Message) => string;
@@ -178,6 +193,28 @@ function motosOptions(
   };
 }
 
+function similarOptions(
+  motos: CatalogMoto[],
+  advisorButton: boolean
+): ReplyOptions {
+  return {
+    withText: (text) => similarMotosList(text, motos, advisorButton),
+    asText: (text) => similarMotosAsText(text, motos),
+  };
+}
+
+// Without the buttons the words already say what to do: see the brands or ask for a person.
+function noSimilarOptions(advisorButton: boolean): ReplyOptions {
+  return {
+    withText: (text) => ({
+      kind: 'buttons',
+      body: text,
+      buttons: noSimilarMotosButtons(advisorButton),
+    }),
+    asText: (text) => text,
+  };
+}
+
 function wordsOf(message: Message): string {
   return message.fixedText ? wordingOf(message.fixedText) : message.text;
 }
@@ -187,6 +224,8 @@ type Decision =
       kind: 'reply';
       reply: Exclude<ModelReply, { kind: 'search_products' }>;
       billed: Billed;
+      /** What Saba returned to the model's searches, to look up the product it names. */
+      searches: ProductSearch[];
     }
   | { kind: 'failed'; errorDetail: string; billed: Billed };
 
@@ -285,7 +324,13 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         }),
         this.random.next()
       );
-    const outbox: Outbox = { conversationId, run, say, pick };
+    const outbox: Outbox = {
+      conversationId,
+      openedAt: chat.openedAt,
+      run,
+      say,
+      pick,
+    };
     const handOver = (
       reason: HandoffReason,
       details: Pick<RunFields, 'errorDetail' | 'model' | 'usage'>
@@ -313,6 +358,15 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         model: null,
         usage: null,
       });
+    }
+    // Asked for next to a moto without stock: a stock handoff, with the general notice.
+    if (batch.some(isOutOfStockAdvisorTap)) {
+      return this.handOver(
+        outbox,
+        'out_of_stock',
+        { errorDetail: null, model: null, usage: null },
+        'handoff_notice'
+      );
     }
     // One image among the texts is enough: someone has to open it. A tap
     // reads as the title of the option, like text.
@@ -361,10 +415,13 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       productsPick ||
       (lastMessage && chosenWelcomeOption(lastMessage) === 'welcome_products')
     ) {
-      return this.catalogTour(outbox, productsPick ?? BRANDS_FIRST_PAGE, {
-        model: null,
-        usage: null,
-      });
+      return this.catalogTour(
+        outbox,
+        productsPick ?? BRANDS_FIRST_PAGE,
+        lastMessage?.body ?? null,
+        advisorButton,
+        { model: null, usage: null }
+      );
     }
 
     const decision = await this.decide(
@@ -379,7 +436,7 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         ...decision.billed,
       });
     }
-    const { reply, billed } = decision;
+    const { reply, billed, searches } = decision;
     // The model takes seconds: a person may have taken the chat meanwhile.
     const latest = await this.channel.read(conversationId, HISTORY_LIMIT);
     if (!latest || aPersonHasTheChat(latest)) {
@@ -393,11 +450,30 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       });
       return 'ignored';
     }
+    if (reply.kind === 'handoff' && reply.reason === 'out_of_stock') {
+      const wanted = productNamed(
+        reply.product ?? null,
+        searches.flatMap(({ products }) => products)
+      );
+      // Only a product Saba showed without stock: the model may name another.
+      return this.outOfStock(
+        outbox,
+        wanted && !wanted.inStock ? wanted : null,
+        { errorDetail: null, ...billed },
+        advisorButton
+      );
+    }
     if (reply.kind === 'handoff') {
       return handOver(reply.reason, { errorDetail: null, ...billed });
     }
     if (reply.kind === 'show_catalog') {
-      return this.catalogTour(outbox, BRANDS_FIRST_PAGE, billed);
+      return this.catalogTour(
+        outbox,
+        BRANDS_FIRST_PAGE,
+        null,
+        advisorButton,
+        billed
+      );
     }
     if (reply.kind === 'fixed' && reply.reply === 'greeting') {
       return this.welcome(outbox, 'model', advisorButton, billed);
@@ -481,11 +557,14 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
   /**
    * The catalog with stock, as Saba has it now: the moto picked, a brand's
    * motos, or the brands. A brand left without stock shows the brands again;
-   * a moto left without stock, or no stock at all, goes to a person.
+   * a moto left without stock gets similar motos, and no stock at all goes to
+   * a person. `rowTitle` is what the tapped row showed.
    */
   private async catalogTour(
     outbox: Outbox,
     pick: CatalogPick,
+    rowTitle: string | null,
+    advisorButton: boolean,
     billed: Billed
   ): Promise<TurnResult> {
     const answered = { reason: null, errorDetail: null, ...billed };
@@ -495,10 +574,12 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
           ({ id }) => id === pick.id
         );
         if (!moto) {
-          return this.handOver(outbox, 'out_of_stock', {
-            errorDetail: 'la moto elegida ya no tiene stock',
-            ...billed,
-          });
+          return this.outOfStock(
+            outbox,
+            await this.rowProduct(rowTitle),
+            { errorDetail: 'la moto elegida ya no tiene stock', ...billed },
+            advisorButton
+          );
         }
         return this.answer(
           outbox,
@@ -541,6 +622,89 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
   }
 
   /**
+   * The product a tapped row showed, found by its title: the row only keeps
+   * the moto's id, and Saba lists by id only what has stock. `null` when the
+   * search finds nothing, finds it in stock, or Saba does not answer.
+   */
+  private async rowProduct(title: string | null): Promise<WantedMoto | null> {
+    if (!title) return null;
+    try {
+      const product = productOfRow(
+        title,
+        await this.products.search(rowTitleQuery(title))
+      );
+      return product && !product.inStock ? product : null;
+    } catch (error: unknown) {
+      if (!(error instanceof CatalogUnavailableError)) throw error;
+      return null;
+    }
+  }
+
+  /**
+   * A moto without stock: up to 3 similar ones with stock, or, with none in
+   * its category, the way to every brand. Once a chat got similar motos for
+   * it, asking again goes to a person, and so does an unknown moto, a catalog
+   * without stock or Saba not answering.
+   */
+  private async outOfStock(
+    outbox: Outbox,
+    wanted: WantedMoto | null,
+    { errorDetail, ...billed }: Billed & { errorDetail: string | null },
+    advisorButton: boolean
+  ): Promise<TurnResult> {
+    const outOfStockProduct = wanted?.name ?? null;
+    const handOver = (detail: string | null): Promise<TurnResult> =>
+      this.handOver(outbox, 'out_of_stock', {
+        errorDetail: [errorDetail, detail].filter(Boolean).join('; ') || null,
+        ...billed,
+        outOfStockProduct,
+      });
+    if (!wanted) return handOver(null);
+    if (
+      await this.runs.offeredSimilarMotos({
+        conversationId: outbox.conversationId,
+        product: wanted.name,
+        since: outbox.openedAt,
+      })
+    ) {
+      return handOver('ya se ofrecieron parecidas de esta moto');
+    }
+    const answered = {
+      reason: null,
+      errorDetail,
+      ...billed,
+      outOfStockProduct,
+    };
+    try {
+      // The first category, as in the lists: most motos have just one.
+      const category = wanted.categories[0];
+      const similar = category
+        ? similarMotos(wanted, await this.products.stockMotos({ category }))
+        : [];
+      if (similar.length) {
+        return this.answer(
+          outbox,
+          { fixedText: await outbox.pick('similar_motos') },
+          answered,
+          similarOptions(similar, advisorButton)
+        );
+      }
+      if ((await this.products.stockBrands()).length) {
+        return this.answer(
+          outbox,
+          { fixedText: await outbox.pick(noSimilarMotosText(advisorButton)) },
+          answered,
+          noSimilarOptions(advisorButton)
+        );
+      }
+      return handOver('no hay motos con stock');
+    } catch (error: unknown) {
+      if (!(error instanceof CatalogUnavailableError)) throw error;
+      return handOver(`catálogo: ${describe(error)}`);
+    }
+  }
+
+  /**
    * Sends the reply; if WhatsApp rejects it, someone has to pick the chat up.
    * With buttons or a list, a rejection first retries as plain text.
    */
@@ -549,7 +713,12 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     message: Message,
     details: Pick<
       RunFields,
-      'reason' | 'errorDetail' | 'model' | 'usage' | 'decidedBy'
+      | 'reason'
+      | 'errorDetail'
+      | 'model'
+      | 'usage'
+      | 'decidedBy'
+      | 'outOfStockProduct'
     >,
     options?: ReplyOptions
   ): Promise<TurnResult> {
@@ -651,7 +820,7 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         usage: addUsage(billed.usage, reply.usage),
       };
       if (reply.kind !== 'search_products') {
-        return { kind: 'reply', reply, billed };
+        return { kind: 'reply', reply, billed, searches };
       }
       if (searches.length === MAX_PRODUCT_SEARCHES) {
         return {
@@ -686,22 +855,27 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
    * Marks the chat for a person, tells the customer with a fixed text and
    * records why. The mark goes first: if it fails nothing is sent and the
    * assistant does not keep answering a chat it meant to hand over; if only
-   * the notice fails, someone still picks the chat up.
+   * the notice fails, someone still picks the chat up. `notice` replaces the
+   * one the reason goes with.
    */
   private async handOver(
     { conversationId, run, say, pick }: Outbox,
     reason: HandoffReason,
-    details: Pick<RunFields, 'errorDetail' | 'model' | 'usage'>
+    details: Pick<
+      RunFields,
+      'errorDetail' | 'model' | 'usage' | 'outOfStockProduct'
+    >,
+    notice: FixedText = handoffNoticeFor(reason)
   ): Promise<TurnResult> {
     await this.channel.requestHandoff(conversationId, reason);
-    const notice = await pick(handoffNoticeFor(reason));
+    const choice = await pick(notice);
     let sentMessageId: string | null = null;
     let noticeError: string | null = null;
     try {
       sentMessageId = (
         await this.channel.sendAsAssistant(
           conversationId,
-          say({ fixedText: notice })
+          say({ fixedText: choice })
         )
       ).id;
     } catch (error: unknown) {
@@ -713,7 +887,7 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       outcome: 'handoff',
       reason,
       // Only if it went out: the customer never read a notice that failed.
-      fixedText: sentMessageId ? notice : null,
+      fixedText: sentMessageId ? choice : null,
       errorDetail:
         [details.errorDetail, noticeError].filter(Boolean).join('; ') || null,
     });

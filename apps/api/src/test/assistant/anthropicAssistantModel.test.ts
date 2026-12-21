@@ -278,6 +278,48 @@ describe('AnthropicAssistantModel', () => {
     });
   });
 
+  it('carries the product of a stock handoff', async () => {
+    stubFetch(
+      message({
+        stop_reason: 'tool_use',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'transfer_to_human',
+            input: { reason: 'out_of_stock', product: ' Bera Cobra 200 ' },
+          },
+        ],
+      })
+    );
+
+    expect(
+      await new AnthropicAssistantModel(CONFIG).reply(INPUT)
+    ).toMatchObject({
+      kind: 'handoff',
+      reason: 'out_of_stock',
+      product: 'Bera Cobra 200',
+    });
+  });
+
+  it.each([
+    ['another reason', { reason: 'data_not_found', product: 'Bera Cobra' }],
+    ['an empty name', { reason: 'out_of_stock', product: '  ' }],
+  ])('drops the product with %s', async (_case, input) => {
+    stubFetch(
+      message({
+        stop_reason: 'tool_use',
+        content: [
+          { type: 'tool_use', id: 'toolu_1', name: 'transfer_to_human', input },
+        ],
+      })
+    );
+
+    const reply = await new AnthropicAssistantModel(CONFIG).reply(INPUT);
+    expect(reply).toMatchObject({ kind: 'handoff', reason: input.reason });
+    expect(reply).not.toHaveProperty('product');
+  });
+
   it('a transfer for pricing is the fixed prices text, not a handoff', async () => {
     stubFetch(
       message({

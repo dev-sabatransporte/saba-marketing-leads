@@ -96,8 +96,18 @@ export class HttpSabaAssistantProducts implements ProductCatalogPort {
     }
   }
 
-  async stockMotos({ brand }: { brand?: string }): Promise<CatalogMoto[]> {
-    const query = brand ? `?${new URLSearchParams({ brand })}` : '';
+  async stockMotos({
+    brand,
+    category,
+  }: {
+    brand?: string;
+    category?: string;
+  }): Promise<CatalogMoto[]> {
+    const params = new URLSearchParams({
+      ...(brand ? { brand } : {}),
+      ...(category ? { category } : {}),
+    });
+    const query = params.size ? `?${params}` : '';
     try {
       const { motos } = await getFromSabaAssistant(
         this.config,

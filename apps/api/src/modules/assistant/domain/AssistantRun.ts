@@ -53,6 +53,8 @@ export interface NewAssistantRun {
   decidedBy?: WelcomeDecider | null;
   /** WhatsApp rejected the buttons and the same text went out without them. */
   fellBackToText?: boolean;
+  /** The moto without stock the turn was about, by its name in Saba. */
+  outOfStockProduct?: string | null;
   latencyMs: number;
   /** From the assistant's clock: the reply limits are counted against it. */
   createdAt: Date;

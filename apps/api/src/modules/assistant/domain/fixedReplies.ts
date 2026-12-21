@@ -30,15 +30,16 @@ export function introduction(now: Date, name: string | null = null): string {
   return `${greeting}, ${INTRODUCTION_TAIL}`;
 }
 
+/** In its own paragraph: glued to the reply it reads as one block on the phone. */
 export function withIntroduction(
   text: string,
   now: Date,
   name: string | null = null
 ): string {
-  return `${introduction(now, name)} ${text}`;
+  return `${introduction(now, name)}\n\n${text}`;
 }
 
-// Up to the 🤖 and the space after it, with or without a name: what
+// Up to the 🤖 and the space or blank line after it (older chats have a space), with or without a name: what
 // `withIntroduction` puts in front. Built from the same words, so a change
 // to them cannot let the customer's name slip through to the model.
 const INTRODUCTION = new RegExp(

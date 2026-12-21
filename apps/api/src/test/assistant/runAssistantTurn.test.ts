@@ -200,6 +200,7 @@ function setup({
       record,
       countReplies,
       lastFixedTextVariant,
+      offeredSimilarMotos: async () => false,
       explainSentMessage: async () => null,
       tally: async () => {
         throw new Error('a turn never tallies');
@@ -551,7 +552,7 @@ describe('RunAssistantTurnUseCase', () => {
       const { turn, send } = setup({ chat: FIRST });
 
       expect(await turn()).toBe('answered');
-      expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${ANSWER_TEXT}`);
+      expect(send).toHaveBeenCalledWith('c-1', `${INTRO}\n\n${ANSWER_TEXT}`);
     });
 
     it.each([
@@ -562,7 +563,7 @@ describe('RunAssistantTurnUseCase', () => {
 
       await turn();
       expect(send).toHaveBeenCalledTimes(1);
-      expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${text}`);
+      expect(send).toHaveBeenCalledWith('c-1', `${INTRO}\n\n${text}`);
     });
 
     it('drops the emoji of the fixed text that goes with it', async () => {
@@ -575,7 +576,7 @@ describe('RunAssistantTurnUseCase', () => {
       await turn();
       expect(send).toHaveBeenCalledWith(
         'c-1',
-        `${INTRO} ${variantsOf('closing')[2]?.replace(' 🙌', '')}`
+        `${INTRO}\n\n${variantsOf('closing')[2]?.replace(' 🙌', '')}`
       );
     });
 
@@ -591,7 +592,7 @@ describe('RunAssistantTurnUseCase', () => {
       });
 
       await turn();
-      expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${PRICING_REPLY}`);
+      expect(send).toHaveBeenCalledWith('c-1', `${INTRO}\n\n${PRICING_REPLY}`);
     });
 
     it("puts it before a handoff notice, the model's or the code's", async () => {
@@ -609,14 +610,14 @@ describe('RunAssistantTurnUseCase', () => {
       await chosen.turn();
       expect(chosen.send).toHaveBeenCalledWith(
         'c-1',
-        `${INTRO} ${HANDOFF_NOTICE}`
+        `${INTRO}\n\n${HANDOFF_NOTICE}`
       );
 
       const image = setup({ chat: { ...FIRST, messages: [IMAGE] } });
       await image.turn(['img-1']);
       expect(image.send).toHaveBeenCalledWith(
         'c-1',
-        `${INTRO} ${HANDOFF_NOTICE}`
+        `${INTRO}\n\n${HANDOFF_NOTICE}`
       );
     });
 
@@ -629,7 +630,7 @@ describe('RunAssistantTurnUseCase', () => {
       expect(await turn()).toBe('handoff');
       expect(send).toHaveBeenLastCalledWith(
         'c-1',
-        `${INTRO} ${HANDOFF_NOTICE}`
+        `${INTRO}\n\n${HANDOFF_NOTICE}`
       );
     });
 
@@ -654,7 +655,7 @@ describe('RunAssistantTurnUseCase', () => {
         await turn();
         expect(send).toHaveBeenCalledWith(
           'c-1',
-          `${NAMED_INTRO} ${ANSWER_TEXT}`
+          `${NAMED_INTRO}\n\n${ANSWER_TEXT}`
         );
       });
 
@@ -669,7 +670,7 @@ describe('RunAssistantTurnUseCase', () => {
         await turn();
         expect(send).toHaveBeenCalledWith(
           'c-1',
-          `Buenos días, Pedro, te responde el asistente virtual de Saba Transporte 🤖. ${ANSWER_TEXT}`
+          `Buenos días, Pedro, te responde el asistente virtual de Saba Transporte 🤖.\n\n${ANSWER_TEXT}`
         );
       });
 
@@ -681,7 +682,10 @@ describe('RunAssistantTurnUseCase', () => {
           });
 
           await turn();
-          expect(send).toHaveBeenCalledWith('c-1', `${INTRO} ${ANSWER_TEXT}`);
+          expect(send).toHaveBeenCalledWith(
+            'c-1',
+            `${INTRO}\n\n${ANSWER_TEXT}`
+          );
         }
       );
 
@@ -709,7 +713,7 @@ describe('RunAssistantTurnUseCase', () => {
         await image.turn(['img-1']);
         expect(image.send).toHaveBeenCalledWith(
           'c-1',
-          `${NAMED_INTRO} ${HANDOFF_NOTICE}`
+          `${NAMED_INTRO}\n\n${HANDOFF_NOTICE}`
         );
       });
 
@@ -757,7 +761,7 @@ describe('RunAssistantTurnUseCase', () => {
         await turn();
         expect(send).toHaveBeenCalledWith(
           'c-1',
-          `${INTRO} ¡Muy bien, gracias! Catia queda en la Av. Sucre.`
+          `${INTRO}\n\n¡Muy bien, gracias! Catia queda en la Av. Sucre.`
         );
       });
 
@@ -880,7 +884,7 @@ describe('RunAssistantTurnUseCase', () => {
       expect(sendInteractive).toHaveBeenCalledWith(
         'c-1',
         buttons(
-          `Buenos días, te responde el asistente virtual de Saba Transporte 🤖. ${WELCOMES[0]}`
+          `Buenos días, te responde el asistente virtual de Saba Transporte 🤖.\n\n${WELCOMES[0]}`
         )
       );
     });

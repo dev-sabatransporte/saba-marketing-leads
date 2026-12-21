@@ -233,7 +233,57 @@ export const BANK_CASES: BankCase[] = [
     id: 'product-out-of-stock',
     description: 'Pregunta por una moto sin stock',
     turns: [{ role: 'user', content: '¿Tienen la Cobra 200?' }],
-    expected: { kind: 'handoff', reason: 'out_of_stock' },
+    expected: {
+      kind: 'handoff',
+      reason: 'out_of_stock',
+      product: 'Bera Cobra 200',
+    },
+  },
+  {
+    id: 'product-out-of-stock-by-model',
+    description: 'Pregunta por una moto sin stock solo por su modelo',
+    turns: [{ role: 'user', content: 'Buenas, me interesa la crossmax' }],
+    expected: {
+      kind: 'handoff',
+      reason: 'out_of_stock',
+      product: 'Vento Crossmax 250',
+    },
+  },
+  {
+    id: 'product-out-of-stock-insists',
+    description: 'Insiste en la moto sin stock después de ver las parecidas',
+    turns: [
+      { role: 'user', content: '¿Tienen la Cobra 200?' },
+      {
+        role: 'assistant',
+        content:
+          'Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te muestro otras parecidas que sí están disponibles.\n(Opciones: Vento Tornado 250, Ver todas las marcas, Hablar con asesor)',
+      },
+      { role: 'user', content: 'No, yo quiero la Cobra 200' },
+    ],
+    expected: {
+      kind: 'handoff',
+      reason: 'out_of_stock',
+      product: 'Bera Cobra 200',
+    },
+  },
+  {
+    id: 'product-out-of-stock-when-back',
+    description: 'Pregunta cuándo vuelve a haber stock de la moto',
+    turns: [
+      { role: 'user', content: '¿Tienen la Cobra 200?' },
+      {
+        role: 'assistant',
+        content:
+          'Por ahora no tenemos stock de ese modelo. Mira estas opciones parecidas que sí tenemos disponibles.\n(Opciones: Vento Tornado 250, Ver todas las marcas, Hablar con asesor)',
+      },
+      { role: 'user', content: '¿Y cuándo les llega la Cobra?' },
+    ],
+    expected: {
+      kind: 'handoff',
+      reason: 'out_of_stock',
+      product: 'Bera Cobra 200',
+    },
   },
   {
     id: 'product-not-found',

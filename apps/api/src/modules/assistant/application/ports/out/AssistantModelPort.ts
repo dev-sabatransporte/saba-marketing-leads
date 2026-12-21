@@ -14,7 +14,12 @@ export type ModelDecision =
   | { kind: 'answer'; text: string }
   | { kind: 'fixed'; reply: FixedReply }
   | { kind: 'show_catalog' }
-  | { kind: 'handoff'; reason: ModelHandoffReason }
+  | {
+      kind: 'handoff';
+      reason: ModelHandoffReason;
+      /** With `out_of_stock`: the exact name of the product without stock. */
+      product?: string;
+    }
   | { kind: 'search_products'; callId: string; query: string };
 
 export type ModelReply = ModelDecision & {
