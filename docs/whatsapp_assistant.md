@@ -20,7 +20,7 @@ Solo de tres temas:
 
 - **Espera a que el cliente termine de escribir.** Cada mensaje nuevo mueve la respuesta 8 segundos más tarde, pero nunca más de 30 segundos después del primero. Los mensajes seguidos se contestan juntos en una sola respuesta.
 - **Muestra "escribiendo…"** en WhatsApp mientras prepara la respuesta.
-- **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas y, si lo conoce, el nombre del cliente: "Buenos días / Buenas tardes / Buenas noches[, María], te responde el asistente virtual de Saba Transporte 🤖."
+- **Se presenta en la primera respuesta** desde que se abre el chat, con un texto fijo según la hora de Caracas y, si lo conoce, el nombre del cliente: "Buenos días / Buenas tardes / Buenas noches[, María], te responde el asistente virtual de Saba Transporte 🤖." La presentación va en su propio párrafo, separada del resto por una línea en blanco, para que el mensaje no se lea como un solo bloque.
 - **Responde directo al dato**, en español, tuteando, en un mensaje corto y sin formato.
 - **Cortesía**: si junto a su pregunta el cliente pregunta cómo está ("hola, ¿cómo estás? ¿tienen la SBR 150?"), puede contestar con una frase de hasta 5 palabras, sin devolver la pregunta, y luego da el dato ("¡Muy bien, gracias! Sí, tenemos la…"). Esa frase sale tal cual. Si el mensaje es solo charla, sale la bienvenida, y nunca se traspasa.
 
@@ -104,7 +104,7 @@ Tocar o escribir **"Productos"**, o pedir motos en general (el modelo usa `show_
 
 - **Marcas**: "Estas son las marcas que tenemos disponibles. Elige una para ver sus motos 👇", con el botón **"Ver marcas"**. Solo las marcas con al menos una moto con stock, en orden alfabético (`/api/assistant/brands`).
 - **Al elegir una marca**: "Motos [marca] disponibles:", con el botón **"Ver motos"**. Una fila por moto con stock (`/api/assistant/motos?brand=…`, las más nuevas primero), con su cilindrada y su categoría debajo: "250 CC · Deportiva". La cilindrada es el número del `model` de Saba y la categoría, la primera que tenga; si falta alguna, se omite.
-- **Al elegir una moto**: "La [moto] ([cilindrada], [categoría]) está disponible ✅ Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/<id>". Sin cilindrada ni categoría, sin paréntesis.
+- **Al elegir una moto**: "La [moto] ([cilindrada], [categoría]) está disponible ✅" y, en otro párrafo, "Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/<id>". Sin cilindrada ni categoría, sin paréntesis.
 - **Las categorías no son un paso** del recorrido: casi todas las motos son de la misma.
 - **Lista vieja**: las filas guardan la marca y el id de la moto, no su posición, así que un toque en una lista de hace días responde con el catálogo de hoy. Si la marca ya no tiene motos con stock, vuelve a salir la lista de marcas; si la moto ya no tiene stock, ofrece **motos parecidas** (ver abajo).
 - **Sin stock en todo el catálogo**: traspaso con "Sin stock". **Si Saba no responde**: traspaso con "Error".
