@@ -49,6 +49,11 @@ const TRANSFER_TO_HUMAN = {
     type: 'object' as const,
     properties: {
       reason: { type: 'string', enum: [...TRANSFER_REASONS] },
+      product: {
+        type: 'string',
+        description:
+          'Solo con out_of_stock: el nombre exacto (name) del producto sin stock, tal como lo devolvió search_products.',
+      },
     },
     required: ['reason'],
     additionalProperties: false,
@@ -91,7 +96,10 @@ const FIXED_REPLY_TOOLS = new Map<string, FixedReply>([
   [CLOSING.name, 'closing'],
 ]);
 
-const transferInputSchema = z.object({ reason: z.enum(TRANSFER_REASONS) });
+const transferInputSchema = z.object({
+  reason: z.enum(TRANSFER_REASONS),
+  product: z.string().trim().min(1).optional().catch(undefined),
+});
 const searchInputSchema = z.object({ query: z.string().trim().min(1) });
 
 /** Each search goes back as the model's call followed by Saba's result. */
@@ -248,9 +256,12 @@ export class AnthropicAssistantModel implements AssistantModelPort {
           billed
         );
       }
-      const { reason } = input.data;
-      return reason === 'pricing'
-        ? { kind: 'fixed', reply: 'pricing', ...billed }
+      const { reason, product } = input.data;
+      if (reason === 'pricing')
+        return { kind: 'fixed', reply: 'pricing', ...billed };
+      // Only a stock handoff looks for similar motos: the name means nothing else.
+      return reason === 'out_of_stock' && product
+        ? { kind: 'handoff', reason, product, ...billed }
         : { kind: 'handoff', reason, ...billed };
     }
 

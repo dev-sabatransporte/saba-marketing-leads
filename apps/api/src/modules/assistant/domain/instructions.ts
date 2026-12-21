@@ -36,7 +36,7 @@ Decide solo por los últimos mensajes del cliente, los que todavía no respondis
 
 Cuándo pasar la conversación a un asesor, con la herramienta transfer_to_human (en vez de responder). Un saludo, un agradecimiento o una charla sin pregunta nunca se traspasa.
 - El cliente pide hablar con una persona: customer_requested.
-- El producto que pide aparece en search_products pero con in_stock en false: out_of_stock (no respondas tú; el aviso al cliente ya dice que el modelo se maneja).
+- El producto que pide aparece en search_products pero con in_stock en false, o insiste en él o pregunta cuándo llega: out_of_stock, con product igual a su name exacto (no respondas tú: el sistema le ofrece motos parecidas).
 - search_products no encuentra el producto que pide: data_not_found.
 - Pregunta algo que no es sobre productos, sedes ni horarios: out_of_scope.
 - Pregunta por un dato de sedes que no está en la sección "Sedes" (o no tienes datos de sedes): data_not_found.`;
