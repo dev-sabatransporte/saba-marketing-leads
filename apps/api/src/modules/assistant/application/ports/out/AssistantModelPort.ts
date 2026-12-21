@@ -8,7 +8,8 @@ import type { Product } from '../../../domain/product';
  * The model answers the customer, picks one of the fixed texts (so it writes
  * no output for a greeting, a thank-you or a price question), shows the
  * brands with stock to a customer asking for motos in general (or a
- * brand's motos to one naming only a brand), hands the
+ * brand's motos to one naming only a brand), says only motos are sold to
+ * one asking for something else, hands the
  * chat to a person, or asks for a product search and waits for its result.
  */
 export type ModelDecision =
@@ -17,6 +18,8 @@ export type ModelDecision =
   | { kind: 'show_catalog' }
   /** The brand as the customer named it: the code finds it in the catalog. */
   | { kind: 'show_brand'; brand: string }
+  /** A product that is not a moto: the code says only motos are sold. */
+  | { kind: 'not_a_motorcycle' }
   | {
       kind: 'handoff';
       reason: ModelHandoffReason;

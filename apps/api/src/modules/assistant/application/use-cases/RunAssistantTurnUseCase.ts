@@ -20,6 +20,7 @@ import {
   motosList,
   motosListAsText,
   motosListBody,
+  SEE_BRANDS_BUTTON,
 } from '../../domain/catalogTour';
 import {
   aPersonHasTheChat,
@@ -215,6 +216,16 @@ function noSimilarOptions(advisorButton: boolean): ReplyOptions {
     asText: (text) => text,
   };
 }
+
+// Without the button the words already offer the brands: the customer can write it.
+const seeBrandsOptions: ReplyOptions = {
+  withText: (text) => ({
+    kind: 'buttons',
+    body: text,
+    buttons: [SEE_BRANDS_BUTTON],
+  }),
+  asText: (text) => text,
+};
 
 function wordsOf(message: Message): string {
   return message.fixedText ? wordingOf(message.fixedText) : message.text;
@@ -464,8 +475,22 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         advisorButton
       );
     }
+    // A moto searched and not found; a store's data is never searched for.
+    if (reply.kind === 'handoff' && reply.reason === 'data_not_found') {
+      return searches.length
+        ? this.motoNotFound(outbox, billed)
+        : this.storeNotFound(outbox, knownStores, billed);
+    }
     if (reply.kind === 'handoff') {
       return handOver(reply.reason, { errorDetail: null, ...billed });
+    }
+    if (reply.kind === 'not_a_motorcycle') {
+      return this.answer(
+        outbox,
+        { fixedText: await outbox.pick('not_a_motorcycle') },
+        { reason: null, errorDetail: null, ...billed },
+        seeBrandsOptions
+      );
     }
     if (reply.kind === 'show_brand') {
       return this.catalogTour(
@@ -722,6 +747,58 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       if (!(error instanceof CatalogUnavailableError)) throw error;
       return handOver(`catálogo: ${describe(error)}`);
     }
+  }
+
+  /**
+   * A moto Saba does not have: the first time in the chat (since it opened)
+   * the customer is asked for the brand or the exact name, with the brands
+   * at hand; the second time, a person takes it, so it never loops.
+   */
+  private async motoNotFound(
+    outbox: Outbox,
+    billed: Billed
+  ): Promise<TurnResult> {
+    const clarified =
+      (await this.runs.lastFixedTextVariant({
+        conversationId: outbox.conversationId,
+        text: 'not_found_clarification',
+        since: outbox.openedAt,
+      })) !== null;
+    if (clarified) {
+      return this.handOver(outbox, 'data_not_found', {
+        errorDetail: 'ya se pidió la marca o el nombre exacto',
+        ...billed,
+      });
+    }
+    return this.answer(
+      outbox,
+      { fixedText: await outbox.pick('not_found_clarification') },
+      { reason: null, errorDetail: null, ...billed },
+      seeBrandsOptions
+    );
+  }
+
+  /**
+   * A store Saba does not have: the ones it has, every time, since asking
+   * again only shows the same list. With none to show, a person gives the data.
+   */
+  private async storeNotFound(
+    outbox: Outbox,
+    stores: Store[],
+    billed: Billed
+  ): Promise<TurnResult> {
+    if (!stores.length) {
+      return this.handOver(outbox, 'data_not_found', {
+        errorDetail: 'no hay sedes para mostrar',
+        ...billed,
+      });
+    }
+    return this.answer(
+      outbox,
+      { fixedText: await outbox.pick('store_not_found') },
+      { reason: null, errorDetail: null, ...billed },
+      storesOptions(stores, 1)
+    );
   }
 
   /**

@@ -57,6 +57,9 @@ const FIXED_TEXT_LABELS: Record<FixedText, string> = {
   similar_motos: 'Parecidas sin stock',
   no_similar_motos: 'Sin stock y sin parecidas',
   no_similar_motos_no_advisor: 'Sin stock y sin parecidas (sin asesor)',
+  not_found_clarification: 'Aclaración de moto no encontrada',
+  not_a_motorcycle: 'No es una moto',
+  store_not_found: 'Sede no encontrada',
 };
 
 /** "Texto fijo: Cierre, versión 2 de 3"; without the count if it has one version. */

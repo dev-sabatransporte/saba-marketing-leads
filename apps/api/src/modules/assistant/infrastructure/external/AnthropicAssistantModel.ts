@@ -110,6 +110,14 @@ const SHOW_BRAND = {
   strict: true,
 };
 
+const NOT_A_MOTORCYCLE = {
+  name: 'not_a_motorcycle',
+  description:
+    'El cliente pide un producto que no es una moto (cascos, repuestos, accesorios, un carro). El sistema le dice que solo vendemos motos y le ofrece ver las marcas: no escribas nada.',
+  input_schema: NO_INPUT,
+  strict: true,
+};
+
 const FIXED_REPLY_TOOLS = new Map<string, FixedReply>([
   [GREETING_ONLY.name, 'greeting'],
   [CLOSING.name, 'closing'],
@@ -219,6 +227,7 @@ export class AnthropicAssistantModel implements AssistantModelPort {
           CLOSING,
           SHOW_CATALOG,
           SHOW_BRAND,
+          NOT_A_MOTORCYCLE,
         ],
         // Forcing a tool is a 400 on this model family: the model decides.
         // One call at a time keeps each search paired with its result.
@@ -297,6 +306,12 @@ export class AnthropicAssistantModel implements AssistantModelPort {
       (block) => block.type === 'tool_use' && block.name === SHOW_CATALOG.name
     );
     if (catalog) return { kind: 'show_catalog', ...billed };
+
+    const notAMotorcycle = response.content.some(
+      (block) =>
+        block.type === 'tool_use' && block.name === NOT_A_MOTORCYCLE.name
+    );
+    if (notAMotorcycle) return { kind: 'not_a_motorcycle', ...billed };
 
     const brand = response.content.find(
       (block) => block.type === 'tool_use' && block.name === SHOW_BRAND.name

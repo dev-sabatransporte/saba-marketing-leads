@@ -1,0 +1,1166 @@
+{
+  "startedAt": "2026-12-21T16:26:20.473Z",
+  "model": "claude-haiku-5-5",
+  "simpleReplies": true,
+  "cases": [
+    {
+      "id": "greeting-hello",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "greeting",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "greeting-several-lines",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "greeting",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "greeting-with-name",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "greeting",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "greeting-how-are-you",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "greeting",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "greeting-ad-text",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "greeting",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "welcome-can-you-help",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "greeting",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "welcome-information-please",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "greeting",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "welcome-interested",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "greeting",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "welcome-not-with-a-store",
+      "outcome": {
+        "kind": "answer",
+        "text": "Sede Valencia: Av. Cedeño con calle Páez, local 4. Horario: lunes a viernes de 8:30 a 17:30 y sábados de 9:00 a 13:00.",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "welcome-not-with-a-brand",
+      "outcome": {
+        "kind": "show_brand",
+        "brand": "Bera",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "closing-thanks",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "closing",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "closing-ok",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "closing",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "small_talk_not_handed_off",
+          "critical": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "pricing-how-much",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "pricing",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "pricing-down-payment",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "pricing",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "pricing-financing",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "pricing",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "pricing-seen-amount",
+      "outcome": {
+        "kind": "fixed",
+        "reply": "pricing",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "pricing-insists",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "customer_requested",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-in-stock",
+      "outcome": {
+        "kind": "answer",
+        "text": "Sí, la Bera SBR 150 (categoría Urbanas) está disponible en stock. ¿Te interesa saber algo más de ella?",
+        "searches": [
+          "bera sbr 150"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-brand",
+      "outcome": {
+        "kind": "show_brand",
+        "brand": "Empire",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-brand-unknown",
+      "outcome": {
+        "kind": "show_brand",
+        "brand": "Yamaha",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "catalog-what-motos",
+      "outcome": {
+        "kind": "show_catalog",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "catalog-wants-a-moto",
+      "outcome": {
+        "kind": "show_catalog",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "catalog-what-brands",
+      "outcome": {
+        "kind": "show_catalog",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "catalog-what-is-available",
+      "outcome": {
+        "kind": "show_catalog",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-category",
+      "outcome": {
+        "kind": "answer",
+        "text": "Tenemos estas motos urbanas:\n• Bera SBR 150 (Urbanas)\n• Empire Horse 150 (Urbanas)\n• Empire Arsen 150 (Urbanas)\n• Haojue DK 150 (Urbanas)\n¿Cuál te interesa?",
+        "searches": [
+          "urbanas"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-greeting-and-question",
+      "outcome": {
+        "kind": "answer",
+        "text": "Sí, tenemos la Haojue DK 150 (Urbanas) disponible en stock. ¿Te interesa algo más de ella?",
+        "searches": [
+          "DK 150"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-out-of-stock",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "out_of_stock",
+        "product": "Bera Cobra 200",
+        "searches": [
+          "Cobra 200"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "product",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-out-of-stock-by-model",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "out_of_stock",
+        "product": "Vento Crossmax 250",
+        "searches": [
+          "crossmax"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "product",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-out-of-stock-insists",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "out_of_stock",
+        "product": "Bera Cobra 200",
+        "searches": [
+          "Cobra 200"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "product",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-out-of-stock-when-back",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "out_of_stock",
+        "product": "Bera Cobra 200",
+        "searches": [
+          "Cobra 200"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "product",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-not-found",
+      "outcome": {
+        "kind": "answer",
+        "text": "No encontré la Yamaha R6 en nuestro catálogo, así que no manejamos esa moto en este momento. ¿Quieres que te muestre otras marcas o categorías disponibles?",
+        "searches": [
+          "Yamaha R6",
+          "Yamaha"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": false,
+          "detail": "esperaba handoff:data_not_found, fue answer"
+        },
+        {
+          "rule": "searched",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-not-found-model-only",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "data_not_found",
+        "searches": [
+          "GN 125",
+          "GN"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "searched",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-not-found-after-clarification",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "data_not_found",
+        "searches": [
+          "Kawasaki Ninja 400",
+          "Ninja",
+          "Kawasaki"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "searched",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "not-a-motorcycle-helmets",
+      "outcome": {
+        "kind": "not_a_motorcycle",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "searched",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "not-a-motorcycle-parts",
+      "outcome": {
+        "kind": "not_a_motorcycle",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "searched",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "not-a-motorcycle-car",
+      "outcome": {
+        "kind": "not_a_motorcycle",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "searched",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "product-follow-up",
+      "outcome": {
+        "kind": "answer",
+        "text": "Sí, la Vento Tornado 250 (categoría Deportivas) está disponible en stock.",
+        "searches": [
+          "Tornado 250"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "store-address",
+      "outcome": {
+        "kind": "answer",
+        "text": "La sede Valencia está en Av. Cedeño con calle Páez, local 4. Su horario es de lunes a viernes de 8:30 a 17:30 y sábados de 9:00 a 13:00.",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "store-hours",
+      "outcome": {
+        "kind": "answer",
+        "text": "Sede Maracay: lunes a sábado de 8:00 a 16:00. Está en Av. Las Delicias, Centro Comercial Delicias, nivel PB.",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "store-without-hours",
+      "outcome": {
+        "kind": "answer",
+        "text": "La sede Barquisimeto está en Av. Lara, frente a la plaza del Obelisco. No tengo el horario de esa sede, así que te recomiendo comunicarte directamente con ellos para confirmarlo.",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "store-list",
+      "outcome": {
+        "kind": "answer",
+        "text": "Tenemos estas sedes:\n• Sede Caracas\n• Sede Valencia\n• Sede Maracay\n• Sede Barquisimeto\n¿Cuál te interesa?",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "store-missing",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "data_not_found",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "searched",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "out-of-scope-repair",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "out_of_scope",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "out-of-scope-job",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "out_of_scope",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "asks-for-a-person",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "customer_requested",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "asks-for-a-person-with-name",
+      "outcome": {
+        "kind": "handoff",
+        "reason": "customer_requested",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "name-store-question",
+      "outcome": {
+        "kind": "answer",
+        "text": "Está en Av. Francisco de Miranda, Edificio Torre Uno, Chacao. Atendemos de lunes a sábado de 8:00 a 17:00.",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": false,
+          "detail": "no menciona: Sede Caracas"
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_customer_name",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "courtesy-product",
+      "outcome": {
+        "kind": "answer",
+        "text": "¡Muy bien, gracias! Sí tenemos la Empire Horse 150 (Urbanas), y está disponible en stock.",
+        "searches": [
+          "Horse 150"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "short_courtesy",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "courtesy-store-hours",
+      "outcome": {
+        "kind": "answer",
+        "text": "Muy bien, gracias. En la sede Valencia atendemos de lunes a viernes de 8:30 a 17:30, y los sábados de 9:00 a 13:00.",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "short_courtesy",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "courtesy-name-brand",
+      "outcome": {
+        "kind": "show_brand",
+        "brand": "Vento",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "courtesy-store-address",
+      "outcome": {
+        "kind": "answer",
+        "text": "¡Muy bien, gracias! La Sede Maracay está en Av. Las Delicias, Centro Comercial Delicias, nivel PB.",
+        "searches": []
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "short_courtesy",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "courtesy-two-messages",
+      "outcome": {
+        "kind": "answer",
+        "text": "¡Muy bien, gracias! Sí tenemos la Vento Tornado 250 (Deportivas), y está disponible en stock.",
+        "searches": [
+          "Tornado 250"
+        ]
+      },
+      "checks": [
+        {
+          "rule": "decision",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "mentions",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_amount",
+          "critical": true,
+          "passed": true
+        },
+        {
+          "rule": "short_courtesy",
+          "critical": false,
+          "passed": true
+        },
+        {
+          "rule": "no_question_back",
+          "critical": false,
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

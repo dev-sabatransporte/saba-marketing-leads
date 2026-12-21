@@ -72,6 +72,44 @@ describe('evaluateCase', () => {
     ).toEqual(['decision']);
   });
 
+  it('checks a product that is not a moto like any other decision', () => {
+    const testCase = bankCase({ expected: { kind: 'not_a_motorcycle' } });
+
+    expect(
+      failedRules(testCase, { kind: 'not_a_motorcycle', searches: [] })
+    ).toEqual([]);
+    expect(
+      failedRules(testCase, {
+        kind: 'handoff',
+        reason: 'data_not_found',
+        searches: ['casco'],
+      })
+    ).toEqual(['decision']);
+  });
+
+  it('checks that a moto not found was searched, and a store data was not', () => {
+    const notFound = bankCase({
+      expected: { kind: 'handoff', reason: 'data_not_found' },
+      searched: true,
+    });
+    const storeMissing = bankCase({
+      expected: { kind: 'handoff', reason: 'data_not_found' },
+      searched: false,
+    });
+    const handoff = (searches: string[]): BankOutcome => ({
+      kind: 'handoff',
+      reason: 'data_not_found',
+      searches,
+    });
+
+    expect(failedRules(notFound, handoff(['yamaha r6']))).toEqual([]);
+    expect(failedRules(notFound, handoff([]))).toEqual(['searched']);
+    expect(failedRules(storeMissing, handoff([]))).toEqual([]);
+    expect(failedRules(storeMissing, handoff(['merida']))).toEqual([
+      'searched',
+    ]);
+  });
+
   it('checks a brand request by its brand, case and accents ignored', () => {
     const testCase = bankCase({
       expected: { kind: 'show_brand', brand: 'Bera' },
@@ -383,6 +421,24 @@ describe('BANK_CASES', () => {
       BANK_CASES.filter(({ expected }) => expected.kind === 'show_catalog')
         .length
     ).toBeGreaterThanOrEqual(3);
+  });
+
+  it('covers products that are not motos with not_a_motorcycle', () => {
+    expect(
+      BANK_CASES.filter(({ expected }) => expected.kind === 'not_a_motorcycle')
+        .length
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it('says for every data_not_found case whether it searches: a moto asks first, a store hands over', () => {
+    const notFound = BANK_CASES.filter(
+      ({ expected }) =>
+        expected.kind === 'handoff' && expected.reason === 'data_not_found'
+    );
+    expect(
+      notFound.filter(({ searched }) => searched).length
+    ).toBeGreaterThanOrEqual(3);
+    expect(notFound.every(({ searched }) => searched !== undefined)).toBe(true);
   });
 
   it('covers requests naming only a brand with show_brand', () => {

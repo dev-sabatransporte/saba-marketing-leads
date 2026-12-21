@@ -1,4 +1,9 @@
-import { BRANDS_FIRST_PAGE_ID, motoRow, motosListAsText } from './catalogTour';
+import {
+  BRANDS_FIRST_PAGE_ID,
+  motoRow,
+  motosListAsText,
+  SEE_BRANDS_BUTTON,
+} from './catalogTour';
 import type { FixedText } from './fixedTexts';
 import { type CatalogMoto, displacementCc, type Product } from './product';
 import { foldText } from './text';
@@ -133,7 +138,7 @@ export function noSimilarMotosButtons(
   advisorButton: boolean
 ): { id: string; title: string }[] {
   return [
-    { id: BRANDS_FIRST_PAGE_ID, title: 'Ver marcas' },
+    SEE_BRANDS_BUTTON,
     ...(advisorButton
       ? [{ id: OUT_OF_STOCK_ADVISOR_ID, title: ADVISOR_TITLE }]
       : []),

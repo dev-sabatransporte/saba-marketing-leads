@@ -10,6 +10,7 @@ export const RUNS_DIR = join(__dirname, 'runs');
 export const BANK_RULES = [
   'decision',
   'product',
+  'searched',
   'mentions',
   'no_amount',
   'no_customer_name',
@@ -36,6 +37,7 @@ const bankOutcomeSchema = z.discriminatedUnion('kind', [
     brand: z.string(),
     ...outcomeExtras,
   }),
+  z.object({ kind: z.literal('not_a_motorcycle'), ...outcomeExtras }),
   z.object({
     kind: z.literal('handoff'),
     reason: z.enum(MODEL_HANDOFF_REASONS),
