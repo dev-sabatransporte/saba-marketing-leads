@@ -1,4 +1,5 @@
 import { type CatalogMoto, displacementCc } from './product';
+import { foldText } from './text';
 import {
   cut,
   type ListRow,
@@ -79,6 +80,18 @@ export function brandsList(
     button: BRANDS_LIST_BUTTON,
     sections: [{ rows }],
   };
+}
+
+/**
+ * The brand as `brands` spells it; `null` when the name is none of them.
+ * Customers name brands in plural ("las Beras"), so a final "s" may go.
+ */
+export function matchBrand(name: string, brands: string[]): string | null {
+  const wanted = foldText(name.trim());
+  const singular = wanted.replace(/s$/, '');
+  return (
+    brands.find((brand) => [wanted, singular].includes(foldText(brand))) ?? null
+  );
 }
 
 /** Its words name the brand, so it is no fixed text. */
