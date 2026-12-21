@@ -1,4 +1,4 @@
-import type { CatalogMoto } from './product';
+import { type CatalogMoto, displacementCc } from './product';
 import {
   cut,
   type ListRow,
@@ -18,14 +18,16 @@ export const MOTOS_LIST_BUTTON = 'Ver motos';
 const BRAND_ID_PREFIX = 'brand:';
 const MOTO_ID_PREFIX = 'moto:';
 const BRANDS_PAGE_ID = /^brands_page:([1-9]\d*)$/;
+/** Opens the first page of brands, from any list or button. */
+export const BRANDS_FIRST_PAGE_ID = 'brands_page:1';
 const MOTOS_PAGE_ID = /^motos_page:([1-9]\d*):(.+)$/;
 
 const PRODUCT_PAGE = 'https://sabatransporte.com/product/';
 
 /** "250 CC" from the number in the model ("SBR 250"); `null` when it has none. */
 export function displacementOf(model: string | null): string | null {
-  const number = model ? /(?<!\d)(\d{2,4})(?!\d)/.exec(model)?.[1] : null;
-  return number ? `${number} CC` : null;
+  const cc = displacementCc(model);
+  return cc === null ? null : `${cc} CC`;
 }
 
 /** What tells motos apart at a glance: displacement and first category, when Saba has them. */
@@ -47,7 +49,7 @@ function brandRow(brand: string): ListRow {
   };
 }
 
-function motoRow(moto: CatalogMoto): ListRow {
+export function motoRow(moto: CatalogMoto): ListRow {
   const summary = motoSummary(moto);
   return {
     id: listRowId(`${MOTO_ID_PREFIX}${moto.id}`),

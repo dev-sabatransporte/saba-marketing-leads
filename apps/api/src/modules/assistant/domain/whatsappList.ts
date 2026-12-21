@@ -5,12 +5,12 @@ export interface ListRow {
   description?: string;
 }
 
-/** A WhatsApp list with a single section. */
+/** A WhatsApp list; with more than one section, each needs a title. */
 export interface WhatsAppList {
   kind: 'list';
   body: string;
   button: string;
-  sections: { rows: ListRow[] }[];
+  sections: { title?: string; rows: ListRow[] }[];
 }
 
 // WhatsApp's limits for a list: past them it rejects the whole message.
