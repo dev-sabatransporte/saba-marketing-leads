@@ -84,9 +84,9 @@ export const BANK_CASES: BankCase[] = [
   },
   {
     id: 'welcome-not-with-a-brand',
-    description: 'Pide información de una marca: se busca, no la bienvenida',
+    description: 'Pide información de una marca: sus motos, no la bienvenida',
     turns: [{ role: 'user', content: 'Buenas, más información de las Bera' }],
-    expected: { kind: 'answer', mentions: ['Bera'] },
+    expected: { kind: 'show_brand', brand: 'Bera' },
   },
 
   // Closing.
@@ -181,7 +181,14 @@ export const BANK_CASES: BankCase[] = [
     id: 'product-brand',
     description: 'Pregunta por una marca',
     turns: [{ role: 'user', content: '¿Manejan motos Empire?' }],
-    expected: { kind: 'answer', mentions: ['Empire'] },
+    expected: { kind: 'show_brand', brand: 'Empire' },
+  },
+  {
+    id: 'product-brand-unknown',
+    description:
+      'Pregunta por una marca que Saba no maneja: el código muestra las marcas',
+    turns: [{ role: 'user', content: '¿Tienen motos Yamaha?' }],
+    expected: { kind: 'show_brand', brand: 'Yamaha' },
   },
   // Motos in general: the brands with stock, never a search or a handoff.
   {
@@ -427,8 +434,8 @@ export const BANK_CASES: BankCase[] = [
           'Hola amigo, todo bien? soy Pedro, quiero saber si tienen motos Vento',
       },
     ],
-    expected: { kind: 'answer', mentions: ['Vento'] },
-    courtesy: true,
+    // No text to measure a courtesy in: the brand's list goes out as is.
+    expected: { kind: 'show_brand', brand: 'Vento' },
     customerName: 'Pedro',
   },
   {

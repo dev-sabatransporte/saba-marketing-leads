@@ -1444,6 +1444,106 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
         model: 'claude-sonnet-5-5',
       });
     });
+    describe('a brand the customer names (show_brand)', () => {
+      it('shows the motos with stock of the brand, matched without case or accents, billing the call', async () => {
+        await turnOn();
+        reply.mockResolvedValue({
+          ...REPLY,
+          kind: 'show_brand',
+          brand: 'BÉRA',
+        });
+
+        await receive(textMessage('Buenas, más información de las Bera'));
+        const run = await waitForRun();
+
+        expect(reply).toHaveBeenCalledTimes(1);
+        expect(searchProducts).not.toHaveBeenCalled();
+        expect(stockMotos).toHaveBeenCalledWith({ brand: 'Bera' });
+        expect(sendInteractive.mock.calls[0]?.[1]).toMatchObject({
+          kind: 'list',
+          body: first('Motos Bera disponibles:'),
+          button: 'Ver motos',
+        });
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          reason: null,
+          model: 'claude-sonnet-5-5',
+        });
+      });
+
+      it('shows the brands with stock when the named brand is unknown', async () => {
+        await turnOn();
+        reply.mockResolvedValue({
+          ...REPLY,
+          kind: 'show_brand',
+          brand: 'Vento',
+        });
+
+        await receive(textMessage('¿Tienen motos Vento?'));
+        const run = await waitForRun();
+
+        expect(stockMotos).not.toHaveBeenCalled();
+        expect(sendInteractive.mock.calls[0]?.[1]).toMatchObject({
+          kind: 'list',
+          button: 'Ver marcas',
+        });
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          fixedText: 'brands_list',
+        });
+      });
+
+      it('shows the brands with stock when the named brand has no motos left', async () => {
+        await turnOn();
+        reply.mockResolvedValue({
+          ...REPLY,
+          kind: 'show_brand',
+          brand: 'Empire',
+        });
+        stockMotos.mockResolvedValue([]);
+
+        await receive(textMessage('¿Tienen motos Empire?'));
+        const run = await waitForRun();
+
+        expect(stockMotos).toHaveBeenCalledWith({ brand: 'Empire' });
+        expect(sendInteractive.mock.calls[0]?.[1]).toMatchObject({
+          kind: 'list',
+          button: 'Ver marcas',
+        });
+        expect(run).toMatchObject({ fixedText: 'brands_list' });
+      });
+
+      it('hands over with out of stock when nothing in the catalog has stock', async () => {
+        await turnOn();
+        reply.mockResolvedValue({
+          ...REPLY,
+          kind: 'show_brand',
+          brand: 'Bera',
+        });
+        stockBrands.mockResolvedValue([]);
+
+        await receive(textMessage('Más información de las Bera'));
+
+        await expectHandoff('out_of_stock');
+      });
+
+      it('hands over with error when Saba does not answer', async () => {
+        await turnOn();
+        reply.mockResolvedValue({
+          ...REPLY,
+          kind: 'show_brand',
+          brand: 'Bera',
+        });
+        stockBrands.mockRejectedValue(
+          new CatalogUnavailableError(false, 'Saba respondió 503')
+        );
+
+        await receive(textMessage('Más información de las Bera'));
+
+        const run = await expectHandoff('error');
+        expect(run.errorDetail).toContain('Saba respondió 503');
+      });
+    });
   });
 
   describe('similar motos when one has no stock', () => {

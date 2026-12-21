@@ -6,6 +6,7 @@ import {
   catalogPick,
   displacementOf,
   MOTOS_LIST_BUTTON,
+  matchBrand,
   motoDetail,
   motoSummary,
   motosList,
@@ -211,5 +212,24 @@ describe('motoDetail', () => {
     expect(productUrl('a b/c')).toBe(
       'https://sabatransporte.com/product/a%20b%2Fc'
     );
+  });
+});
+
+describe('matchBrand', () => {
+  const BRANDS = ['Bera', 'Empire', 'Vento'];
+
+  it('finds the brand without case or accents', () => {
+    expect(matchBrand('BÉRA', BRANDS)).toBe('Bera');
+    expect(matchBrand(' vento ', BRANDS)).toBe('Vento');
+  });
+
+  it('finds a brand named in plural', () => {
+    expect(matchBrand('Beras', BRANDS)).toBe('Bera');
+    expect(matchBrand('las Bera', BRANDS)).toBeNull();
+  });
+
+  it('is null for a brand that is not in the list', () => {
+    expect(matchBrand('Yamaha', BRANDS)).toBeNull();
+    expect(matchBrand('Ber', BRANDS)).toBeNull();
   });
 });
