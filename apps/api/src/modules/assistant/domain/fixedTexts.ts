@@ -57,6 +57,18 @@ const VARIANTS: Record<FixedText, readonly [string, ...string[]]> = {
   no_similar_motos_no_advisor: [
     'Ese modelo sí lo manejamos, pero ahora no tenemos stock, ni de otras parecidas. Puedes ver lo que tenemos disponible.',
   ],
+  // The first moto not found in a chat, with "Ver marcas"; the second goes to a person.
+  not_found_clarification: [
+    'No encontré ese modelo. ¿Me dices la marca o el nombre exacto? También puedes ver las marcas que tenemos.',
+  ],
+  // A product that is not a moto (helmets, parts, a car), with "Ver marcas".
+  not_a_motorcycle: [
+    'Por ahora solo vendemos motos, así que ese producto no lo tenemos. Si te interesa, puedes ver las marcas de motos que tenemos disponibles.',
+  ],
+  // A store Saba does not have, with the list of stores ("Ver sedes").
+  store_not_found: [
+    'No tenemos sede ahí. Estas son nuestras sedes; elige una para ver su dirección y horario 👇',
+  ],
 };
 
 export function variantsOf(text: FixedText): readonly string[] {
