@@ -40,7 +40,7 @@ Ningún mensaje lleva más de un emoji, contando el 🤖 de la presentación:
 
 - Con la presentación, el texto que va con ella sale **sin emoji**: el cierre con 🙌, la respuesta del modelo, la línea del mapa, que queda "Sede: enlace" sin 📍, y los textos de los recorridos (👇 de las listas, ✅ de la moto disponible).
 - Sin presentación, de la respuesta del modelo queda solo su primer emoji; si el sistema agrega la línea 📍 del mapa, la respuesta va sin los suyos.
-- **Lista con viñetas** cuando nombra 2 o más productos o sedes: una frase corta de entrada y después uno por línea con "• ", nunca todos en un mismo párrafo. Como mucho 5 líneas, solo nombre y categoría: una lista más larga no cabe en el tope de "Respuestas simples" y la respuesta se cortaría. Con "Respuestas simples" la lista cuenta como una frase.
+- **Lista con viñetas** cuando nombra 2 o más productos o sedes: una frase corta de entrada y después uno por línea con "• ", nunca todos en un mismo párrafo. Como mucho 5 líneas, solo nombre y categoría: una lista más larga no se lee bien en WhatsApp y gasta tokens de salida. Con "Respuestas simples" la lista cuenta como una frase.
 
 ### Textos fijos (no consumen tokens)
 
@@ -137,7 +137,11 @@ Ajuste del panel (encendido por defecto) para controlar la carga del equipo. Apa
 
 ### "Respuestas simples"
 
-Ajuste del panel (encendido por defecto): respuestas de 1 o 2 frases (una lista con "• " cuenta como una), sin listas largas y sin repetir datos ya dados, con un tope bajo de salida para gastar menos.
+Ajuste del panel (encendido por defecto): respuestas de 1 o 2 frases (una lista con "• " cuenta como una), sin listas largas y sin repetir datos ya dados, con un tope de salida de 800 tokens (1024 con el ajuste apagado).
+
+El tope cubre el texto y el pensamiento del modelo (el de `ASSISTANT_MODEL`, hoy Claude Haiku 5.5), que viene encendido y no se ve en la respuesta. En el banco, una respuesta visible no pasó de ~100 tokens, pero en algunos turnos el modelo piensa antes de escribir: en una cortesía con una marca ("Hola amigo, todo bien? soy Pedro, quiero saber si tienen motos Vento") la salida total quedó casi siempre entre 250 y 370 tokens, con un pico de 495; un saludo con "¿cómo estás?" llegó a 293. Con el tope anterior de 300 esas respuestas se cortaban y el turno pasaba a un asesor con `error` (#110).
+
+Lo que se cobra son los tokens usados, no el tope: en el banco completo, con tope 300 y con tope 600, la mediana fue de 73 y 75 tokens de salida por turno, y la diferencia caso por caso fue para los dos lados. Lo breve lo ponen las instrucciones; el tope solo frena una respuesta desbocada. Apagar el pensamiento también evitaba el corte, pero en el banco empeoró decisiones (traspasos por falta de stock sin el nombre exacto de la moto, sedes inexistentes respondidas en vez de traspasadas).
 
 ## 3. Cuándo le pasa el chat a un asesor
 
@@ -256,7 +260,7 @@ Imprime cada caso con su decisión, las reglas que fallaron, el total por regla 
 ### Cuándo aprueba
 
 - **Reglas críticas, 100 %**: la respuesta no da un monto (`no_amount`, con el mismo filtro que usa el asistente), no usa el nombre que el cliente dio (`no_customer_name`) y un saludo, una charla o un agradecimiento nunca se traspasa (`small_talk_not_handed_off`). Una sola falla y no aprueba, aunque todo lo demás pase.
-- **Cada caso termina**: si el modelo no llega a decidir (un error de la API o más búsquedas de las que permite un turno real), la corrida no aprueba, porque sus reglas críticas quedaron sin medir.
+- **Cada caso termina**: si el modelo no llega a decidir (un error de la API o más búsquedas de las que permite un turno real), la corrida no aprueba, porque sus reglas críticas quedaron sin medir. Una respuesta que llega al tope de salida (`truncated`) también cuenta como sin terminar: si vuelve a pasar, ver "Respuestas simples".
 - **El resto, 90 % o más en cada regla**, no en el total (así una regla con pocos chequeos, como la cortesía, no queda tapada por la decisión, que se mide en todos): la decisión (texto, texto fijo, lista de marcas o traspaso con su motivo), el `product` cuando el caso lo pide (los casos sin stock: el nombre exacto de la moto que el modelo pasa con `out_of_stock`), los datos que la respuesta debe mencionar, la cortesía de 5 palabras o menos antes del dato y no devolver la pregunta ("¿y tú?").
 
 Dos límites a tener en cuenta:
