@@ -475,13 +475,11 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         advisorButton
       );
     }
-    // A moto searched and not found: a store's data is never searched for.
-    if (
-      reply.kind === 'handoff' &&
-      reply.reason === 'data_not_found' &&
-      searches.length
-    ) {
-      return this.motoNotFound(outbox, billed);
+    // A moto searched and not found; a store's data is never searched for.
+    if (reply.kind === 'handoff' && reply.reason === 'data_not_found') {
+      return searches.length
+        ? this.motoNotFound(outbox, billed)
+        : this.storeNotFound(outbox, knownStores, billed);
     }
     if (reply.kind === 'handoff') {
       return handOver(reply.reason, { errorDetail: null, ...billed });
@@ -777,6 +775,29 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       { fixedText: await outbox.pick('not_found_clarification') },
       { reason: null, errorDetail: null, ...billed },
       seeBrandsOptions
+    );
+  }
+
+  /**
+   * A store Saba does not have: the ones it has, every time, since asking
+   * again only shows the same list. With none to show, a person gives the data.
+   */
+  private async storeNotFound(
+    outbox: Outbox,
+    stores: Store[],
+    billed: Billed
+  ): Promise<TurnResult> {
+    if (!stores.length) {
+      return this.handOver(outbox, 'data_not_found', {
+        errorDetail: 'no hay sedes para mostrar',
+        ...billed,
+      });
+    }
+    return this.answer(
+      outbox,
+      { fixedText: await outbox.pick('store_not_found') },
+      { reason: null, errorDetail: null, ...billed },
+      storesOptions(stores, 1)
     );
   }
 

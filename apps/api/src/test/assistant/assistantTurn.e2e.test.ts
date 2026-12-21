@@ -471,19 +471,18 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     return run;
   }
 
-  it.each([
-    'out_of_scope',
-    'customer_requested',
-    'data_not_found',
-    'out_of_stock',
-  ] as const)('hands over when the model chooses %s', async (reason) => {
-    await turnOn();
-    reply.mockResolvedValue({ ...REPLY, kind: 'handoff', reason });
+  // data_not_found has its own paths: a moto gets asked about, a store gets the list.
+  it.each(['out_of_scope', 'customer_requested', 'out_of_stock'] as const)(
+    'hands over when the model chooses %s',
+    async (reason) => {
+      await turnOn();
+      reply.mockResolvedValue({ ...REPLY, kind: 'handoff', reason });
 
-    await receive(textMessage('¿cuánto cuesta la moto?'));
+      await receive(textMessage('¿cuánto cuesta la moto?'));
 
-    await expectHandoff(reason);
-  });
+      await expectHandoff(reason);
+    }
+  );
 
   describe('the introduction', () => {
     it('greets by the first name of the WhatsApp profile, and only there; the model never gets it', async () => {
@@ -2222,16 +2221,102 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
           fellBackToText: true,
         });
       });
+    });
 
-      it('hands a store data that does not exist straight over, without asking', async () => {
+    describe('a store Saba does not have', () => {
+      const STORE_NOT_FOUND_TEXT =
+        'No tenemos sede ahí. Estas son nuestras sedes; elige una para ver su dirección y horario 👇';
+      const NOT_FOUND: ModelReply = {
+        ...REPLY,
+        kind: 'handoff',
+        reason: 'data_not_found',
+      };
+      const CATIA_ROW = {
+        id: 'store:Catia',
+        title: 'Catia',
+        description: 'Av. Sucre',
+      };
+
+      it('says so and shows the stores, without handing over', async () => {
         await turnOn();
         reply.mockResolvedValue(NOT_FOUND);
 
         await receive(textMessage('¿tienen sede en Mérida?'));
-        const run = await expectHandoff('data_not_found');
+        const run = await waitForRun();
 
+        expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+          kind: 'list',
+          // With the 🤖 the 👇 goes: one emoji per message.
+          body: first(
+            'No tenemos sede ahí. Estas son nuestras sedes; elige una para ver su dirección y horario'
+          ),
+          button: 'Ver sedes',
+          sections: [{ rows: [CATIA_ROW] }],
+        });
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          reason: null,
+          fixedText: 'store_not_found',
+          model: 'claude-sonnet-5-5',
+          toolCalls: [],
+        });
+        expect(await conversation()).toMatchObject({
+          handoffReason: null,
+          handoffRequestedAt: null,
+        });
+      });
+
+      it('shows them again every time: it never hands over for this', async () => {
+        await turnOn();
+        reply.mockResolvedValue(NOT_FOUND);
+        await receive(textMessage('¿tienen sede en Mérida?', 'wamid.IN1'));
+        await waitForRun();
+
+        await receive(textMessage('¿y en Puerto Ordaz?', 'wamid.IN2', 60));
+        await vi.waitFor(async () =>
+          expect(await getTestDb().select().from(assistantRuns)).toHaveLength(2)
+        );
+
+        expect(sendInteractive).toHaveBeenLastCalledWith('584140000001', {
+          kind: 'list',
+          body: STORE_NOT_FOUND_TEXT,
+          button: 'Ver sedes',
+          sections: [{ rows: [CATIA_ROW] }],
+        });
+        expect(await conversation()).toMatchObject({ handoffReason: null });
+      });
+
+      it('writes the stores out when WhatsApp rejects the list', async () => {
+        await turnOn();
+        reply.mockResolvedValue(NOT_FOUND);
+        sendInteractive.mockRejectedValueOnce(
+          new MetaSendError(131009, 'Parameter value is not valid')
+        );
+
+        await receive(textMessage('¿tienen sede en Mérida?'));
+        const run = await waitForRun();
+
+        expect(sendText).toHaveBeenCalledWith(
+          '584140000001',
+          first(
+            'No tenemos sede ahí. Estas son nuestras sedes; elige una para ver su dirección y horario\n\n• Catia\n\nEscríbeme el nombre de la sede que te interesa.'
+          )
+        );
+        expect(run).toMatchObject({
+          fixedText: 'store_not_found',
+          fellBackToText: true,
+        });
+      });
+
+      it('hands over with data_not_found when there are no stores to show', async () => {
+        await turnOn();
+        reply.mockResolvedValue(NOT_FOUND);
+        currentStores.mockResolvedValue({ stores: null, misconfigured: false });
+
+        await receive(textMessage('¿tienen sede en Mérida?'));
+
+        await expectHandoff('data_not_found');
         expect(sendInteractive).not.toHaveBeenCalled();
-        expect(run.toolCalls).toEqual([]);
       });
     });
 
