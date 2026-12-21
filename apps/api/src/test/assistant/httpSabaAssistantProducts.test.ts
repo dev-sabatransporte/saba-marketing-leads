@@ -196,6 +196,30 @@ describe('HttpSabaAssistantProducts', () => {
       expect(String(url)).toBe('http://saba.test/api/assistant/motos');
     });
 
+    it('asks for the motos with stock of one category', async () => {
+      const { products, fetchMock } = setup(
+        reply(200, { ok: true, motos: [] })
+      );
+
+      await products.stockMotos({ category: 'Doble Propósito' });
+      const [url] = fetchMock.mock.calls[0] as unknown as [URL];
+      expect(String(url)).toBe(
+        'http://saba.test/api/assistant/motos?category=Doble+Prop%C3%B3sito'
+      );
+    });
+
+    it('asks for one brand and one category together', async () => {
+      const { products, fetchMock } = setup(
+        reply(200, { ok: true, motos: [] })
+      );
+
+      await products.stockMotos({ brand: 'Bera', category: 'Scooter' });
+      const [url] = fetchMock.mock.calls[0] as unknown as [URL];
+      expect(String(url)).toBe(
+        'http://saba.test/api/assistant/motos?brand=Bera&category=Scooter'
+      );
+    });
+
     it.each([
       ['an outage', reply(503)],
       ['an unexpected answer', reply(200, { ok: true, marcas: [] })],
