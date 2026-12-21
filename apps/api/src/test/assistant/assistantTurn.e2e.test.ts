@@ -881,19 +881,6 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       expect(reply).not.toHaveBeenCalled();
     });
 
-    it('passes "Productos" to the model as text instead of handing it over as non_text', async () => {
-      await turnOn();
-
-      await receive(tapMessage('welcome_products', 'Productos'));
-      const run = await waitForRun();
-
-      expect(run).toMatchObject({ outcome: 'answered', reason: null });
-      expect(reply.mock.calls[0]?.[0].turns).toEqual([
-        { role: 'user', content: 'Productos' },
-      ]);
-      expect(await conversation()).toMatchObject({ handoffReason: null });
-    });
-
     it('counts the replies to taps in the weekly summary', async () => {
       await turnOn();
 
@@ -1180,6 +1167,282 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
 
       expect(sendText).not.toHaveBeenCalled();
       expect(sendInteractive).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the catalog tour', () => {
+    const BRANDS_BODY = variantsOf('brands_list')[0] ?? '';
+    const SBR: CatalogMoto = {
+      id: 'm-1',
+      name: 'Bera SBR 250',
+      model: 'SBR 250',
+      brand: 'Bera',
+      categories: ['Deportiva'],
+    };
+    const COBRA: CatalogMoto = {
+      id: 'm-2',
+      name: 'Bera Cobra 150',
+      model: '150',
+      brand: 'Bera',
+      categories: ['Urbana'],
+    };
+    const SBR_DETAIL =
+      'La Bera SBR 250 (250 CC, Deportiva) está disponible ✅ Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-1';
+
+    const rowTap = (id: string, title: string, wamid: string, seconds = 120) =>
+      customerMessage(wamid, {
+        type: 'interactive',
+        interactive: { type: 'list_reply', list_reply: { id, title } },
+        timestamp: String(CUSTOMER_SENT_AT + seconds),
+      });
+
+    async function waitForRuns(count: number) {
+      return vi.waitFor(async () => {
+        const runs = await getTestDb()
+          .select()
+          .from(assistantRuns)
+          .orderBy(assistantRuns.createdAt);
+        if (runs.length < count) throw new Error('faltan turnos');
+        return runs;
+      });
+    }
+
+    /** "Productos" was answered with the brands, the first reply of the chat. */
+    async function brandsShown(): Promise<void> {
+      await turnOn();
+      await receive(tapMessage('welcome_products', 'Productos'));
+      await waitForRuns(1);
+    }
+
+    beforeEach(() => {
+      stockMotos.mockResolvedValue([SBR, COBRA]);
+    });
+
+    it('answers "Productos" with the brands with stock, without the model', async () => {
+      await turnOn();
+
+      await receive(tapMessage('welcome_products', 'Productos'));
+      const run = await waitForRun();
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(BRANDS_BODY).toBe(
+        'Estas son las marcas que tenemos disponibles. Elige una para ver sus motos 👇'
+      );
+      expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+        kind: 'list',
+        // With the 🤖 the 👇 goes: one emoji per message.
+        body: first(
+          'Estas son las marcas que tenemos disponibles. Elige una para ver sus motos'
+        ),
+        button: 'Ver marcas',
+        sections: [
+          {
+            rows: [
+              { id: 'brand:Bera', title: 'Bera' },
+              { id: 'brand:Empire', title: 'Empire' },
+            ],
+          },
+        ],
+      });
+      expect(run).toMatchObject({
+        outcome: 'answered',
+        reason: null,
+        fixedText: 'brands_list',
+        fixedTextVariant: 1,
+        model: null,
+      });
+      expect(await conversation()).toMatchObject({ handoffReason: null });
+    });
+
+    it('takes "productos" written as is like the tap', async () => {
+      await turnOn();
+
+      await receive(textMessage('productos'));
+      await waitForRun();
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(sendInteractive.mock.calls[0]?.[1]).toMatchObject({
+        kind: 'list',
+        button: 'Ver marcas',
+      });
+    });
+
+    it('answers a brand with its motos with stock, their displacement and category', async () => {
+      await brandsShown();
+
+      await receive(rowTap('brand:Bera', 'Bera', 'wamid.ROW'));
+      const [, run] = await waitForRuns(2);
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(stockMotos).toHaveBeenCalledWith({ brand: 'Bera' });
+      expect(sendInteractive).toHaveBeenLastCalledWith('584140000001', {
+        kind: 'list',
+        body: 'Motos Bera disponibles:',
+        button: 'Ver motos',
+        sections: [
+          {
+            rows: [
+              {
+                id: 'moto:m-1',
+                title: 'Bera SBR 250',
+                description: '250 CC · Deportiva',
+              },
+              {
+                id: 'moto:m-2',
+                title: 'Bera Cobra 150',
+                description: '150 CC · Urbana',
+              },
+            ],
+          },
+        ],
+      });
+      expect(run).toMatchObject({ outcome: 'answered', fixedText: null });
+    });
+
+    it('answers a moto with the available text and the link to its page', async () => {
+      await brandsShown();
+
+      await receive(rowTap('moto:m-1', 'Bera SBR 250', 'wamid.ROW'));
+      const [, run] = await waitForRuns(2);
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(sendText).toHaveBeenLastCalledWith('584140000001', SBR_DETAIL);
+      expect(run).toMatchObject({ outcome: 'answered', fixedText: null });
+    });
+
+    it('carries the introduction on the first reply of the chat, without the ✅', async () => {
+      await turnOn();
+
+      await receive(rowTap('moto:m-1', 'Bera SBR 250', 'wamid.ROW', 0));
+      await waitForRun();
+
+      expect(sendText).toHaveBeenCalledWith(
+        '584140000001',
+        first(
+          'La Bera SBR 250 (250 CC, Deportiva) está disponible Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/m-1'
+        )
+      );
+    });
+
+    it('carries the introduction on a list of motos that is the first reply of the chat', async () => {
+      await turnOn();
+
+      await receive(rowTap('brand:Bera', 'Bera', 'wamid.ROW', 0));
+      await waitForRun();
+
+      expect(sendInteractive.mock.calls[0]?.[1]).toMatchObject({
+        body: first('Motos Bera disponibles:'),
+      });
+    });
+
+    it('answers a row of an old list with the moto as it is now', async () => {
+      await brandsShown();
+      stockMotos.mockResolvedValue([{ ...SBR, categories: ['Pista'] }]);
+
+      await receive(rowTap('moto:m-1', 'Bera SBR 250', 'wamid.ROW'));
+      await waitForRuns(2);
+
+      expect(sendText).toHaveBeenLastCalledWith(
+        '584140000001',
+        expect.stringContaining('(250 CC, Pista)')
+      );
+    });
+
+    it('hands over with out_of_stock when the tapped moto has no stock any more', async () => {
+      await brandsShown();
+      stockMotos.mockResolvedValue([COBRA]);
+
+      await receive(rowTap('moto:m-1', 'Bera SBR 250', 'wamid.ROW'));
+      const [, run] = await waitForRuns(2);
+
+      expect(sendText).toHaveBeenLastCalledWith(
+        '584140000001',
+        handoffNotice('out_of_stock')
+      );
+      expect(run).toMatchObject({ outcome: 'handoff', reason: 'out_of_stock' });
+      expect(await conversation()).toMatchObject({
+        handoffReason: 'out_of_stock',
+      });
+    });
+
+    it('sends the brands again when the tapped brand has no stock any more', async () => {
+      await brandsShown();
+      stockMotos.mockResolvedValue([]);
+      stockBrands.mockResolvedValue(['Empire']);
+
+      await receive(rowTap('brand:Bera', 'Bera', 'wamid.ROW'));
+      const [, run] = await waitForRuns(2);
+
+      expect(sendInteractive).toHaveBeenLastCalledWith(
+        '584140000001',
+        expect.objectContaining({
+          body: BRANDS_BODY,
+          sections: [{ rows: [{ id: 'brand:Empire', title: 'Empire' }] }],
+        })
+      );
+      expect(run).toMatchObject({ fixedText: 'brands_list' });
+    });
+
+    it('hands over with out_of_stock when no brand has stock', async () => {
+      await turnOn();
+      stockBrands.mockResolvedValue([]);
+
+      await receive(tapMessage('welcome_products', 'Productos'));
+
+      await expectHandoff('out_of_stock');
+      expect(reply).not.toHaveBeenCalled();
+    });
+
+    it('hands over with error when Saba does not answer', async () => {
+      await turnOn();
+      stockBrands.mockRejectedValue(
+        new CatalogUnavailableError(false, 'Saba respondió 503')
+      );
+
+      await receive(tapMessage('welcome_products', 'Productos'));
+
+      const run = await expectHandoff('error');
+      expect(run.errorDetail).toContain('Saba respondió 503');
+    });
+
+    it('writes the brands out when WhatsApp rejects the list', async () => {
+      await turnOn();
+      sendInteractive.mockRejectedValueOnce(
+        new MetaSendError(131009, 'Parameter value is not valid')
+      );
+
+      await receive(tapMessage('welcome_products', 'Productos'));
+      const run = await waitForRun();
+
+      expect(sendText).toHaveBeenCalledWith(
+        '584140000001',
+        first(
+          'Estas son las marcas que tenemos disponibles. Elige una para ver sus motos\n\n• Bera\n• Empire\n\nEscríbeme la marca que te interesa.'
+        )
+      );
+      expect(run).toMatchObject({
+        fixedText: 'brands_list',
+        fellBackToText: true,
+      });
+    });
+
+    it('shows the brands when the model asks for show_catalog, billing its call', async () => {
+      await turnOn();
+      reply.mockResolvedValue({ ...REPLY, kind: 'show_catalog' });
+
+      await receive(textMessage('¿Qué motos tienen?'));
+      const run = await waitForRun();
+
+      expect(reply).toHaveBeenCalledTimes(1);
+      expect(sendInteractive.mock.calls[0]?.[1]).toMatchObject({
+        kind: 'list',
+        button: 'Ver marcas',
+      });
+      expect(run).toMatchObject({
+        outcome: 'answered',
+        fixedText: 'brands_list',
+        model: 'claude-sonnet-5-5',
+      });
     });
   });
 

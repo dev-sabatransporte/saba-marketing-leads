@@ -89,7 +89,8 @@ const tap = (id: string, replyId: string, body: string) =>
     replyId,
   }) as const;
 const ADVISOR_TAP = tap('tap-1', 'welcome_advisor', 'Hablar con asesor');
-const PRODUCTS_TAP = tap('tap-1', 'welcome_products', 'Productos');
+// A button the code no longer answers on its own, from an older message.
+const OTHER_TAP = tap('tap-1', 'old_option', 'Ver ofertas');
 const CHAT: ChannelChat = {
   waId: '584140000001',
   lastInboundAt: new Date(NOW.getTime() - 60_000),
@@ -1077,13 +1078,13 @@ describe('RunAssistantTurnUseCase', () => {
 
     it('passes any other tap to the model as its title, not as non_text', async () => {
       const { turn, reply, requestHandoff } = setup({
-        chat: { ...CHAT, messages: [PRODUCTS_TAP] },
+        chat: { ...CHAT, messages: [OTHER_TAP] },
       });
 
       expect(await turn(['tap-1'])).toBe('answered');
       expect(requestHandoff).not.toHaveBeenCalled();
       expect(vi.mocked(reply).mock.calls[0]?.[0].turns).toEqual([
-        { role: 'user', content: 'Productos' },
+        { role: 'user', content: 'Ver ofertas' },
       ]);
     });
 
