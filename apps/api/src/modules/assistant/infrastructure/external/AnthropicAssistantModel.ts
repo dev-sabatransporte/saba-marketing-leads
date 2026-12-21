@@ -78,6 +78,14 @@ const CLOSING = {
   strict: true,
 };
 
+const SHOW_CATALOG = {
+  name: 'show_catalog',
+  description:
+    'El cliente pide motos en general, sin nombrar una marca, un modelo ni una categoría ("¿qué motos tienen?", "quiero una moto", "¿qué marcas manejan?"). El sistema le muestra la lista de marcas con stock: no escribas nada.',
+  input_schema: NO_INPUT,
+  strict: true,
+};
+
 const FIXED_REPLY_TOOLS = new Map<string, FixedReply>([
   [GREETING_ONLY.name, 'greeting'],
   [CLOSING.name, 'closing'],
@@ -176,7 +184,13 @@ export class AnthropicAssistantModel implements AssistantModelPort {
             cache_control: { type: 'ephemeral' },
           },
         ],
-        tools: [SEARCH_PRODUCTS, TRANSFER_TO_HUMAN, GREETING_ONLY, CLOSING],
+        tools: [
+          SEARCH_PRODUCTS,
+          TRANSFER_TO_HUMAN,
+          GREETING_ONLY,
+          CLOSING,
+          SHOW_CATALOG,
+        ],
         // Forcing a tool is a 400 on this model family: the model decides.
         // One call at a time keeps each search paired with its result.
         tool_choice: { type: 'auto', disable_parallel_tool_use: true },
@@ -246,6 +260,11 @@ export class AnthropicAssistantModel implements AssistantModelPort {
     const fixedReply =
       fixed?.type === 'tool_use' ? FIXED_REPLY_TOOLS.get(fixed.name) : null;
     if (fixedReply) return { kind: 'fixed', reply: fixedReply, ...billed };
+
+    const catalog = response.content.some(
+      (block) => block.type === 'tool_use' && block.name === SHOW_CATALOG.name
+    );
+    if (catalog) return { kind: 'show_catalog', ...billed };
 
     const search = response.content.find(
       (block) =>
