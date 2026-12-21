@@ -15,8 +15,9 @@ import type { AssistantConfig } from '../assistantConfig';
 
 // A WhatsApp reply is short; the full cap only stops a runaway answer.
 const MAX_TOKENS = 1024;
-// One or two sentences fit with room to spare; output tokens are the expensive ones.
-const SIMPLE_MAX_TOKENS = 300;
+// Thinking shares the cap with the text; turning it off hurt the decisions.
+// See "Respuestas simples" in docs/whatsapp_assistant.md.
+const SIMPLE_MAX_TOKENS = 800;
 const TIMEOUT_MS = 30_000;
 
 const SEARCH_PRODUCTS = {

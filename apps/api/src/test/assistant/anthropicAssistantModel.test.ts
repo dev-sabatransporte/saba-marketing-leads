@@ -119,7 +119,7 @@ describe('AnthropicAssistantModel', () => {
   });
 
   it.each([
-    [true, 300],
+    [true, 800],
     [false, 1024],
   ])(
     'with simple replies %s caps the output at %i tokens',
