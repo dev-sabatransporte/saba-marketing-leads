@@ -475,6 +475,14 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
         advisorButton
       );
     }
+    // A moto searched and not found: a store's data is never searched for.
+    if (
+      reply.kind === 'handoff' &&
+      reply.reason === 'data_not_found' &&
+      searches.length
+    ) {
+      return this.motoNotFound(outbox, billed);
+    }
     if (reply.kind === 'handoff') {
       return handOver(reply.reason, { errorDetail: null, ...billed });
     }
@@ -741,6 +749,35 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       if (!(error instanceof CatalogUnavailableError)) throw error;
       return handOver(`catálogo: ${describe(error)}`);
     }
+  }
+
+  /**
+   * A moto Saba does not have: the first time in the chat (since it opened)
+   * the customer is asked for the brand or the exact name, with the brands
+   * at hand; the second time, a person takes it, so it never loops.
+   */
+  private async motoNotFound(
+    outbox: Outbox,
+    billed: Billed
+  ): Promise<TurnResult> {
+    const clarified =
+      (await this.runs.lastFixedTextVariant({
+        conversationId: outbox.conversationId,
+        text: 'not_found_clarification',
+        since: outbox.openedAt,
+      })) !== null;
+    if (clarified) {
+      return this.handOver(outbox, 'data_not_found', {
+        errorDetail: 'ya se pidió la marca o el nombre exacto',
+        ...billed,
+      });
+    }
+    return this.answer(
+      outbox,
+      { fixedText: await outbox.pick('not_found_clarification') },
+      { reason: null, errorDetail: null, ...billed },
+      seeBrandsOptions
+    );
   }
 
   /**

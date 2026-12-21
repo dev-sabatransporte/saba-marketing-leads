@@ -2090,21 +2090,149 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       ]);
     });
 
-    it('hands over with data_not_found when the product is not in Saba', async () => {
-      await turnOn();
-      searchProducts.mockResolvedValue([]);
-      searchThen('yamaha r1', {
+    describe('a moto Saba does not have', () => {
+      const CLARIFICATION =
+        'No encontré ese modelo. ¿Me dices la marca o el nombre exacto? También puedes ver las marcas que tenemos.';
+      const NOT_FOUND: ModelReply = {
         ...REPLY,
         kind: 'handoff',
         reason: 'data_not_found',
+      };
+
+      async function runsSoFar(count: number) {
+        return vi.waitFor(async () => {
+          const runs = await getTestDb()
+            .select()
+            .from(assistantRuns)
+            .orderBy(assistantRuns.createdAt);
+          if (runs.length < count) throw new Error('faltan turnos');
+          return runs;
+        });
+      }
+
+      beforeEach(() => {
+        searchProducts.mockResolvedValue([]);
       });
 
-      await receive(textMessage('¿tienen la yamaha r1?'));
-      const run = await expectHandoff('data_not_found');
+      it('asks for the brand or the exact name first, with "Ver marcas", without handing over', async () => {
+        await turnOn();
+        searchThen('yamaha r1', NOT_FOUND);
 
-      expect(run.toolCalls).toEqual([
-        { tool: 'search_products', query: 'yamaha r1', resultCount: 0 },
-      ]);
+        await receive(textMessage('¿tienen la yamaha r1?'));
+        const run = await waitForRun();
+
+        expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+          kind: 'buttons',
+          body: first(CLARIFICATION),
+          buttons: [{ id: 'brands_page:1', title: 'Ver marcas' }],
+        });
+        expect(sendText).not.toHaveBeenCalled();
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          reason: null,
+          fixedText: 'not_found_clarification',
+          model: 'claude-sonnet-5-5',
+          toolCalls: [
+            { tool: 'search_products', query: 'yamaha r1', resultCount: 0 },
+          ],
+        });
+        expect(await conversation()).toMatchObject({
+          handoffReason: null,
+          handoffRequestedAt: null,
+        });
+      });
+
+      it('shows the brands on "Ver marcas"', async () => {
+        await turnOn();
+        searchThen('yamaha r1', NOT_FOUND);
+        await receive(textMessage('¿tienen la yamaha r1?'));
+        await waitForRun();
+        reply.mockClear();
+
+        await receive(
+          tapMessage('brands_page:1', 'Ver marcas', 'wamid.TAP', 60)
+        );
+        const [, run] = await runsSoFar(2);
+
+        expect(reply).not.toHaveBeenCalled();
+        expect(run).toMatchObject({ fixedText: 'brands_list' });
+      });
+
+      it('hands over with data_not_found on the second moto not found in the chat', async () => {
+        await turnOn();
+        searchThen('yamaha r1', NOT_FOUND);
+        await receive(textMessage('¿tienen la yamaha r1?', 'wamid.IN1'));
+        await waitForRun();
+        sendInteractive.mockClear();
+
+        searchThen('kawasaki ninja', NOT_FOUND);
+        await receive(textMessage('¿y la kawasaki ninja?', 'wamid.IN2', 60));
+        const [, run] = await runsSoFar(2);
+
+        expect(sendInteractive).not.toHaveBeenCalled();
+        expect(sendText).toHaveBeenLastCalledWith(
+          '584140000001',
+          handoffNotice('data_not_found')
+        );
+        expect(run).toMatchObject({
+          outcome: 'handoff',
+          reason: 'data_not_found',
+        });
+        expect(await conversation()).toMatchObject({
+          handoffReason: 'data_not_found',
+        });
+      });
+
+      it('asks again in a chat that reopened', async () => {
+        await turnOn();
+        searchThen('yamaha r1', NOT_FOUND);
+        await receive(textMessage('¿tienen la yamaha r1?', 'wamid.IN1'));
+        await waitForRun();
+        await getTestDb()
+          .update(whatsappConversations)
+          .set({ status: 'resolved' });
+
+        searchThen('kawasaki ninja', NOT_FOUND);
+        await receive(textMessage('¿y la kawasaki ninja?', 'wamid.IN2', 600));
+        const [, run] = await runsSoFar(2);
+
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          fixedText: 'not_found_clarification',
+        });
+      });
+
+      it('sends the words alone when WhatsApp rejects the button', async () => {
+        await turnOn();
+        sendInteractive.mockRejectedValueOnce(
+          new MetaSendError(131009, 'Parameter value is not valid')
+        );
+        searchThen('yamaha r1', NOT_FOUND);
+
+        await receive(textMessage('¿tienen la yamaha r1?'));
+        const run = await waitForRun();
+
+        expect(sendText).toHaveBeenCalledWith(
+          '584140000001',
+          first(CLARIFICATION)
+        );
+        expect(run).toMatchObject({
+          outcome: 'answered',
+          fixedText: 'not_found_clarification',
+          fellBackToText: true,
+        });
+      });
+
+      it('hands a store data that does not exist straight over, without asking', async () => {
+        await turnOn();
+        reply.mockResolvedValue(NOT_FOUND);
+
+        await receive(textMessage('¿tienen sede en Mérida?'));
+        const run = await expectHandoff('data_not_found');
+
+        expect(sendInteractive).not.toHaveBeenCalled();
+        expect(run.toolCalls).toEqual([]);
+      });
     });
 
     describe('something that is not a moto (not_a_motorcycle)', () => {
