@@ -131,4 +131,97 @@ describe('HttpSabaAssistantProducts', () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  describe('catalog tour', () => {
+    const SBR = {
+      id: 'm-1',
+      name: 'SBR 150',
+      model: '150',
+      brand: 'Bera',
+      categories: ['Motos'],
+      created_at: '2026-02-01',
+    };
+
+    it('lists the brands with stock, in the order Saba gives them', async () => {
+      const { products, fetchMock } = setup(
+        reply(200, { ok: true, brands: [{ name: 'Bera' }, { name: 'Empire' }] })
+      );
+
+      expect(await products.stockBrands()).toEqual(['Bera', 'Empire']);
+      const [url, init] = fetchMock.mock.calls[0] as unknown as [
+        URL,
+        RequestInit,
+      ];
+      expect(String(url)).toBe('http://saba.test/api/assistant/brands');
+      expect(init.headers).toEqual({
+        'X-Saba-Assistant-Key': 'assistant-key',
+      });
+    });
+
+    it('lists the motos with stock of a brand, keeping only the public fields', async () => {
+      const { products, fetchMock } = setup(
+        reply(200, { ok: true, motos: [{ ...SBR, price: 1200 }] })
+      );
+
+      expect(await products.stockMotos({ brand: 'Empire Keeway' })).toEqual([
+        {
+          id: 'm-1',
+          name: 'SBR 150',
+          model: '150',
+          brand: 'Bera',
+          categories: ['Motos'],
+        },
+      ]);
+      const [url] = fetchMock.mock.calls[0] as unknown as [URL];
+      expect(String(url)).toBe(
+        'http://saba.test/api/assistant/motos?brand=Empire+Keeway'
+      );
+    });
+
+    it('reads a numeric id as text', async () => {
+      const { products } = setup(
+        reply(200, { ok: true, motos: [{ ...SBR, id: 42 }] })
+      );
+
+      expect(await products.stockMotos({})).toMatchObject([{ id: '42' }]);
+    });
+
+    it('asks for every moto with stock without a brand', async () => {
+      const { products, fetchMock } = setup(
+        reply(200, { ok: true, motos: [] })
+      );
+
+      expect(await products.stockMotos({})).toEqual([]);
+      const [url] = fetchMock.mock.calls[0] as unknown as [URL];
+      expect(String(url)).toBe('http://saba.test/api/assistant/motos');
+    });
+
+    it.each([
+      ['an outage', reply(503)],
+      ['an unexpected answer', reply(200, { ok: true, marcas: [] })],
+    ])('reports %s as Saba being unavailable', async (_case, response) => {
+      const { products, logger } = setup(response);
+
+      await expect(products.stockBrands()).rejects.toMatchObject({
+        misconfigured: false,
+      });
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('reports a rejected key as a configuration error', async () => {
+      const { products, logger } = setup(reply(401, { ok: false }));
+
+      const error = await products
+        .stockMotos({ brand: 'Bera' })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(CatalogUnavailableError);
+      expect(error).toMatchObject({ misconfigured: true });
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('SABA_ASSISTANT_KEY'),
+        undefined,
+        'Assistant'
+      );
+    });
+  });
 });

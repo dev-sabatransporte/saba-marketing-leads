@@ -189,7 +189,11 @@ function setup({
       showTyping,
     },
     { current: async () => stores },
-    { search },
+    {
+      search,
+      stockBrands: vi.fn(async () => []),
+      stockMotos: vi.fn(async () => []),
+    },
     { reply },
     {
       record,

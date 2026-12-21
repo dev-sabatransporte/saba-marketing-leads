@@ -32,7 +32,10 @@ import {
   handoffNoticeFor,
 } from '../../modules/assistant/domain/handoff';
 import type { Store } from '../../modules/assistant/domain/instructions';
-import type { Product } from '../../modules/assistant/domain/product';
+import type {
+  CatalogMoto,
+  Product,
+} from '../../modules/assistant/domain/product';
 import {
   WELCOME_OPTIONS,
   welcomeAsText,
@@ -116,6 +119,9 @@ const sendTypingIndicator = vi.fn<(wamid: string) => Promise<void>>();
 const reply = vi.fn<AssistantModelPort['reply']>();
 const currentStores = vi.fn<() => Promise<StoresSnapshot>>();
 const searchProducts = vi.fn<(query: string) => Promise<Product[]>>();
+const stockBrands = vi.fn<() => Promise<string[]>>();
+const stockMotos =
+  vi.fn<(filter: { brand?: string }) => Promise<CatalogMoto[]>>();
 
 const BERA: Product = {
   name: 'Moto Bera SBR 150',
@@ -263,7 +269,7 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
       .overrideProvider(ASSISTANT_TOKENS.Model)
       .useValue({ reply })
       .overrideProvider(ASSISTANT_TOKENS.Products)
-      .useValue({ search: searchProducts })
+      .useValue({ search: searchProducts, stockBrands, stockMotos })
       .overrideProvider(ASSISTANT_TOKENS.Stores)
       .useValue({ current: currentStores })
       // The test moves the clock and sweeps by hand.
@@ -297,6 +303,8 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     sendTypingIndicator.mockReset().mockResolvedValue(undefined);
     reply.mockReset().mockResolvedValue(REPLY);
     searchProducts.mockReset().mockResolvedValue([BERA]);
+    stockBrands.mockReset().mockResolvedValue(['Bera', 'Empire']);
+    stockMotos.mockReset().mockResolvedValue([]);
     currentStores
       .mockReset()
       .mockResolvedValue({ stores: [CATIA], misconfigured: false });
