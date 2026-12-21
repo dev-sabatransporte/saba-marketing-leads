@@ -130,6 +130,14 @@ describe('buildInstructions', () => {
     expect(text).not.toMatch(/como "motos"/);
   });
 
+  it('sends a request naming only a brand to show_brand, and a model or category to a search', () => {
+    const text = buildInstructions(null, PLAIN);
+    expect(text).toMatch(
+      /solo una marca[^\n]*"más información de las Bera"[^\n]*show_brand/
+    );
+    expect(text).toMatch(/producto concreto \(un modelo o una categoría\)/);
+  });
+
   it('hands over every question about price, down payment, instalments or credit', () => {
     const text = buildInstructions(null, PLAIN);
     for (const word of [

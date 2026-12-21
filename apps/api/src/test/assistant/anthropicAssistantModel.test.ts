@@ -109,6 +109,11 @@ describe('AnthropicAssistantModel', () => {
           strict: true,
           input_schema: expect.objectContaining({ properties: {} }),
         }),
+        expect.objectContaining({
+          name: 'show_brand',
+          strict: true,
+          input_schema: expect.objectContaining({ required: ['brand'] }),
+        }),
       ],
     });
   });
@@ -376,6 +381,46 @@ describe('AnthropicAssistantModel', () => {
     expect(
       await new AnthropicAssistantModel(CONFIG).reply(INPUT)
     ).toMatchObject({ kind: 'show_catalog', model: 'claude-sonnet-5-5' });
+  });
+
+  it('show_brand asks for the motos of the brand it names', async () => {
+    stubFetch(
+      message({
+        stop_reason: 'tool_use',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'show_brand',
+            input: { brand: ' Bera ' },
+          },
+        ],
+      })
+    );
+
+    expect(
+      await new AnthropicAssistantModel(CONFIG).reply(INPUT)
+    ).toMatchObject({ kind: 'show_brand', brand: 'Bera' });
+  });
+
+  it('treats show_brand without a brand as an unusable reply', async () => {
+    stubFetch(
+      message({
+        stop_reason: 'tool_use',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'toolu_1',
+            name: 'show_brand',
+            input: { brand: '  ' },
+          },
+        ],
+      })
+    );
+
+    await expect(
+      new AnthropicAssistantModel(CONFIG).reply(INPUT)
+    ).rejects.toMatchObject({ reason: 'invalid_tool_input' });
   });
 
   it('treats an unknown handoff reason as an unusable reply', async () => {

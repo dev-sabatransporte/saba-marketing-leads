@@ -91,6 +91,24 @@ const SHOW_CATALOG = {
   strict: true,
 };
 
+const SHOW_BRAND = {
+  name: 'show_brand',
+  description:
+    'El cliente nombra solo una marca de motos, sin un modelo ni una categoría ("más información de las Bera", "¿tienen motos Vento?"). El sistema le muestra las motos con stock de esa marca: no escribas nada.',
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      brand: {
+        type: 'string',
+        description: 'La marca tal como la nombró el cliente, p. ej. "Bera".',
+      },
+    },
+    required: ['brand'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
 const FIXED_REPLY_TOOLS = new Map<string, FixedReply>([
   [GREETING_ONLY.name, 'greeting'],
   [CLOSING.name, 'closing'],
@@ -101,6 +119,7 @@ const transferInputSchema = z.object({
   product: z.string().trim().min(1).optional().catch(undefined),
 });
 const searchInputSchema = z.object({ query: z.string().trim().min(1) });
+const brandInputSchema = z.object({ brand: z.string().trim().min(1) });
 
 /** Each search goes back as the model's call followed by Saba's result. */
 function toSearchMessages(
@@ -198,6 +217,7 @@ export class AnthropicAssistantModel implements AssistantModelPort {
           GREETING_ONLY,
           CLOSING,
           SHOW_CATALOG,
+          SHOW_BRAND,
         ],
         // Forcing a tool is a 400 on this model family: the model decides.
         // One call at a time keeps each search paired with its result.
@@ -276,6 +296,21 @@ export class AnthropicAssistantModel implements AssistantModelPort {
       (block) => block.type === 'tool_use' && block.name === SHOW_CATALOG.name
     );
     if (catalog) return { kind: 'show_catalog', ...billed };
+
+    const brand = response.content.find(
+      (block) => block.type === 'tool_use' && block.name === SHOW_BRAND.name
+    );
+    if (brand?.type === 'tool_use') {
+      const input = brandInputSchema.safeParse(brand.input);
+      if (!input.success) {
+        throw new ModelUnavailableError(
+          'invalid_tool_input',
+          'show_brand sin marca',
+          billed
+        );
+      }
+      return { kind: 'show_brand', brand: input.data.brand, ...billed };
+    }
 
     const search = response.content.find(
       (block) =>
