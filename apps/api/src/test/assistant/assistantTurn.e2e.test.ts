@@ -1446,6 +1446,291 @@ describe('assistant turn (webhook → wait → model → WhatsApp)', () => {
     });
   });
 
+  describe('similar motos when one has no stock', () => {
+    const COBRA_200: Product = {
+      name: 'Bera Cobra 200',
+      model: 'Cobra 200',
+      brand: 'Bera',
+      categories: ['Deportivas'],
+      inStock: false,
+    };
+    const TORNADO: CatalogMoto = {
+      id: 'm-5',
+      name: 'Vento Tornado 250',
+      model: 'Tornado 250',
+      brand: 'Vento',
+      categories: ['Deportivas'],
+    };
+    const SBR_200: CatalogMoto = {
+      id: 'm-6',
+      name: 'Bera SBR 200',
+      model: 'SBR 200',
+      brand: 'Bera',
+      categories: ['Deportivas'],
+    };
+    const SIMILAR_TEXT =
+      'Ese modelo sí lo manejamos, pero ahora no tenemos stock. Te muestro otras parecidas que sí están disponibles.';
+    const NO_SIMILAR_TEXT =
+      'Ese modelo sí lo manejamos, pero ahora no tenemos stock, ni de otras parecidas. Puedes ver lo que tenemos disponible o hablar con un asesor.';
+    const OUT_OF_STOCK: ModelReply = {
+      ...REPLY,
+      kind: 'handoff',
+      reason: 'out_of_stock',
+      product: 'Bera Cobra 200',
+    };
+
+    async function runsSoFar(count: number) {
+      return vi.waitFor(async () => {
+        const runs = await getTestDb()
+          .select()
+          .from(assistantRuns)
+          .orderBy(assistantRuns.createdAt);
+        if (runs.length < count) throw new Error('faltan turnos');
+        return runs;
+      });
+    }
+
+    /** The customer asks for the Cobra 200 and the model finds it without stock. */
+    async function askForTheCobra(wamid = 'wamid.IN1', seconds = 0) {
+      searchThen('bera cobra 200', OUT_OF_STOCK);
+      await receive(textMessage('¿tienen la cobra 200?', wamid, seconds));
+    }
+
+    beforeEach(() => {
+      searchProducts.mockResolvedValue([COBRA_200]);
+      stockMotos.mockResolvedValue([TORNADO, SBR_200]);
+    });
+
+    it('offers up to 3 similar motos of its category instead of handing over', async () => {
+      await turnOn();
+
+      await askForTheCobra();
+      const run = await waitForRun();
+
+      expect(stockMotos).toHaveBeenCalledWith({ category: 'Deportivas' });
+      expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+        kind: 'list',
+        body: first(SIMILAR_TEXT),
+        button: 'Ver opciones',
+        sections: [
+          {
+            title: 'Parecidas',
+            rows: [
+              {
+                id: 'moto:m-6',
+                title: 'Bera SBR 200',
+                description: '200 CC · Deportivas',
+              },
+              {
+                id: 'moto:m-5',
+                title: 'Vento Tornado 250',
+                description: '250 CC · Deportivas',
+              },
+            ],
+          },
+          {
+            title: 'Otras opciones',
+            rows: [
+              { id: 'brands_page:1', title: 'Ver todas las marcas' },
+              { id: 'out_of_stock_advisor', title: 'Hablar con asesor' },
+            ],
+          },
+        ],
+      });
+      expect(run).toMatchObject({
+        outcome: 'answered',
+        reason: null,
+        fixedText: 'similar_motos',
+        outOfStockProduct: 'Bera Cobra 200',
+        model: 'claude-sonnet-5-5',
+      });
+      expect(await conversation()).toMatchObject({
+        handoffReason: null,
+        handoffRequestedAt: null,
+      });
+    });
+
+    it('offers every brand and a person when its category has no other stock', async () => {
+      await turnOn();
+      stockMotos.mockResolvedValue([]);
+
+      await askForTheCobra();
+      const run = await waitForRun();
+
+      expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+        kind: 'buttons',
+        body: first(NO_SIMILAR_TEXT),
+        buttons: [
+          { id: 'brands_page:1', title: 'Ver marcas' },
+          { id: 'out_of_stock_advisor', title: 'Hablar con asesor' },
+        ],
+      });
+      expect(run).toMatchObject({
+        outcome: 'answered',
+        fixedText: 'no_similar_motos',
+      });
+      expect(await conversation()).toMatchObject({ handoffReason: null });
+    });
+
+    describe('with the advisor button off', () => {
+      async function turnOnWithoutAdvisorButton(): Promise<void> {
+        await getTestDb()
+          .insert(assistantSettings)
+          .values({ enabled: true, advisorButton: false });
+      }
+
+      it('leaves "Hablar con asesor" out of the list', async () => {
+        await turnOnWithoutAdvisorButton();
+
+        await askForTheCobra();
+        await waitForRun();
+
+        const list = sendInteractive.mock.calls[0]?.[1];
+        expect(list).toMatchObject({ kind: 'list' });
+        expect(list?.kind === 'list' && list.sections[1]?.rows).toEqual([
+          { id: 'brands_page:1', title: 'Ver todas las marcas' },
+        ]);
+      });
+
+      it('leaves the person out of the text and the buttons without similar motos', async () => {
+        await turnOnWithoutAdvisorButton();
+        stockMotos.mockResolvedValue([]);
+
+        await askForTheCobra();
+        const run = await waitForRun();
+
+        expect(sendInteractive).toHaveBeenCalledWith('584140000001', {
+          kind: 'buttons',
+          body: first(
+            'Ese modelo sí lo manejamos, pero ahora no tenemos stock, ni de otras parecidas. Puedes ver lo que tenemos disponible.'
+          ),
+          buttons: [{ id: 'brands_page:1', title: 'Ver marcas' }],
+        });
+        expect(run).toMatchObject({ fixedText: 'no_similar_motos_no_advisor' });
+      });
+    });
+
+    it('hands over with the stock notice when nothing has stock', async () => {
+      await turnOn();
+      stockMotos.mockResolvedValue([]);
+      stockBrands.mockResolvedValue([]);
+
+      await askForTheCobra();
+
+      const run = await expectHandoff('out_of_stock');
+      expect(run).toMatchObject({ outOfStockProduct: 'Bera Cobra 200' });
+      expect(sendInteractive).not.toHaveBeenCalled();
+    });
+
+    it('hands over with the stock notice when Saba does not answer', async () => {
+      await turnOn();
+      stockMotos.mockRejectedValue(
+        new CatalogUnavailableError(false, 'Saba respondió 503')
+      );
+
+      await askForTheCobra();
+
+      const run = await expectHandoff('out_of_stock');
+      expect(run.errorDetail).toContain('Saba respondió 503');
+    });
+
+    it('hands over without offering them again when the customer insists', async () => {
+      await turnOn();
+      await askForTheCobra();
+      await waitForRun();
+      stockMotos.mockClear();
+      sendInteractive.mockClear();
+
+      await askForTheCobra('wamid.IN2', 60);
+      const [, run] = await runsSoFar(2);
+
+      expect(stockMotos).not.toHaveBeenCalled();
+      expect(sendInteractive).not.toHaveBeenCalled();
+      expect(sendText).toHaveBeenLastCalledWith(
+        '584140000001',
+        handoffNotice('out_of_stock')
+      );
+      expect(run).toMatchObject({
+        outcome: 'handoff',
+        reason: 'out_of_stock',
+        outOfStockProduct: 'Bera Cobra 200',
+      });
+    });
+
+    it('hands over with out_of_stock and the general notice on "Hablar con asesor"', async () => {
+      await turnOn();
+      await askForTheCobra();
+      await waitForRun();
+      reply.mockClear();
+
+      await receive(
+        customerMessage('wamid.TAP', {
+          type: 'interactive',
+          interactive: {
+            type: 'list_reply',
+            list_reply: {
+              id: 'out_of_stock_advisor',
+              title: 'Hablar con asesor',
+            },
+          },
+          timestamp: String(CUSTOMER_SENT_AT + 60),
+        })
+      );
+      const [, run] = await runsSoFar(2);
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(sendText).toHaveBeenLastCalledWith(
+        '584140000001',
+        handoffNotice('customer_requested')
+      );
+      expect(run).toMatchObject({
+        outcome: 'handoff',
+        reason: 'out_of_stock',
+        fixedText: 'handoff_notice',
+      });
+      expect(await conversation()).toMatchObject({
+        handoffReason: 'out_of_stock',
+      });
+    });
+
+    it('offers them for a moto of an old list that has no stock any more', async () => {
+      await turnOn();
+
+      await receive(
+        customerMessage('wamid.ROW', {
+          type: 'interactive',
+          interactive: {
+            type: 'list_reply',
+            list_reply: { id: 'moto:m-9', title: 'Bera Cobra 200' },
+          },
+        })
+      );
+      const run = await waitForRun();
+
+      expect(reply).not.toHaveBeenCalled();
+      expect(searchProducts).toHaveBeenCalledWith('Bera Cobra 200');
+      expect(sendInteractive.mock.calls[0]?.[1]).toMatchObject({
+        kind: 'list',
+        button: 'Ver opciones',
+      });
+      expect(run).toMatchObject({
+        outcome: 'answered',
+        fixedText: 'similar_motos',
+        outOfStockProduct: 'Bera Cobra 200',
+      });
+    });
+
+    it('hands over as before when the model names no product', async () => {
+      await turnOn();
+      searchThen('bera cobra 200', { ...OUT_OF_STOCK, product: undefined });
+
+      await receive(textMessage('¿tienen la cobra 200?'));
+
+      await expectHandoff('out_of_stock');
+      expect(stockMotos).not.toHaveBeenCalled();
+    });
+  });
+
   it('stays silent after handing over, even if the customer keeps writing', async () => {
     await turnOn();
     reply.mockResolvedValue({
