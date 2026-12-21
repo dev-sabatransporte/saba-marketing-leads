@@ -104,6 +104,11 @@ describe('AnthropicAssistantModel', () => {
           strict: true,
           input_schema: expect.objectContaining({ properties: {} }),
         }),
+        expect.objectContaining({
+          name: 'show_catalog',
+          strict: true,
+          input_schema: expect.objectContaining({ properties: {} }),
+        }),
       ],
     });
   });
@@ -314,6 +319,22 @@ describe('AnthropicAssistantModel', () => {
       ).toMatchObject({ kind: 'fixed', reply: fixed });
     }
   );
+
+  it('show_catalog asks for the list of brands, ignoring any text the model wrote', async () => {
+    stubFetch(
+      message({
+        stop_reason: 'tool_use',
+        content: [
+          { type: 'text', text: 'Tenemos muchas motos.' },
+          { type: 'tool_use', id: 'toolu_1', name: 'show_catalog', input: {} },
+        ],
+      })
+    );
+
+    expect(
+      await new AnthropicAssistantModel(CONFIG).reply(INPUT)
+    ).toMatchObject({ kind: 'show_catalog', model: 'claude-sonnet-5-5' });
+  });
 
   it('treats an unknown handoff reason as an unusable reply', async () => {
     stubFetch(

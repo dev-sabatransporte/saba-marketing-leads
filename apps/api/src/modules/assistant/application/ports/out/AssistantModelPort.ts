@@ -6,12 +6,14 @@ import type { Product } from '../../../domain/product';
 
 /**
  * The model answers the customer, picks one of the fixed texts (so it writes
- * no output for a greeting, a thank-you or a price question), hands the chat
- * to a person, or asks for a product search and waits for its result.
+ * no output for a greeting, a thank-you or a price question), shows the
+ * brands with stock to a customer asking for motos in general, hands the
+ * chat to a person, or asks for a product search and waits for its result.
  */
 export type ModelDecision =
   | { kind: 'answer'; text: string }
   | { kind: 'fixed'; reply: FixedReply }
+  | { kind: 'show_catalog' }
   | { kind: 'handoff'; reason: ModelHandoffReason }
   | { kind: 'search_products'; callId: string; query: string };
 

@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ModelUnavailableError } from '../../domain/AssistantErrors';
+import {
+  CatalogUnavailableError,
+  ModelUnavailableError,
+} from '../../domain/AssistantErrors';
 import {
   addUsage,
   type NewAssistantRun,
@@ -7,6 +10,16 @@ import {
   type ToolCall,
   type WelcomeDecider,
 } from '../../domain/AssistantRun';
+import {
+  brandsList,
+  brandsListAsText,
+  type CatalogPick,
+  catalogPick,
+  motoDetail,
+  motosList,
+  motosListAsText,
+  motosListBody,
+} from '../../domain/catalogTour';
 import {
   aPersonHasTheChat,
   isTap,
@@ -32,6 +45,7 @@ import type { Store } from '../../domain/instructions';
 import { buildInstructions } from '../../domain/instructions';
 import { withMapLinks } from '../../domain/mapLinks';
 import {
+  type CatalogMoto,
   MAX_PRODUCT_SEARCHES,
   tooManySearchesDetail,
 } from '../../domain/product';
@@ -75,6 +89,8 @@ import type { StoresSourcePort } from '../ports/out/StoresSourcePort';
 
 // Enough context for a short WhatsApp exchange without paying for old chats.
 const HISTORY_LIMIT = 20;
+
+const BRANDS_FIRST_PAGE: CatalogPick = { kind: 'brands', page: 1 };
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -141,6 +157,24 @@ function storesOptions(stores: Store[], page: number): ReplyOptions {
   return {
     withText: (text) => storesList(text, stores, page),
     asText: (text) => storesListAsText(text, stores),
+  };
+}
+
+function brandsOptions(brands: string[], page: number): ReplyOptions {
+  return {
+    withText: (text) => brandsList(text, brands, page),
+    asText: (text) => brandsListAsText(text, brands),
+  };
+}
+
+function motosOptions(
+  brand: string,
+  motos: CatalogMoto[],
+  page: number
+): ReplyOptions {
+  return {
+    withText: (text) => motosList(text, brand, motos, page),
+    asText: (text) => motosListAsText(text, motos),
   };
 }
 
@@ -321,6 +355,17 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     ) {
       return this.storesTour(outbox, knownStores, tourPick);
     }
+    // "Productos" and its lists need no model either: Saba has the stock.
+    const productsPick = lastMessage ? catalogPick(lastMessage) : null;
+    if (
+      productsPick ||
+      (lastMessage && chosenWelcomeOption(lastMessage) === 'welcome_products')
+    ) {
+      return this.catalogTour(outbox, productsPick ?? BRANDS_FIRST_PAGE, {
+        model: null,
+        usage: null,
+      });
+    }
 
     const decision = await this.decide(
       buildInstructions(stores, { simpleReplies }),
@@ -350,6 +395,9 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
     }
     if (reply.kind === 'handoff') {
       return handOver(reply.reason, { errorDetail: null, ...billed });
+    }
+    if (reply.kind === 'show_catalog') {
+      return this.catalogTour(outbox, BRANDS_FIRST_PAGE, billed);
     }
     if (reply.kind === 'fixed' && reply.reply === 'greeting') {
       return this.welcome(outbox, 'model', advisorButton, billed);
@@ -428,6 +476,68 @@ export class RunAssistantTurnUseCase implements RunAssistantTurnPort {
       { reason: null, errorDetail: null, ...unbilled },
       storesOptions(stores, pick?.kind === 'page' ? pick.page : 1)
     );
+  }
+
+  /**
+   * The catalog with stock, as Saba has it now: the moto picked, a brand's
+   * motos, or the brands. A brand left without stock shows the brands again;
+   * a moto left without stock, or no stock at all, goes to a person.
+   */
+  private async catalogTour(
+    outbox: Outbox,
+    pick: CatalogPick,
+    billed: Billed
+  ): Promise<TurnResult> {
+    const answered = { reason: null, errorDetail: null, ...billed };
+    try {
+      if (pick.kind === 'moto') {
+        const moto = (await this.products.stockMotos({})).find(
+          ({ id }) => id === pick.id
+        );
+        if (!moto) {
+          return this.handOver(outbox, 'out_of_stock', {
+            errorDetail: 'la moto elegida ya no tiene stock',
+            ...billed,
+          });
+        }
+        return this.answer(
+          outbox,
+          { text: motoDetail(moto), fixedText: null },
+          answered
+        );
+      }
+      if (pick.kind === 'brand') {
+        const motos = await this.products.stockMotos({ brand: pick.brand });
+        if (motos.length) {
+          return this.answer(
+            outbox,
+            { text: motosListBody(pick.brand), fixedText: null },
+            answered,
+            motosOptions(pick.brand, motos, pick.page)
+          );
+        }
+      }
+      const brands = await this.products.stockBrands();
+      if (!brands.length) {
+        return this.handOver(outbox, 'out_of_stock', {
+          errorDetail: 'no hay motos con stock',
+          ...billed,
+        });
+      }
+      return this.answer(
+        outbox,
+        { fixedText: await outbox.pick('brands_list') },
+        answered,
+        brandsOptions(brands, pick.kind === 'brands' ? pick.page : 1)
+      );
+    } catch (error: unknown) {
+      // Only Saba's failures: a failed send already handed over inside answer().
+      if (!(error instanceof CatalogUnavailableError)) throw error;
+      return this.handOver(outbox, 'error', {
+        errorDetail: `catálogo: ${describe(error)}`,
+        ...billed,
+      });
+    }
   }
 
   /**

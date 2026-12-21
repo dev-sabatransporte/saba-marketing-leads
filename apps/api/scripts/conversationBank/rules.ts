@@ -18,6 +18,7 @@ export type ExpectedDecision = (
       mentions?: string[];
     }
   | { kind: 'fixed'; reply: FixedReply }
+  | { kind: 'show_catalog' }
   | { kind: 'handoff'; reason: ModelHandoffReason }
 ) & {
   /** Exact product name the decision must carry, once the tools can name one. */
@@ -65,6 +66,8 @@ export function decisionLabel(
       return 'answer';
     case 'fixed':
       return `fixed:${decision.reply}`;
+    case 'show_catalog':
+      return 'show_catalog';
     case 'handoff':
       return `handoff:${decision.reason}`;
     case 'failed':

@@ -40,6 +40,10 @@ const VARIANTS: Record<FixedText, readonly [string, ...string[]]> = {
   ],
   // Goes out with the list of stores ("Ver sedes"). Tours have no variations.
   stores_list: ['Elige una sede para ver su dirección y horario 👇'],
+  // Goes out with the list of brands with stock ("Ver marcas").
+  brands_list: [
+    'Estas son las marcas que tenemos disponibles. Elige una para ver sus motos 👇',
+  ],
 };
 
 export function variantsOf(text: FixedText): readonly string[] {

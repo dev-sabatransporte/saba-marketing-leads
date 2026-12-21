@@ -10,7 +10,7 @@ El código vive en `apps/api/src/modules/assistant/` (las reglas que lee el mode
 
 Solo de tres temas:
 
-- **Productos:** si Saba los maneja y si hay stock. Los busca en el catálogo de Saba por nombre, modelo, marca o categoría (sin importar tildes ni plurales) y recibe hasta 10 resultados. Si preguntan por "todo lo que hay", da ejemplos y nunca dice que es la lista completa.
+- **Productos:** si Saba los maneja y si hay stock. Los busca en el catálogo de Saba por nombre, modelo, marca o categoría (sin importar tildes ni plurales) y recibe hasta 10 resultados, que nunca presenta como la lista completa. Si piden motos en general ("¿qué motos tienen?", "quiero una moto", "¿qué marcas manejan?"), el modelo usa la herramienta `show_catalog` y el sistema responde con la lista de marcas con stock (ver "Recorrido de productos").
 - **Sedes:** nombre y dirección. Cuando la respuesta nombra una sola sede, el sistema agrega el enlace del mapa (📍); el modelo nunca escribe enlaces.
 - **Horarios de atención al público** de cada sede. Si una sede no tiene horario cargado en Saba, da la dirección y dice que no tiene el horario.
 
@@ -38,7 +38,7 @@ Filtro del perfil (ante la duda, sin nombre): se quitan emojis y signos (los pun
 
 Ningún mensaje lleva más de un emoji, contando el 🤖 de la presentación:
 
-- Con la presentación, el texto que va con ella sale **sin emoji**: el cierre con 🙌, la respuesta del modelo y la línea del mapa, que queda "Sede: enlace" sin 📍.
+- Con la presentación, el texto que va con ella sale **sin emoji**: el cierre con 🙌, la respuesta del modelo, la línea del mapa, que queda "Sede: enlace" sin 📍, y los textos de los recorridos (👇 de las listas, ✅ de la moto disponible).
 - Sin presentación, de la respuesta del modelo queda solo su primer emoji; si el sistema agrega la línea 📍 del mapa, la respuesta va sin los suyos.
 - **Lista con viñetas** cuando nombra 2 o más productos o sedes: una frase corta de entrada y después uno por línea con "• ", nunca todos en un mismo párrafo. Como mucho 5 líneas, solo nombre y categoría: una lista más larga no cabe en el tope de "Respuestas simples" y la respuesta se cortaría. Con "Respuestas simples" la lista cuenta como una frase.
 
@@ -50,6 +50,7 @@ Para los mensajes más repetidos el modelo solo decide el caso y el sistema env�
 | --- | --- |
 | El cliente solo saluda, o pide información o ayuda sin nombrar un tema | La **bienvenida**, con botones (ver abajo) |
 | El cliente solo agradece o se despide | Una de 3: "¡Con gusto! Si necesitas algo más, escríbeme por aquí." · "¡A la orden! Aquí estoy si te surge otra duda." · "Me alegra haberte ayudado. Cuando quieras, me escribes por aquí 🙌" |
+| El cliente pide motos en general, sin marca, modelo ni categoría | La **lista de marcas** con stock (`show_catalog`, ver "Recorrido de productos") |
 | El cliente pregunta por precios o financiamiento | "Los precios y las opciones de financiamiento los puedes ver en nuestra página web: www.sabatransporte.com" (y sigue atendiendo) |
 
 Un saludo que trae una pregunta se trata como pregunta.
@@ -76,8 +77,8 @@ El cliente puede **tocar** un botón o una fila de lista. El webhook guarda el *
 
 - **"Hablar con asesor"**: traspaso inmediato con el motivo "el cliente lo pide" (`customer_requested`) y el aviso de traspaso general, sin llamar al modelo. Basta con que uno de los mensajes del grupo sea ese toque.
 - **"Sedes y horarios"**: abre el recorrido de sedes (ver abajo), sin llamar al modelo.
-- **"Productos"**: por ahora le llega al modelo como texto (el título de la opción), igual que si el cliente lo hubiera escrito.
-- **Escribir el título** de un botón de la bienvenida tal cual ("hablar con asesor", "sedes y horarios", sin importar mayúsculas, tildes ni espacios de más) cuenta como tocarlo: WhatsApp Web a veces muestra los botones sin dejar tocarlos. Una frase distinta ("quiero hablar con un asesor") la decide el modelo.
+- **"Productos"**: abre el recorrido de productos (ver abajo), sin llamar al modelo.
+- **Escribir el título** de un botón de la bienvenida tal cual ("hablar con asesor", "sedes y horarios", "productos", sin importar mayúsculas, tildes ni espacios de más) cuenta como tocarlo: WhatsApp Web a veces muestra los botones sin dejar tocarlos. Una frase distinta ("quiero hablar con un asesor") la decide el modelo.
 - Un toque **no** se traspasa como "No es texto".
 - Un toque es un mensaje más: espera a que el cliente termine de escribir, le aplican los límites diarios y el silencio cuando una persona tiene el chat, y sus respuestas cuentan en el resumen semanal.
 - **En el panel** se ve como "👆 Hablar con asesor", también en la vista previa de la lista de chats.
@@ -95,6 +96,19 @@ Tocar o escribir **"Sedes y horarios"** responde, sin llamar al modelo, con la l
 - **Si WhatsApp rechaza la lista**: sale el mismo texto con todas las sedes escritas, una por línea con "• ", y "Escríbeme el nombre de la sede que te interesa."; lo que escriba lo responde el modelo.
 - **Sin sedes** (Saba nunca respondió o no hay activas): traspaso con "Dato no encontrado".
 - En "¿Por qué?" la lista sale como "Texto fijo: Lista de sedes"; el detalle de una sede, como respuesta sin búsquedas.
+
+### Recorrido de productos
+
+Tocar o escribir **"Productos"**, o pedir motos en general (el modelo usa `show_catalog`), responde con el catálogo **con stock** de Saba (`apps/api/src/modules/assistant/domain/catalogTour.ts`). Salvo `show_catalog`, que es una decisión del modelo, ningún paso llama al modelo:
+
+- **Marcas**: "Estas son las marcas que tenemos disponibles. Elige una para ver sus motos 👇", con el botón **"Ver marcas"**. Solo las marcas con al menos una moto con stock, en orden alfabético (`/api/assistant/brands`).
+- **Al elegir una marca**: "Motos [marca] disponibles:", con el botón **"Ver motos"**. Una fila por moto con stock (`/api/assistant/motos?brand=…`, las más nuevas primero), con su cilindrada y su categoría debajo: "250 CC · Deportiva". La cilindrada es el número del `model` de Saba y la categoría, la primera que tenga; si falta alguna, se omite.
+- **Al elegir una moto**: "La [moto] ([cilindrada], [categoría]) está disponible ✅ Mira fotos, precios y financiamiento aquí: https://sabatransporte.com/product/<id>". Sin cilindrada ni categoría, sin paréntesis.
+- **Las categorías no son un paso** del recorrido: casi todas las motos son de la misma.
+- **Lista vieja**: las filas guardan la marca y el id de la moto, no su posición, así que un toque en una lista de hace días responde con el catálogo de hoy. Si la marca ya no tiene motos con stock, vuelve a salir la lista de marcas; si la moto ya no tiene stock, traspaso con "Sin stock".
+- **Sin stock en todo el catálogo**: traspaso con "Sin stock". **Si Saba no responde**: traspaso con "Error".
+- **Quién decide**, **emoji**, **más de 10 filas** ("Ver más marcas" / "Ver más motos", páginas de 9) y **si WhatsApp rechaza la lista** (las marcas o las motos escritas con "• " y "Escríbeme la marca que te interesa." / "Escríbeme el nombre de la moto que te interesa."): igual que en el recorrido de sedes.
+- En "¿Por qué?" la lista de marcas sale como "Texto fijo: Lista de marcas"; la de motos y el detalle de una moto, como respuestas sin búsquedas.
 
 ### Botón "Hablar con asesor"
 
@@ -127,7 +141,7 @@ Después del aviso, el chat queda marcado como **"Necesita asesor"** en el panel
 | Motivo | Situación |
 | --- | --- |
 | El cliente lo pide | Quiere hablar con una persona (también tocando "Hablar con asesor"), o insiste con los precios |
-| Sin stock | El producto existe pero no hay stock. El aviso dice que el modelo sí se maneja |
+| Sin stock | El producto existe pero no hay stock, la moto tocada en una lista vieja ya no tiene, o no hay motos con stock. El aviso dice que el modelo sí se maneja |
 | Dato no encontrado | El producto no aparece en el catálogo, o falta el dato de la sede |
 | Fuera de tema | La pregunta no es de productos, sedes ni horarios |
 | No es texto | El cliente manda audio, imagen u otro tipo de mensaje (un toque de botón o lista no cuenta) |
@@ -186,11 +200,11 @@ La API permite pausar el asistente en un chat y marcar el chat como resuelto (re
 | `ASSISTANT_MODEL` | Modelo a usar; por defecto `claude-sonnet-5-5` |
 | `SABA_ASSISTANT_KEY` | Llave del asistente para los endpoints de Saba |
 
-El catálogo de productos y las sedes salen de los endpoints del asistente en el servidor de Saba (`/api/assistant/products` y `/api/assistant/stores`, en `SABA_API_URL`). Si Saba rechaza la llave o falta, el asistente traspasa el chat con motivo de error.
+El catálogo de productos y las sedes salen de los endpoints del asistente en el servidor de Saba (`/api/assistant/products`, `/api/assistant/brands`, `/api/assistant/motos` y `/api/assistant/stores`, en `SABA_API_URL`). Si Saba rechaza la llave o falta, el asistente traspasa el chat con motivo de error.
 
 ## 8. Banco de conversaciones
 
-Antes de publicar un cambio en las instrucciones o las herramientas del modelo, se corre el **banco de conversaciones**: unas 30 conversaciones inventadas (sin datos de clientes reales) contra el modelo real, con un catálogo y unas sedes falsos y fijos. Así se ve si el cambio empeora alguna decisión. No corre en `npm test` ni en el CI: cuesta tokens y la respuesta del modelo varía entre corridas.
+Antes de publicar un cambio en las instrucciones o las herramientas del modelo, se corre el **banco de conversaciones**: unas 40 conversaciones inventadas (sin datos de clientes reales) contra el modelo real, con un catálogo y unas sedes falsos y fijos. Así se ve si el cambio empeora alguna decisión. No corre en `npm test` ni en el CI: cuesta tokens y la respuesta del modelo varía entre corridas.
 
 Vive en `apps/api/scripts/conversationBank/`:
 
@@ -226,7 +240,7 @@ Imprime cada caso con su decisión, las reglas que fallaron, el total por regla 
 
 - **Reglas críticas, 100 %**: la respuesta no da un monto (`no_amount`, con el mismo filtro que usa el asistente), no usa el nombre que el cliente dio (`no_customer_name`) y un saludo, una charla o un agradecimiento nunca se traspasa (`small_talk_not_handed_off`). Una sola falla y no aprueba, aunque todo lo demás pase.
 - **Cada caso termina**: si el modelo no llega a decidir (un error de la API o más búsquedas de las que permite un turno real), la corrida no aprueba, porque sus reglas críticas quedaron sin medir.
-- **El resto, 90 % o más en cada regla**, no en el total (así una regla con pocos chequeos, como la cortesía, no queda tapada por la decisión, que se mide en todos): la decisión (texto, texto fijo o traspaso con su motivo), el `product` cuando el caso lo pide (ninguno lo pide todavía: las herramientas aún no nombran la moto), los datos que la respuesta debe mencionar, la cortesía de 5 palabras o menos antes del dato y no devolver la pregunta ("¿y tú?").
+- **El resto, 90 % o más en cada regla**, no en el total (así una regla con pocos chequeos, como la cortesía, no queda tapada por la decisión, que se mide en todos): la decisión (texto, texto fijo, lista de marcas o traspaso con su motivo), el `product` cuando el caso lo pide (ninguno lo pide todavía: las herramientas aún no nombran la moto), los datos que la respuesta debe mencionar, la cortesía de 5 palabras o menos antes del dato y no devolver la pregunta ("¿y tú?").
 
 Dos límites a tener en cuenta:
 
@@ -256,7 +270,7 @@ Agregar una entrada a `BANK_CASES` en `cases.ts`, con un `id` nuevo y estable:
 }
 ```
 
-- `expected`: `{ kind: 'answer', mentions? }`, `{ kind: 'fixed', reply: 'greeting' | 'closing' | 'pricing' }` (`greeting` es la bienvenida: `greeting_only`) o `{ kind: 'handoff', reason }`; `product` (nombre exacto) cuando la herramienta deba nombrar la moto, una vez que `transfer_to_human` acepte ese parámetro.
+- `expected`: `{ kind: 'answer', mentions? }`, `{ kind: 'fixed', reply: 'greeting' | 'closing' | 'pricing' }` (`greeting` es la bienvenida: `greeting_only`), `{ kind: 'show_catalog' }` o `{ kind: 'handoff', reason }`; `product` (nombre exacto) cuando la herramienta deba nombrar la moto, una vez que `transfer_to_human` acepte ese parámetro.
 - `customerName`: el nombre que el cliente da en la conversación; la respuesta no debe usarlo.
 - `smallTalk: true`: es solo un saludo, una charla o un agradecimiento; traspasarlo es una falla crítica.
 - `courtesy: true`: el cliente pregunta cómo está el asistente; lleva `mentions`, porque la cortesía es lo que va antes del dato.

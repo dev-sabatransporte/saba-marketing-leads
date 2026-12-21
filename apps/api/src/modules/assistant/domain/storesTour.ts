@@ -1,45 +1,31 @@
 import type { Store } from './instructions';
+import {
+  cut,
+  type ListRow,
+  listRowId,
+  MAX_ROW_DESCRIPTION,
+  MAX_ROW_TITLE,
+  pagedRows,
+  type WhatsAppList,
+} from './whatsappList';
 
 /** A WhatsApp list with the stores, one row each. */
-export interface StoresList {
-  kind: 'list';
-  body: string;
-  button: string;
-  sections: { rows: { id: string; title: string; description?: string }[] }[];
-}
+export type StoresList = WhatsAppList;
 
 /** Opens the list of stores. */
 export const STORES_LIST_BUTTON = 'Ver sedes';
 /** The last row of a page when more stores follow. */
 export const MORE_STORES_TITLE = 'Ver más sedes';
 
-// WhatsApp's limits for a list: past them it rejects the whole message.
-const MAX_ROWS = 10;
-const MAX_ROW_TITLE = 24;
-const MAX_ROW_DESCRIPTION = 72;
-const MAX_ID = 200;
-
-// With more stores than a list holds, the last row of each page opens the next.
-const STORES_PER_PAGE = MAX_ROWS - 1;
-
 // The store's name, not a position: a tap on an old list finds the store as it is now.
 const ROW_ID_PREFIX = 'store:';
 const PAGE_ID = /^stores_page:([1-9]\d*)$/;
 
-function cut(text: string, max: number): string {
-  const characters = [...text];
-  return characters.length > max
-    ? `${characters.slice(0, max - 1).join('')}…`
-    : text;
-}
-
 function rowId(store: Store): string {
-  return [...`${ROW_ID_PREFIX}${store.name}`].slice(0, MAX_ID).join('');
+  return listRowId(`${ROW_ID_PREFIX}${store.name}`);
 }
 
-function storeRow(
-  store: Store
-): StoresList['sections'][number]['rows'][number] {
+function storeRow(store: Store): ListRow {
   return {
     id: rowId(store),
     title: cut(store.name, MAX_ROW_TITLE),
@@ -47,20 +33,6 @@ function storeRow(
       ? { description: cut(store.address, MAX_ROW_DESCRIPTION) }
       : {}),
   };
-}
-
-/** Up to 10 stores fit in one list; more go 9 a page plus "Ver más sedes". */
-function storesOnPage(
-  stores: Store[],
-  requested: number
-): { page: number; shown: Store[]; left: number } {
-  if (stores.length <= MAX_ROWS) return { page: 1, shown: stores, left: 0 };
-  const pages = Math.ceil(stores.length / STORES_PER_PAGE);
-  // A page of an old list may be gone if stores closed since: start over.
-  const page = requested <= pages ? requested : 1;
-  const start = (page - 1) * STORES_PER_PAGE;
-  const shown = stores.slice(start, start + STORES_PER_PAGE);
-  return { page, shown, left: stores.length - start - shown.length };
 }
 
 /**
@@ -72,15 +44,11 @@ export function storesList(
   stores: Store[],
   page = 1
 ): StoresList {
-  const { page: current, shown, left } = storesOnPage(stores, page);
-  const rows = shown.map(storeRow);
-  if (left > 0) {
-    rows.push({
-      id: `stores_page:${current + 1}`,
-      title: MORE_STORES_TITLE,
-      description: left === 1 ? 'Queda 1 sede' : `Quedan ${left} sedes`,
-    });
-  }
+  const rows = pagedRows(stores, page, storeRow, (next, left) => ({
+    id: `stores_page:${next}`,
+    title: MORE_STORES_TITLE,
+    description: left === 1 ? 'Queda 1 sede' : `Quedan ${left} sedes`,
+  }));
   return {
     kind: 'list',
     body,

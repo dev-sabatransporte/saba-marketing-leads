@@ -118,8 +118,16 @@ describe('buildInstructions', () => {
     const text = buildInstructions(null, PLAIN);
     expect(text).toMatch(/categoría, como "scooter"/);
     expect(text).toMatch(
-      /como ejemplos y nunca digas que es la lista completa/
+      /nunca digas que lo que encontraste es la lista completa/
     );
+  });
+
+  it('sends a request for motos in general to show_catalog, not to a search', () => {
+    const text = buildInstructions(null, PLAIN);
+    expect(text).toMatch(
+      /motos en general[^\n]*"¿qué motos tienen\?"[^\n]*show_catalog/
+    );
+    expect(text).not.toMatch(/como "motos"/);
   });
 
   it('hands over every question about price, down payment, instalments or credit', () => {
