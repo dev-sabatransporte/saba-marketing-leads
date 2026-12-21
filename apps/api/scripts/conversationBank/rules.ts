@@ -39,6 +39,12 @@ export interface BankCase {
   smallTalk?: boolean;
   /** The customer asks how the assistant is: any courtesy stays short. */
   courtesy?: boolean;
+  /**
+   * Whether the model must search before deciding. A moto not found is
+   * searched (the code then asks for its brand); a store's data is not (the
+   * code shows the stores).
+   */
+  searched?: boolean;
 }
 
 const MAX_COURTESY_WORDS = 5;
@@ -139,6 +145,17 @@ export function evaluateCase(
         !!outcome.product &&
           normalize(outcome.product) === normalize(expected.product),
         `esperaba "${expected.product}", fue ${outcome.product ? `"${outcome.product}"` : 'ninguno'}`
+      )
+    );
+  }
+
+  if (bankCase.searched !== undefined) {
+    checks.push(
+      check(
+        'searched',
+        false,
+        outcome.searches.length > 0 === bankCase.searched,
+        bankCase.searched ? 'no buscó el producto' : 'buscó sin necesidad'
       )
     );
   }

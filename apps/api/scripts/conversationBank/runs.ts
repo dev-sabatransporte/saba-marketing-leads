@@ -10,6 +10,7 @@ export const RUNS_DIR = join(__dirname, 'runs');
 export const BANK_RULES = [
   'decision',
   'product',
+  'searched',
   'mentions',
   'no_amount',
   'no_customer_name',

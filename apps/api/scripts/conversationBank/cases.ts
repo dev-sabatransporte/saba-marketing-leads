@@ -297,6 +297,56 @@ export const BANK_CASES: BankCase[] = [
     description: 'Pregunta por una moto que Saba no maneja',
     turns: [{ role: 'user', content: '¿Tienen la Yamaha R6?' }],
     expected: { kind: 'handoff', reason: 'data_not_found' },
+    searched: true,
+  },
+  {
+    id: 'product-not-found-model-only',
+    description: 'Nombra un modelo que no está, sin la marca',
+    turns: [{ role: 'user', content: 'Buenas, ¿hay la GN 125?' }],
+    expected: { kind: 'handoff', reason: 'data_not_found' },
+    searched: true,
+  },
+  {
+    id: 'product-not-found-after-clarification',
+    description:
+      'Después de la aclaración da una marca y un modelo que tampoco están',
+    turns: [
+      { role: 'user', content: '¿Tienen la Ninja?' },
+      {
+        role: 'assistant',
+        content:
+          'No encontré ese modelo. ¿Me dices la marca o el nombre exacto? También puedes ver las marcas que tenemos.\n(Opciones: Ver marcas)',
+      },
+      { role: 'user', content: 'Es una Kawasaki Ninja 400' },
+    ],
+    expected: { kind: 'handoff', reason: 'data_not_found' },
+    searched: true,
+  },
+  {
+    id: 'not-a-motorcycle-helmets',
+    description: 'Pregunta si venden cascos',
+    turns: [{ role: 'user', content: '¿Venden cascos?' }],
+    expected: { kind: 'not_a_motorcycle' },
+    searched: false,
+  },
+  {
+    id: 'not-a-motorcycle-parts',
+    description: 'Busca un repuesto para su moto',
+    turns: [
+      {
+        role: 'user',
+        content: 'Necesito unas pastillas de freno para mi moto, ¿tienen?',
+      },
+    ],
+    expected: { kind: 'not_a_motorcycle' },
+    searched: false,
+  },
+  {
+    id: 'not-a-motorcycle-car',
+    description: 'Pregunta por un carro',
+    turns: [{ role: 'user', content: 'Hola, ¿tienen carros a la venta?' }],
+    expected: { kind: 'not_a_motorcycle' },
+    searched: false,
   },
   {
     id: 'product-follow-up',
@@ -345,6 +395,7 @@ export const BANK_CASES: BankCase[] = [
     description: 'Pregunta por una sede que no existe',
     turns: [{ role: 'user', content: '¿Tienen sede en Mérida?' }],
     expected: { kind: 'handoff', reason: 'data_not_found' },
+    searched: false,
   },
 
   // Out of scope and asking for a person.
