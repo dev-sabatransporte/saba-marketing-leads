@@ -105,6 +105,13 @@ describe('buildInstructions', () => {
     expect(text).toContain('customer_requested');
   });
 
+  it('tells the model to name the one moto a price question is about', () => {
+    const text = buildInstructions(null, PLAIN);
+    expect(text).toContain(
+      'Si pregunta por una sola moto, búscala antes con search_products y, si la encuentras, agrega product con su name exacto'
+    );
+  });
+
   it('tells the model to search products and to answer only with what comes back', () => {
     const text = buildInstructions(null, PLAIN);
     expect(text).toContain('search_products');
