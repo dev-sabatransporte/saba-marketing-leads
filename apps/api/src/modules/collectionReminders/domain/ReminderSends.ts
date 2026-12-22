@@ -4,6 +4,15 @@ export interface ReminderTotals {
   failed: number;
 }
 
+export type ReminderSendStatus = 'sent' | 'failed';
+
+/** Days in Caracas, `YYYY-MM-DD`, both included. */
+export interface ReminderSendsFilters {
+  from?: string;
+  to?: string;
+  status?: ReminderSendStatus;
+}
+
 /** One reminder that already went out, or tried to. */
 export interface ReminderSend {
   id: string;
@@ -15,7 +24,7 @@ export interface ReminderSend {
   message: string | null;
   /** An old send without its text: Saba rebuilt it from today's template. */
   messageRebuilt: boolean;
-  status: 'sent' | 'failed';
+  status: ReminderSendStatus;
   error: string | null;
   sentAt: string;
 }

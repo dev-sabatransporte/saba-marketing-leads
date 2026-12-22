@@ -20,7 +20,10 @@ import {
   ReminderTestNoDevicesException,
   ReminderTestNotSentException,
 } from '../../domain/exceptions/collectionRemindersExceptions';
-import type { ReminderSends } from '../../domain/ReminderSends';
+import type {
+  ReminderSends,
+  ReminderSendsFilters,
+} from '../../domain/ReminderSends';
 import { COLLECTION_REMINDERS_TOKENS } from '../../tokens';
 
 const REMINDERS_PATH = '/collections/reminders';
@@ -43,8 +46,19 @@ const logsResponse = z.object({
   ),
 });
 
-export function pageQuery(page: number): string {
-  return `?page=${page}&page_size=${REMINDER_SENDS_PAGE_SIZE}`;
+/** Saba takes the filters by the same names. */
+export function pageQuery(
+  page: number,
+  { from, to, status }: ReminderSendsFilters = {}
+): string {
+  const query = new URLSearchParams({
+    page: String(page),
+    page_size: String(REMINDER_SENDS_PAGE_SIZE),
+  });
+  if (from) query.set('from', from);
+  if (to) query.set('to', to);
+  if (status) query.set('status', status);
+  return `?${query}`;
 }
 
 async function toException(response: Response): Promise<DomainException> {
@@ -90,12 +104,13 @@ export abstract class HttpSabaReminderClient {
   protected async askSends(
     credential: string,
     path: string,
-    page: number
+    page: number,
+    filters?: ReminderSendsFilters
   ): Promise<ReminderSends> {
     const { total, logs } = await this.ask(
       credential,
       'GET',
-      `${path}${pageQuery(page)}`,
+      `${path}${pageQuery(page, filters)}`,
       logsResponse
     );
     return {

@@ -13,6 +13,7 @@ import {
 import type { ReminderRule } from '../../domain/ReminderRule';
 import type {
   ReminderSends,
+  ReminderSendsFilters,
   ReminderTotals,
   UpcomingReminders,
 } from '../../domain/ReminderSends';
@@ -161,8 +162,12 @@ export abstract class HttpSabaReminderChannel
     return totals;
   }
 
-  async listSends(page: number, credential: string): Promise<ReminderSends> {
-    return this.askSends(credential, `${this.path}/logs`, page);
+  async listSends(
+    page: number,
+    filters: ReminderSendsFilters,
+    credential: string
+  ): Promise<ReminderSends> {
+    return this.askSends(credential, `${this.path}/logs`, page, filters);
   }
 
   async listUpcoming(
