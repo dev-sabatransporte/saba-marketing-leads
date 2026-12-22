@@ -8,7 +8,9 @@ import { useSmsReminders } from '../../application/queries/useSmsReminders.query
 import { SmsChannelSwitch } from '../components/SmsChannelSwitch';
 import { SmsStageControls } from '../components/SmsStageControls';
 import { SmsStageList } from '../components/SmsStageList';
+import { SmsSendTabs } from './SmsSendTabs';
 import { SmsTemplateCard } from './SmsTemplateCard';
+import { SmsTotals } from './SmsTotals';
 
 export function SmsRemindersPanel(): React.JSX.Element {
   const { data: reminders, isPending, error } = useSmsReminders();
@@ -46,21 +48,31 @@ export function SmsRemindersPanel(): React.JSX.Element {
         <AlertBanner message={failureMessage(toggle.failure)} />
       )}
       {reminders && (
-        <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-          <SmsStageList
-            stages={reminders.stages}
-            selectedSlug={selected?.slug}
-            onSelect={setChosenSlug}
-          />
-          {selected && (
-            <SmsTemplateCard
-              key={selected.slug}
-              stage={selected}
-              channelEnabled={reminders.enabled}
-              controls={
-                <SmsStageControls rule={selected} time={time} toggle={toggle} />
-              }
+        <div className="flex flex-col gap-4">
+          <SmsTotals />
+          <div className="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+            <SmsStageList
+              stages={reminders.stages}
+              selectedSlug={selected?.slug}
+              onSelect={setChosenSlug}
             />
+            {selected && (
+              <SmsTemplateCard
+                key={selected.slug}
+                stage={selected}
+                channelEnabled={reminders.enabled}
+                controls={
+                  <SmsStageControls
+                    rule={selected}
+                    time={time}
+                    toggle={toggle}
+                  />
+                }
+              />
+            )}
+          </div>
+          {selected && (
+            <SmsSendTabs rule={selected} channelEnabled={reminders.enabled} />
           )}
         </div>
       )}

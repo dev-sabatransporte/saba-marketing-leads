@@ -4,6 +4,8 @@ import React from 'react';
 import {
   smsRemindersFixture,
   smsRemindersUrl,
+  smsSendsFixture,
+  upcomingSmsFixture,
 } from '@/__tests__/mocks/handlers/collectionReminders.mock';
 import { sessionUserWith } from '@/__tests__/mocks/handlers/session.mock';
 import CollectionsLayout from '@/app/(app)/collections/layout';
@@ -15,6 +17,7 @@ import {
   screen,
   userEvent,
   waitFor,
+  within,
 } from '../test-utils/test-utils';
 
 const replace = jest.fn();
@@ -418,5 +421,99 @@ describe('SMS reminders page', () => {
       screen.queryByRole('switch', { name: /^Servicio SMS/ })
     ).not.toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('shows the totals and the history, in Caracas time', async () => {
+    renderAs(MANAGER);
+
+    expect(await screen.findByText('1.234')).toBeInTheDocument();
+    const failed = (await screen.findByText('Ana Pérez')).closest('tr');
+    if (!failed) throw new Error('no row');
+    expect(within(failed).getByText('Fallido')).toBeInTheDocument();
+    expect(within(failed).getByText('número inválido')).toBeInTheDocument();
+    // 01:30 UTC on the 22nd is still the 21st in Caracas.
+    expect(within(failed).getByText(/^21\/12\/26/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Texto armado con la plantilla actual · cuota #2')
+    ).toBeInTheDocument();
+  });
+
+  it('asks Saba for the next page of the history', async () => {
+    const pages: (string | null)[] = [];
+    server.use(
+      http.get(`${smsRemindersUrl}/sends`, ({ request }) => {
+        pages.push(new URL(request.url).searchParams.get('page'));
+        return HttpResponse.json({
+          success: true,
+          data: { ...smsSendsFixture(), total: 41 },
+        });
+      })
+    );
+    renderAs(MANAGER);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Página siguiente' })
+    );
+
+    expect(
+      await screen.findByText('Mostrando 21–40 de 41 SMS')
+    ).toBeInTheDocument();
+    await waitFor(() => expect(pages).toEqual(['1', '2']));
+  });
+
+  it('shows who gets the chosen stage today, and asks again after a change', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(`${smsRemindersUrl}/stages/:slug/upcoming`, ({ params }) => {
+        asked.push(String(params.slug));
+        return HttpResponse.json({
+          success: true,
+          data:
+            params.slug === 'due_minus_7' && asked.length === 1
+              ? upcomingSmsFixture()
+              : { ...upcomingSmsFixture(), total: 0, items: [] },
+        });
+      })
+    );
+    const [stage] = smsRemindersFixture().stages;
+    answer('patch', '/stages/due_minus_7', { ...stage, enabled: false });
+    renderAs(MANAGER);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Por enviar' })
+    );
+    const row = (await screen.findByText('Luis Rojas')).closest('tr');
+    expect(row).toHaveTextContent(/04120000000#529\/12\/2026$/);
+    expect(
+      screen.getByText(
+        'Hoy 22/12/2026, a las 09:00 (Caracas) · 2 ya enviados hoy'
+      )
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Activo' }));
+    expect(
+      await screen.findByText('Esta etapa está apagada.')
+    ).toBeInTheDocument();
+    expect(asked).toEqual(['due_minus_7', 'due_minus_7']);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Día del pago/ })
+    );
+    expect(
+      await screen.findByText('Por enviar · Día del pago (0)')
+    ).toBeInTheDocument();
+    expect(asked.at(-1)).toBe('due_day');
+  });
+
+  it('keeps the settings usable when the history is not available', async () => {
+    fail('get', '/totals', 424, 'No están disponibles.');
+    fail('get', '/sends', 424, 'No están disponibles.');
+    renderAs(MANAGER);
+
+    expect(await screen.findByLabelText('Mensaje')).toBeInTheDocument();
+    expect(await screen.findAllByText('No disponible')).toHaveLength(2);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No están disponibles.'
+    );
   });
 });
