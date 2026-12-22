@@ -3,6 +3,7 @@ import type {
   TPreviewEmailReminder,
   TPushReminders,
   TReminderSends,
+  TRemindersToday,
   TSmsReminders,
   TUpcomingReminders,
 } from '@repo/schemas';
@@ -13,8 +14,18 @@ export const emailRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/email`
 export const pushRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/push`;
 export const smsRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/sms`;
 
+export const remindersTodayUrl = `${BACKEND_URL}/v1/collections/reminders/today`;
+
 export const CUSTOMER_APPLICATION_ID = '3f2b8c1a-5d4e-4f6a-9b7c-0d1e2f3a4b5c';
 export const customerSendsUrl = `${BACKEND_URL}/v1/collections/reminders/applications/:applicationId/sends`;
+
+export function remindersTodayFixture(): TRemindersToday {
+  return {
+    sms: { sent: 120, failed: 4 },
+    email: { sent: 85, failed: 0 },
+    push: { sent: 60, failed: 2 },
+  };
+}
 
 export function smsRemindersFixture(): TSmsReminders {
   return {
@@ -231,6 +242,9 @@ export function upcomingEmailsFixture(): TUpcomingReminders {
 }
 
 export const collectionRemindersHandlers = [
+  http.get(remindersTodayUrl, () =>
+    HttpResponse.json({ success: true, data: remindersTodayFixture() })
+  ),
   http.get(customerSendsUrl, () =>
     HttpResponse.json({ success: true, data: customerSendsFixture() })
   ),
