@@ -5,7 +5,8 @@ import { buildSafeResponseSchema } from '../utils';
 // templates in its own file.
 
 /** The channels with a screen in the panel, as they go in the path. */
-export type TReminderChannelName = 'sms' | 'email' | 'push';
+export const reminderChannelNameSchema = z.enum(['sms', 'email', 'push']);
+export type TReminderChannelName = z.infer<typeof reminderChannelNameSchema>;
 
 /** Fills a template with the sample data of its channel; never clips it. */
 export function fillReminder(

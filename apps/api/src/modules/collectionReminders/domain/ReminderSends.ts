@@ -4,6 +4,7 @@ export interface ReminderTotals {
   failed: number;
 }
 
+export type ReminderChannelName = 'sms' | 'email' | 'push';
 export type ReminderSendStatus = 'sent' | 'failed';
 
 /** Days in Caracas, `YYYY-MM-DD`, both included. */
@@ -16,8 +17,13 @@ export interface ReminderSendsFilters {
 /** One reminder that already went out, or tried to. */
 export interface ReminderSend {
   id: string;
+  channel: ReminderChannelName;
+  /** Of the customer, in Saba. */
+  applicationId: string | null;
   clientName: string | null;
   installmentNumber: number | null;
+  /** `null` if the stage no longer exists. */
+  stageLabel: string | null;
   /** Only in email: Saba keeps the phones to itself. */
   recipient: string | null;
   /** The text of the SMS or the push, or the subject of the email. */

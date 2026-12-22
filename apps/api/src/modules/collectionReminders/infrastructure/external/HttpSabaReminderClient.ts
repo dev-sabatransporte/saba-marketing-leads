@@ -34,8 +34,11 @@ const logsResponse = z.object({
   logs: z.array(
     z.object({
       id: z.string(),
+      channel: z.enum(['sms', 'email', 'push']),
+      application_id: z.string().nullable(),
       client_name: z.string().nullable(),
       installment_number: z.number().nullable(),
+      stage_label: z.string().nullable(),
       recipient: z.string().nullable(),
       message_body: z.string().nullable(),
       message_body_reconstructed: z.boolean(),
@@ -117,8 +120,11 @@ export abstract class HttpSabaReminderClient {
       total,
       items: logs.map((log) => ({
         id: log.id,
+        channel: log.channel,
+        applicationId: log.application_id,
         clientName: log.client_name,
         installmentNumber: log.installment_number,
+        stageLabel: log.stage_label,
         recipient: log.recipient,
         message: log.message_body,
         messageRebuilt: log.message_body_reconstructed,

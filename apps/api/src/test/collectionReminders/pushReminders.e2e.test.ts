@@ -373,6 +373,9 @@ describe('push payment reminders', () => {
           logs: [
             {
               id: 'log-1',
+              channel: 'push',
+              application_id: 'app-1',
+              stage_label: 'Día del pago',
               client_name: 'Ana Pérez',
               installment_number: 3,
               message_body: 'Vence hoy — Paga ya',

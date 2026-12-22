@@ -315,7 +315,7 @@ describe('SMS payment reminders', () => {
     expect(response.body.data).toEqual({ sent: 120, failed: 3 });
   });
 
-  it('lists the sends, without the ids of Saba', async () => {
+  it('lists the sends, with the application of each customer', async () => {
     const log = {
       id: 'log-1',
       channel: 'sms',
@@ -344,8 +344,11 @@ describe('SMS payment reminders', () => {
       items: [
         {
           id: 'log-1',
+          channel: 'sms',
+          applicationId: 'app-1',
           clientName: 'Ana Pérez',
           installmentNumber: 3,
+          stageLabel: 'Día del pago',
           recipient: null,
           message: 'Hoy vence tu pago',
           messageRebuilt: false,

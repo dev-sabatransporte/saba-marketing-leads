@@ -13,6 +13,8 @@ export const emailRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/email`
 export const pushRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/push`;
 export const smsRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/sms`;
 
+export const CUSTOMER_APPLICATION_ID = '3f2b8c1a-5d4e-4f6a-9b7c-0d1e2f3a4b5c';
+
 export function smsRemindersFixture(): TSmsReminders {
   return {
     enabled: true,
@@ -110,6 +112,9 @@ export function smsSendsFixture(): TReminderSends {
     items: [
       {
         id: 'log-2',
+        channel: 'sms',
+        applicationId: CUSTOMER_APPLICATION_ID,
+        stageLabel: 'Día del pago',
         clientName: 'Ana Pérez',
         installmentNumber: 3,
         recipient: null,
@@ -121,6 +126,9 @@ export function smsSendsFixture(): TReminderSends {
       },
       {
         id: 'log-1',
+        channel: 'sms',
+        applicationId: null,
+        stageLabel: '7 días antes',
         clientName: null,
         installmentNumber: 2,
         recipient: null,
@@ -161,6 +169,9 @@ export function emailSendsFixture(): TReminderSends {
     items: [
       {
         id: 'log-3',
+        channel: 'email',
+        applicationId: CUSTOMER_APPLICATION_ID,
+        stageLabel: 'Día del pago',
         clientName: 'Ana Pérez',
         installmentNumber: 3,
         recipient: 'ana@example.com',

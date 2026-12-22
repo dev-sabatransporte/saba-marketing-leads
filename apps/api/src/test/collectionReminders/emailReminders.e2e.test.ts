@@ -318,6 +318,8 @@ describe('email payment reminders', () => {
           logs: [
             {
               id: 'log-1',
+              channel: 'email',
+              stage_label: 'Día del pago',
               application_id: 'app-1',
               client_name: 'Ana Pérez',
               installment_number: 3,
@@ -340,8 +342,11 @@ describe('email payment reminders', () => {
       items: [
         {
           id: 'log-1',
+          channel: 'email',
+          applicationId: 'app-1',
           clientName: 'Ana Pérez',
           installmentNumber: 3,
+          stageLabel: 'Día del pago',
           recipient: 'ana@example.com',
           message: 'Vence hoy',
           messageRebuilt: false,
