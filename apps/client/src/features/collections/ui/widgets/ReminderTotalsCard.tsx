@@ -11,6 +11,7 @@ import { ReminderTotal } from '../components/ReminderTotal';
 const TITLES: Record<ReminderTotalsChannel, { sent: string; failed: string }> =
   {
     sms: { sent: 'SMS enviados', failed: 'SMS fallidos' },
+    push: { sent: 'Push enviadas', failed: 'Push fallidas' },
   };
 
 export function ReminderTotalsCard({

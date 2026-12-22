@@ -1,6 +1,7 @@
 import type {
   TEmailReminders,
   TPreviewEmailReminder,
+  TPushReminders,
   TReminderSends,
   TSmsReminders,
   TUpcomingReminders,
@@ -9,6 +10,7 @@ import { HttpResponse, http } from 'msw';
 import { BACKEND_URL } from '@/__tests__/mocks/backendUrl';
 
 export const emailRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/email`;
+export const pushRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/push`;
 export const smsRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/sms`;
 
 export function smsRemindersFixture(): TSmsReminders {
@@ -52,6 +54,51 @@ export function emailRemindersFixture(): TEmailReminders {
         sendTime: '14:30',
         subject: 'Tu cuota vence hoy',
         intro: '',
+      },
+    ],
+  };
+}
+
+export function pushRemindersFixture(): TPushReminders {
+  return {
+    enabled: true,
+    stages: [
+      {
+        slug: 'due_minus_7',
+        label: '7 días antes',
+        enabled: true,
+        sendTime: '09:00',
+        title: 'Tu cuota #{numero_cuota}',
+        message: 'Hola {nombre}, vence el {fecha_vencimiento}.',
+      },
+      {
+        slug: 'due_day',
+        label: 'Día del pago',
+        enabled: false,
+        sendTime: '14:30',
+        title: 'Hoy vence tu cuota',
+        message: 'Paga {monto} en la app.',
+      },
+    ],
+  };
+}
+
+export function upcomingPushesFixture(): TUpcomingReminders {
+  return {
+    date: '2026-12-22',
+    total: 1,
+    alreadySent: 0,
+    missingContact: 3,
+    items: [
+      {
+        id: 'ins-1',
+        clientName: 'Luis Rojas',
+        recipient: null,
+        devices: 2,
+        installmentNumber: 5,
+        dueDate: '2026-12-29',
+        message: 'Tu cuota #5 — Hola Luis',
+        intro: null,
       },
     ],
   };
@@ -149,6 +196,18 @@ export function upcomingEmailsFixture(): TUpcomingReminders {
 }
 
 export const collectionRemindersHandlers = [
+  http.get(`${pushRemindersUrl}/totals`, () =>
+    HttpResponse.json({ success: true, data: { sent: 4321, failed: 8 } })
+  ),
+  http.get(`${pushRemindersUrl}/sends`, () =>
+    HttpResponse.json({ success: true, data: { total: 0, items: [] } })
+  ),
+  http.get(`${pushRemindersUrl}/stages/:slug/upcoming`, () =>
+    HttpResponse.json({ success: true, data: upcomingPushesFixture() })
+  ),
+  http.get(pushRemindersUrl, () =>
+    HttpResponse.json({ success: true, data: pushRemindersFixture() })
+  ),
   http.get(`${emailRemindersUrl}/sends`, () =>
     HttpResponse.json({ success: true, data: emailSendsFixture() })
   ),
