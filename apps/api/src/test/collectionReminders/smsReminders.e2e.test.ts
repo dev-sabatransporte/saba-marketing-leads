@@ -404,6 +404,7 @@ describe('SMS payment reminders', () => {
           id: 'ins-1',
           clientName: 'Ana Pérez',
           recipient: '04120000000',
+          devices: null,
           installmentNumber: 3,
           dueDate: '2026-12-22',
           message: 'Hoy vence tu pago',

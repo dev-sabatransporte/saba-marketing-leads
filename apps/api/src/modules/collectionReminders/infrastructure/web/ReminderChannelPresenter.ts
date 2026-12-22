@@ -3,11 +3,13 @@ import type {
   TReminderRuleResponse,
   TReminderSendsResponse,
   TReminderTestResponse,
+  TReminderTotalsResponse,
   TUpcomingRemindersResponse,
 } from '@repo/schemas';
 import type { ReminderRule } from '../../domain/ReminderRule';
 import type {
   ReminderSends,
+  ReminderTotals,
   UpcomingReminders,
 } from '../../domain/ReminderSends';
 
@@ -31,4 +33,10 @@ export function toUpcomingResponse(
   upcoming: UpcomingReminders
 ): TUpcomingRemindersResponse {
   return { success: true, data: upcoming };
+}
+
+export function toTotalsResponse(
+  totals: ReminderTotals
+): TReminderTotalsResponse {
+  return { success: true, data: totals };
 }

@@ -1,4 +1,4 @@
-export interface SmsReminderTotals {
+export interface ReminderTotals {
   sent: number;
   failed: number;
 }
@@ -10,7 +10,7 @@ export interface ReminderSend {
   installmentNumber: number | null;
   /** Only in email: Saba keeps the phones to itself. */
   recipient: string | null;
-  /** The text of the SMS or the subject of the email. */
+  /** The text of the SMS or the push, or the subject of the email. */
   message: string | null;
   /** An old send without its text: Saba rebuilt it from today's template. */
   messageRebuilt: boolean;
@@ -28,7 +28,10 @@ export interface ReminderSends {
 export interface UpcomingReminder {
   id: string;
   clientName: string | null;
+  /** Never in push. */
   recipient: string | null;
+  /** How many devices get it. Only in push. */
+  devices: number | null;
   installmentNumber: number | null;
   /** `YYYY-MM-DD`. */
   dueDate: string | null;
@@ -59,6 +62,15 @@ export function formatSentAt(iso: string): string {
 /** `2026-12-22` → `22/12/2026`. Not through `Date`: it would move the day. */
 export function formatDay(ymd: string): string {
   return ymd.slice(0, 10).split('-').reverse().join('/');
+}
+
+/** Where an upcoming reminder goes: a phone, an email or, in push, how many devices. */
+export function describeRecipient({
+  recipient,
+  devices,
+}: Pick<UpcomingReminder, 'recipient' | 'devices'>): string {
+  if (devices === null) return recipient ?? '—';
+  return devices === 1 ? '1 dispositivo' : `${devices} dispositivos`;
 }
 
 /** Today's list in one line: when it goes out and who was left out. */

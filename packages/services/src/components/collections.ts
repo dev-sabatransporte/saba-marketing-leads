@@ -2,27 +2,33 @@ import {
   emailReminderPreviewResponseSchema,
   emailRemindersResponseSchema,
   emailReminderTemplateResponseSchema,
+  pushRemindersResponseSchema,
+  pushReminderTemplateResponseSchema,
   reminderChannelResponseSchema,
   reminderRuleResponseSchema,
   reminderSendsResponseSchema,
   reminderTestResponseSchema,
+  reminderTotalsResponseSchema,
   smsRemindersResponseSchema,
   smsReminderTemplateResponseSchema,
-  smsReminderTotalsResponseSchema,
   type TEmailReminderPreview,
   type TEmailReminders,
   type TEmailReminderTemplate,
   type TPreviewEmailReminder,
+  type TPushReminders,
+  type TPushReminderTemplate,
   type TReminderChannel,
   type TReminderChannelName,
   type TReminderRule,
   type TReminderSends,
   type TReminderTest,
+  type TReminderTotals,
+  type TReminderTotalsChannel,
   type TSaveEmailReminderTemplate,
+  type TSavePushReminderTemplate,
   type TSaveSmsReminderTemplate,
   type TSmsReminders,
   type TSmsReminderTemplate,
-  type TSmsReminderTotals,
   type TUpcomingReminders,
   type TUpdateReminderChannel,
   type TUpdateReminderRule,
@@ -103,14 +109,15 @@ export class CollectionsService {
     );
   }
 
-  async getSmsTotals(
+  async getReminderTotals(
+    channel: TReminderTotalsChannel,
     options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderTotals>> {
+  ): Promise<Safe<TReminderTotals>> {
     return await this.httpClient.get(
-      `${this.channelPath('sms')}/totals`,
+      `${this.channelPath(channel)}/totals`,
       undefined,
       options,
-      smsReminderTotalsResponseSchema
+      reminderTotalsResponseSchema
     );
   }
 
@@ -178,6 +185,31 @@ export class CollectionsService {
       undefined,
       options,
       emailReminderPreviewResponseSchema
+    );
+  }
+
+  async getPushReminders(
+    options?: HttpRequestOptions
+  ): Promise<Safe<TPushReminders>> {
+    return await this.httpClient.get(
+      this.channelPath('push'),
+      undefined,
+      options,
+      pushRemindersResponseSchema
+    );
+  }
+
+  async savePushTemplate(
+    slug: string,
+    data: TSavePushReminderTemplate,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TPushReminderTemplate>> {
+    return await this.httpClient.put(
+      `${this.stagePath('push', slug)}/template`,
+      data,
+      undefined,
+      options,
+      pushReminderTemplateResponseSchema
     );
   }
 

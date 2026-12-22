@@ -2,7 +2,6 @@ import type {
   TSaveSmsReminderTemplate,
   TSmsReminders,
   TSmsReminderTemplate,
-  TSmsReminderTotals,
 } from '@repo/schemas';
 import type { Safe } from '@repo/utils';
 
@@ -13,5 +12,4 @@ export interface SmsRemindersApi {
     slug: string,
     data: TSaveSmsReminderTemplate
   ): Promise<Safe<TSmsReminderTemplate>>;
-  getSmsTotals(): Promise<Safe<TSmsReminderTotals>>;
 }

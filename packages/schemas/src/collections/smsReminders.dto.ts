@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { buildSafeResponseSchema } from '../utils';
-import { reminderChannelSchema, reminderRuleSchema } from './reminders.dto';
+import {
+  fillReminder,
+  reminderChannelSchema,
+  reminderRuleSchema,
+} from './reminders.dto';
 
 /** One SMS segment: Saba does not save a template that goes over it. */
 export const SMS_MAX_CHARS = 160;
@@ -18,10 +22,7 @@ export const SMS_REMINDER_VARIABLES = {
 
 /** The SMS a customer would get, filled with the sample data and never clipped. */
 export function fillSmsReminder(message: string): string {
-  return Object.entries(SMS_REMINDER_VARIABLES).reduce(
-    (text, [variable, sample]) => text.split(variable).join(sample),
-    message.trim()
-  );
+  return fillReminder(message, SMS_REMINDER_VARIABLES);
 }
 
 export const smsReminderTemplateSchema = z.object({

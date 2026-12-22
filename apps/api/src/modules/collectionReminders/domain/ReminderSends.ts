@@ -1,5 +1,5 @@
 /** Reminders since the first one. Saba does not log the tests. */
-export interface SmsReminderTotals {
+export interface ReminderTotals {
   sent: number;
   failed: number;
 }
@@ -11,7 +11,7 @@ export interface ReminderSend {
   installmentNumber: number | null;
   /** Only in email: Saba keeps the phones to itself. */
   recipient: string | null;
-  /** The text of the SMS or the subject of the email. */
+  /** The text of the SMS or the push, or the subject of the email. */
   message: string | null;
   /** An old send without its text: Saba rebuilt it from today's template. */
   messageRebuilt: boolean;
@@ -31,11 +31,14 @@ export interface UpcomingReminder {
   /** The installment's id. */
   id: string;
   clientName: string | null;
+  /** Never in push. */
   recipient: string | null;
+  /** How many devices get it. Only in push. */
+  devices: number | null;
   installmentNumber: number | null;
   /** `YYYY-MM-DD`. */
   dueDate: string | null;
-  /** The text of the SMS or the subject of the email. */
+  /** The text of the SMS or the push, or the subject of the email. */
   message: string | null;
   /** Only in email. */
   intro: string | null;

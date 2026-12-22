@@ -1,5 +1,8 @@
 /** The channels with a screen here. The names are part of the API's paths. */
-export type ReminderChannel = 'sms' | 'email';
+export type ReminderChannel = 'sms' | 'email' | 'push';
+
+/** The channels whose screen shows how many went out since the first one. */
+export type ReminderTotalsChannel = Exclude<ReminderChannel, 'email'>;
 
 export interface ReminderRule {
   slug: string;

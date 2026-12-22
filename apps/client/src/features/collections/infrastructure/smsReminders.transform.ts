@@ -1,9 +1,4 @@
-import type {
-  TSmsReminders,
-  TSmsReminderTemplate,
-  TSmsReminderTotals,
-} from '@repo/schemas';
-import type { SmsReminderTotals } from '../domain/reminderSends.model';
+import type { TSmsReminders, TSmsReminderTemplate } from '@repo/schemas';
 import type {
   SmsReminders,
   SmsReminderTemplate,
@@ -24,8 +19,4 @@ export function toSmsRemindersDomain(dto: TSmsReminders): SmsReminders {
       ...toTemplateDomain(stage),
     })),
   };
-}
-
-export function toTotalsDomain(dto: TSmsReminderTotals): SmsReminderTotals {
-  return { sent: dto.sent, failed: dto.failed };
 }

@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { REMINDER_SENDS_PAGE_SIZE } from '@repo/schemas';
+import {
+  REMINDER_SENDS_PAGE_SIZE,
+  type TReminderChannelName,
+} from '@repo/schemas';
 import { z } from 'zod';
 import type { DomainException } from '../../../../infrastructure/errors/DomainException';
 import {
@@ -21,12 +24,14 @@ import {
   RemindersForbiddenException,
   RemindersSessionNotRecognizedException,
   RemindersUnavailableException,
+  ReminderTestNoDevicesException,
   ReminderTestNotSentException,
   ReminderTestUnconfirmedException,
 } from '../../domain/exceptions/collectionRemindersExceptions';
 import type { ReminderRule } from '../../domain/ReminderRule';
 import type {
   ReminderSends,
+  ReminderTotals,
   UpcomingReminders,
 } from '../../domain/ReminderSends';
 import { COLLECTION_REMINDERS_TOKENS } from '../../tokens';
@@ -48,6 +53,12 @@ const rulesResponse = z.object({ rules: z.array(ruleSchema) });
 const ruleResponse = z.object({ rule: ruleSchema });
 const testResponse = z.object({ to: z.string() });
 
+const summaryResponse = z.object({
+  total: z.record(
+    z.string(),
+    z.object({ sent: z.number(), failed: z.number() })
+  ),
+});
 const logsResponse = z.object({
   total: z.number(),
   logs: z.array(
@@ -74,6 +85,7 @@ const upcomingResponse = z.object({
       installment_id: z.string(),
       client_name: z.string().nullable(),
       recipient: z.string().nullable(),
+      devices: z.number().nullish(),
       installment_number: z.number().nullable(),
       due_date: z.string().nullable(),
       message_body: z.string().nullable(),
@@ -132,9 +144,17 @@ async function toException(response: Response): Promise<DomainException> {
         ? new ReminderChannelDisabledException(cause)
         : new RemindersForbiddenException(cause);
     case 404:
+      if (code === 'no_push_devices') {
+        return new ReminderTestNoDevicesException(cause);
+      }
       // Without a code it is not about a stage: that Saba lacks the endpoints.
       return code
         ? new ReminderStageNotFoundException(cause)
+        : new RemindersUnavailableException(cause);
+    case 502:
+      // Without the code it is a gateway in front of Saba, not the push provider.
+      return code === 'push_rejected'
+        ? new ReminderTestNotSentException(cause)
         : new RemindersUnavailableException(cause);
     default:
       return new RemindersUnavailableException(cause);
@@ -144,13 +164,17 @@ async function toException(response: Response): Promise<DomainException> {
 /** The client of Saba's reminder endpoints: each channel adds its templates. */
 @Injectable()
 export abstract class HttpSabaReminderChannel implements ReminderChannelPort {
-  /** The channel's path in Saba, e.g. `/sms`. */
-  protected abstract readonly path: string;
+  protected abstract readonly channel: TReminderChannelName;
 
   constructor(
     @Inject(COLLECTION_REMINDERS_TOKENS.Config)
     private readonly config: SabaApiConfig
   ) {}
+
+  /** The channel's path in Saba, e.g. `/sms`. */
+  protected get path(): string {
+    return `/${this.channel}`;
+  }
 
   async setEnabled(enabled: boolean, credential: string): Promise<boolean> {
     const { channel } = await this.ask(
@@ -193,6 +217,22 @@ export abstract class HttpSabaReminderChannel implements ReminderChannelPort {
       throw new ReminderTestNotSentException('HTTP 500');
     }
     return (await this.parse(response, testResponse)).to;
+  }
+
+  async readTotals(credential: string): Promise<ReminderTotals> {
+    const { total } = await this.ask(
+      credential,
+      'GET',
+      '/summary',
+      summaryResponse
+    );
+    const totals = total[this.channel];
+    if (!totals) {
+      throw new RemindersUnavailableException(
+        'resumen de Saba sin los totales del canal'
+      );
+    }
+    return totals;
   }
 
   async listSends(page: number, credential: string): Promise<ReminderSends> {
@@ -238,6 +278,7 @@ export abstract class HttpSabaReminderChannel implements ReminderChannelPort {
         id: row.installment_id,
         clientName: row.client_name,
         recipient: row.recipient,
+        devices: row.devices ?? null,
         installmentNumber: row.installment_number,
         dueDate: row.due_date,
         message: row.message_body,

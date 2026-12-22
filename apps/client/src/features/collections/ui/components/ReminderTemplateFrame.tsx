@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@repo/ui/components/card';
+import { cn } from '@repo/ui/lib/utils';
 import { FlaskConical, Loader2, type LucideIcon, Save } from 'lucide-react';
 import React from 'react';
 import type { SendReminderTest } from '../../application/mutations/useSendReminderTest.mutation';
@@ -17,6 +18,7 @@ export function ReminderTemplateFrame({
   description,
   icon: Icon,
   controls,
+  controlsBelow = false,
   testLabel,
   test,
   channelEnabled,
@@ -30,6 +32,8 @@ export function ReminderTemplateFrame({
   icon: LucideIcon;
   /** The stage's own controls, in the same bar as the form's buttons. */
   controls: React.ReactNode;
+  /** Keeps the bar under the description, however wide the card is. */
+  controlsBelow?: boolean;
   testLabel: string;
   /** Saba sends the saved template to its own test recipient, never to a customer. */
   test: SendReminderTest;
@@ -41,7 +45,13 @@ export function ReminderTemplateFrame({
 }): React.JSX.Element {
   return (
     <Card className="@container h-full gap-0 overflow-hidden py-0">
-      <CardHeader className="flex flex-col gap-3 border-b px-4 py-3 @3xl:flex-row @3xl:items-start @3xl:justify-between [.border-b]:pb-3">
+      <CardHeader
+        className={cn(
+          'flex flex-col gap-3 border-b px-4 py-3 [.border-b]:pb-3',
+          !controlsBelow &&
+            '@3xl:flex-row @3xl:items-start @3xl:justify-between'
+        )}
+      >
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 text-sm">
             <Icon className="size-4 shrink-0 text-muted-foreground" />

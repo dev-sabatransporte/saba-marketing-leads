@@ -1,4 +1,3 @@
-import type { SmsReminderTotals } from '../../domain/ReminderSends';
 import type {
   SmsReminders,
   SmsReminderTemplate,
@@ -11,5 +10,4 @@ export interface SmsRemindersPort extends ReminderChannelPort {
     template: SmsReminderTemplate,
     credential: string
   ): Promise<SmsReminderTemplate>;
-  readTotals(credential: string): Promise<SmsReminderTotals>;
 }

@@ -1,14 +1,20 @@
 import { Module } from '@nestjs/common';
 import { loadSabaApiConfig } from '../../infrastructure/saba/sabaApi';
 import { HttpSabaEmailReminders } from './infrastructure/external/HttpSabaEmailReminders';
+import { HttpSabaPushReminders } from './infrastructure/external/HttpSabaPushReminders';
 import { HttpSabaSmsReminders } from './infrastructure/external/HttpSabaSmsReminders';
 import { EmailRemindersController } from './infrastructure/web/EmailRemindersController';
+import { PushRemindersController } from './infrastructure/web/PushRemindersController';
 import { SmsRemindersController } from './infrastructure/web/SmsRemindersController';
 import { COLLECTION_REMINDERS_TOKENS } from './tokens';
 
 /** Payment reminder settings, owned by Saba and edited through its server. */
 @Module({
-  controllers: [SmsRemindersController, EmailRemindersController],
+  controllers: [
+    SmsRemindersController,
+    EmailRemindersController,
+    PushRemindersController,
+  ],
   providers: [
     {
       provide: COLLECTION_REMINDERS_TOKENS.Config,
@@ -21,6 +27,10 @@ import { COLLECTION_REMINDERS_TOKENS } from './tokens';
     {
       provide: COLLECTION_REMINDERS_TOKENS.EmailReminders,
       useClass: HttpSabaEmailReminders,
+    },
+    {
+      provide: COLLECTION_REMINDERS_TOKENS.PushReminders,
+      useClass: HttpSabaPushReminders,
     },
   ],
 })

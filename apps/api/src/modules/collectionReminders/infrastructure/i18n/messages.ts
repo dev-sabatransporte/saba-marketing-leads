@@ -12,6 +12,8 @@ export const collectionRemindersMessages = {
     'Saba no aceptó el cambio. Revisa el texto y la hora.',
   COLLECTION_REMINDERS_TEST_NOT_SENT:
     'No se pudo enviar la prueba. Intenta de nuevo en unos minutos.',
+  COLLECTION_REMINDERS_NO_DEVICES:
+    'Tu usuario no tiene dispositivos registrados. Inicia sesión en la app SABA MOTOS con esta cuenta, acepta las notificaciones y vuelve a probar.',
   COLLECTION_REMINDERS_TEST_UNCONFIRMED:
     'Saba tardó en responder y la prueba pudo haber salido. Revisa si llegó antes de repetirla.',
 } as const;

@@ -1,10 +1,12 @@
 import type {
   TReminderRule,
   TReminderSends,
+  TReminderTotals,
   TUpcomingReminders,
 } from '@repo/schemas';
 import type {
   ReminderSends,
+  ReminderTotals,
   UpcomingReminders,
 } from '../domain/reminderSends.model';
 import type { ReminderRule } from '../domain/reminders.model';
@@ -45,10 +47,15 @@ export function toUpcomingDomain(dto: TUpcomingReminders): UpcomingReminders {
       id: reminder.id,
       clientName: reminder.clientName,
       recipient: reminder.recipient,
+      devices: reminder.devices,
       installmentNumber: reminder.installmentNumber,
       dueDate: reminder.dueDate,
       message: reminder.message,
       intro: reminder.intro,
     })),
   };
+}
+
+export function toTotalsDomain(dto: TReminderTotals): ReminderTotals {
+  return { sent: dto.sent, failed: dto.failed };
 }

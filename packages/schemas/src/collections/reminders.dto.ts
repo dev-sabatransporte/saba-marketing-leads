@@ -5,7 +5,21 @@ import { buildSafeResponseSchema } from '../utils';
 // templates in its own file.
 
 /** The channels with a screen in the panel, as they go in the path. */
-export type TReminderChannelName = 'sms' | 'email';
+export type TReminderChannelName = 'sms' | 'email' | 'push';
+
+/** Fills a template with the sample data of its channel; never clips it. */
+export function fillReminder(
+  text: string,
+  variables: Record<string, string>
+): string {
+  return Object.entries(variables).reduce(
+    (filled, [variable, sample]) => filled.split(variable).join(sample),
+    text.trim()
+  );
+}
+
+/** The channels whose screen shows how many went out since the first one. */
+export type TReminderTotalsChannel = Exclude<TReminderChannelName, 'email'>;
 
 const sendTimeSchema = z
   .string()

@@ -9,6 +9,8 @@ interface ChannelTexts {
   sentTitle: string;
   sentColumn: string;
   upcomingColumn: string;
+  /** What still goes out while the channel is off. */
+  offNote?: string;
 }
 
 export const CHANNEL_TEXTS: Record<ReminderChannel, ChannelTexts> = {
@@ -27,5 +29,15 @@ export const CHANNEL_TEXTS: Record<ReminderChannel, ChannelTexts> = {
     sentTitle: 'Emails enviados',
     sentColumn: 'Email enviado',
     upcomingColumn: 'Email a enviar',
+  },
+  push: {
+    name: 'push',
+    plural: 'avisos push',
+    contactName: 'dispositivo',
+    sentTitle: 'Push enviados',
+    sentColumn: 'Push enviado',
+    upcomingColumn: 'Push a enviar',
+    offNote:
+      'Mientras tanto siguen saliendo los avisos push antiguos (día del pago, 3 y 7 días antes).',
   },
 };

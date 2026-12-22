@@ -1,5 +1,6 @@
 import type { TPermission } from '@repo/schemas';
 import {
+  Bell,
   LayoutDashboard,
   type LucideIcon,
   Mail,
@@ -49,6 +50,12 @@ export const NAVIGATION: NavigationGroup[] = [
         href: '/collections/reminders/email',
         icon: Mail,
         permission: 'collections:email_reminders',
+      },
+      {
+        label: 'Recordatorios por push',
+        href: '/collections/reminders/push',
+        icon: Bell,
+        permission: 'collections:push_reminders',
       },
     ],
   },

@@ -9,12 +9,12 @@ export const reminderSendsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
 });
 
-/** SMS reminders since the first one. Saba does not log the tests. */
-export const smsReminderTotalsSchema = z.object({
+/** Reminders of one channel since the first one. Saba does not log the tests. */
+export const reminderTotalsSchema = z.object({
   sent: z.number().int(),
   failed: z.number().int(),
 });
-export type TSmsReminderTotals = z.infer<typeof smsReminderTotalsSchema>;
+export type TReminderTotals = z.infer<typeof reminderTotalsSchema>;
 
 /** One reminder that already went out, or tried to. */
 export const reminderSendSchema = z.object({
@@ -23,7 +23,7 @@ export const reminderSendSchema = z.object({
   installmentNumber: z.number().nullable(),
   /** Only in email: Saba keeps the phones to itself. */
   recipient: z.string().nullable(),
-  /** The text of the SMS or the subject of the email. */
+  /** The text of the SMS or the push, or the subject of the email. */
   message: z.string().nullable(),
   /** An old send without its text: Saba rebuilt it from today's template. */
   messageRebuilt: z.boolean(),
@@ -39,11 +39,14 @@ export const upcomingReminderSchema = z.object({
   /** Of the installment: a customer may have more than one. */
   id: z.string(),
   clientName: z.string().nullable(),
+  /** Never in push. */
   recipient: z.string().nullable(),
+  /** How many devices get it. Only in push. */
+  devices: z.number().int().nullable(),
   installmentNumber: z.number().nullable(),
   /** `YYYY-MM-DD`. */
   dueDate: z.string().nullable(),
-  /** The text of the SMS or the subject of the email. */
+  /** The text of the SMS or the push, or the subject of the email. */
   message: z.string().nullable(),
   /** Only in email. */
   intro: z.string().nullable(),
@@ -62,18 +65,17 @@ export const upcomingRemindersSchema = z.object({
   /** Today in Caracas, `YYYY-MM-DD`. */
   date: z.string(),
   total: z.number().int(),
-  /** Left out of the list: already got it today, or have no phone or email. */
+  /** Left out of the list: already got it today, or have no phone, email or device. */
   alreadySent: z.number().int(),
   missingContact: z.number().int(),
   items: z.array(upcomingReminderSchema),
 });
 export type TUpcomingReminders = z.infer<typeof upcomingRemindersSchema>;
 
-export const smsReminderTotalsResponseSchema = buildSafeResponseSchema(
-  smsReminderTotalsSchema
-);
-export type TSmsReminderTotalsResponse = z.infer<
-  typeof smsReminderTotalsResponseSchema
+export const reminderTotalsResponseSchema =
+  buildSafeResponseSchema(reminderTotalsSchema);
+export type TReminderTotalsResponse = z.infer<
+  typeof reminderTotalsResponseSchema
 >;
 
 export const reminderSendsResponseSchema =
