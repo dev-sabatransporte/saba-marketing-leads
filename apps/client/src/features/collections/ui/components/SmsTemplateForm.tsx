@@ -17,12 +17,12 @@ import {
   FormMessage,
 } from '@repo/ui/components/form';
 import { Textarea } from '@repo/ui/components/textarea';
-import { cn } from '@repo/ui/lib/utils';
 import { MessageSquare } from 'lucide-react';
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import type { SendReminderTest } from '../../application/mutations/useSendReminderTest.mutation';
 import type { SmsReminderStage } from '../../domain/smsReminders.model';
+import { FilledLength } from './FilledLength';
 import { ReminderTemplateFrame } from './ReminderTemplateFrame';
 
 const VARIABLES = Object.keys(SMS_REMINDER_VARIABLES).join(', ');
@@ -98,14 +98,7 @@ export function SmsTemplateForm({
                 </FormControl>
                 <div className="flex flex-wrap gap-3 text-muted-foreground text-xs tabular-nums">
                   <span>{`Plantilla: ${draft.length} caracteres`}</span>
-                  <span
-                    className={cn(
-                      preview.length > SMS_MAX_CHARS &&
-                        'font-medium text-destructive'
-                    )}
-                  >
-                    {`Vista previa: ${preview.length}/${SMS_MAX_CHARS}`}
-                  </span>
+                  <FilledLength length={preview.length} max={SMS_MAX_CHARS} />
                 </div>
                 <FormMessage />
               </FormItem>
