@@ -1,13 +1,19 @@
 import type { TUpdateReminderRule } from '@repo/schemas';
 import type {
   ReminderSends,
+  ReminderTotals,
   UpcomingReminders,
 } from '../domain/reminderSends.model';
-import type { ReminderChannel, ReminderRule } from '../domain/reminders.model';
+import type {
+  ReminderChannel,
+  ReminderRule,
+  ReminderTotalsChannel,
+} from '../domain/reminders.model';
 import type { RemindersApi } from './reminders.interfaces';
 import {
   toRuleDomain,
   toSendsDomain,
+  toTotalsDomain,
   toUpcomingDomain,
 } from './reminders.transform';
 import { unwrap } from './unwrap';
@@ -39,6 +45,12 @@ export class RemindersServiceClass {
   /** Returns where the test went. */
   async sendTest(channel: ReminderChannel, slug: string): Promise<string> {
     return unwrap(await this.remindersApi.sendReminderTest(channel, slug)).to;
+  }
+
+  async getTotals(channel: ReminderTotalsChannel): Promise<ReminderTotals> {
+    return toTotalsDomain(
+      unwrap(await this.remindersApi.getReminderTotals(channel))
+    );
   }
 
   async getSends(

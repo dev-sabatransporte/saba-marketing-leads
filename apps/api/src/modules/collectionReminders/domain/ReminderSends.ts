@@ -1,5 +1,5 @@
 /** Reminders since the first one. Saba does not log the tests. */
-export interface SmsReminderTotals {
+export interface ReminderTotals {
   sent: number;
   failed: number;
 }

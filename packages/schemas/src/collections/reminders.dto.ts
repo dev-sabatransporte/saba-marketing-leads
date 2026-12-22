@@ -7,6 +7,9 @@ import { buildSafeResponseSchema } from '../utils';
 /** The channels with a screen in the panel, as they go in the path. */
 export type TReminderChannelName = 'sms' | 'email';
 
+/** The channels whose screen shows how many went out since the first one. */
+export type TReminderTotalsChannel = Exclude<TReminderChannelName, 'email'>;
+
 const sendTimeSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Escribe una hora válida.');

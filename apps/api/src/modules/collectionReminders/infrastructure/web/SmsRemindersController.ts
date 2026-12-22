@@ -20,17 +20,17 @@ import {
   reminderSendsResponseSchema,
   reminderStageParamsSchema,
   reminderTestResponseSchema,
+  reminderTotalsResponseSchema,
   saveSmsReminderTemplateSchema,
   smsRemindersResponseSchema,
   smsReminderTemplateResponseSchema,
-  smsReminderTotalsResponseSchema,
   type TReminderChannelResponse,
   type TReminderRuleResponse,
   type TReminderSendsResponse,
   type TReminderTestResponse,
+  type TReminderTotalsResponse,
   type TSmsRemindersResponse,
   type TSmsReminderTemplateResponse,
-  type TSmsReminderTotalsResponse,
   type TUpcomingRemindersResponse,
   upcomingRemindersResponseSchema,
   updateReminderChannelSchema,
@@ -50,12 +50,12 @@ import {
   toRuleResponse,
   toSendsResponse,
   toTestResponse,
+  toTotalsResponse,
   toUpcomingResponse,
 } from './ReminderChannelPresenter';
 import {
   toSmsRemindersResponse,
   toTemplateResponse,
-  toTotalsResponse,
 } from './SmsRemindersPresenter';
 
 class StageParamsDto extends createZodDto(reminderStageParamsSchema) {}
@@ -103,10 +103,10 @@ export class SmsRemindersController {
 
   @Get('totals')
   @ApiOperation({ summary: 'Total histórico de SMS enviados y fallidos' })
-  @ZodApiResponse(HttpStatus.OK, smsReminderTotalsResponseSchema)
+  @ZodApiResponse(HttpStatus.OK, reminderTotalsResponseSchema)
   async readTotals(
     @SessionToken() token: string
-  ): Promise<TSmsReminderTotalsResponse> {
+  ): Promise<TReminderTotalsResponse> {
     return toTotalsResponse(await this.reminders.readTotals(token));
   }
 

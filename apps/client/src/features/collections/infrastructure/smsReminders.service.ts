@@ -1,4 +1,3 @@
-import type { SmsReminderTotals } from '../domain/reminderSends.model';
 import type {
   SmsReminders,
   SmsReminderTemplate,
@@ -7,7 +6,6 @@ import type { SmsRemindersApi } from './smsReminders.interfaces';
 import {
   toSmsRemindersDomain,
   toTemplateDomain,
-  toTotalsDomain,
 } from './smsReminders.transform';
 import { unwrap } from './unwrap';
 
@@ -27,9 +25,5 @@ export class SmsRemindersServiceClass {
     return toTemplateDomain(
       unwrap(await this.remindersApi.saveSmsTemplate(slug, { message }))
     );
-  }
-
-  async getTotals(): Promise<SmsReminderTotals> {
-    return toTotalsDomain(unwrap(await this.remindersApi.getSmsTotals()));
   }
 }

@@ -23,7 +23,7 @@ export class HttpSabaEmailReminders
   extends HttpSabaReminderChannel
   implements EmailRemindersPort
 {
-  protected readonly path = '/email';
+  protected readonly channel = 'email';
 
   read(credential: string): Promise<EmailReminders> {
     return this.readWith(credential, templatesResponse, (template) => ({

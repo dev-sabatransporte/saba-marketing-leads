@@ -6,9 +6,9 @@ import {
   reminderRuleResponseSchema,
   reminderSendsResponseSchema,
   reminderTestResponseSchema,
+  reminderTotalsResponseSchema,
   smsRemindersResponseSchema,
   smsReminderTemplateResponseSchema,
-  smsReminderTotalsResponseSchema,
   type TEmailReminderPreview,
   type TEmailReminders,
   type TEmailReminderTemplate,
@@ -18,11 +18,12 @@ import {
   type TReminderRule,
   type TReminderSends,
   type TReminderTest,
+  type TReminderTotals,
+  type TReminderTotalsChannel,
   type TSaveEmailReminderTemplate,
   type TSaveSmsReminderTemplate,
   type TSmsReminders,
   type TSmsReminderTemplate,
-  type TSmsReminderTotals,
   type TUpcomingReminders,
   type TUpdateReminderChannel,
   type TUpdateReminderRule,
@@ -103,14 +104,15 @@ export class CollectionsService {
     );
   }
 
-  async getSmsTotals(
+  async getReminderTotals(
+    channel: TReminderTotalsChannel,
     options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderTotals>> {
+  ): Promise<Safe<TReminderTotals>> {
     return await this.httpClient.get(
-      `${this.channelPath('sms')}/totals`,
+      `${this.channelPath(channel)}/totals`,
       undefined,
       options,
-      smsReminderTotalsResponseSchema
+      reminderTotalsResponseSchema
     );
   }
 

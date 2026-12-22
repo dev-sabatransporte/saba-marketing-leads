@@ -4,6 +4,8 @@ import type {
   TReminderRule,
   TReminderSends,
   TReminderTest,
+  TReminderTotals,
+  TReminderTotalsChannel,
   TUpcomingReminders,
   TUpdateReminderChannel,
   TUpdateReminderRule,
@@ -25,6 +27,9 @@ export interface RemindersApi {
     channel: TReminderChannelName,
     slug: string
   ): Promise<Safe<TReminderTest>>;
+  getReminderTotals(
+    channel: TReminderTotalsChannel
+  ): Promise<Safe<TReminderTotals>>;
   getReminderSends(
     channel: TReminderChannelName,
     page: number

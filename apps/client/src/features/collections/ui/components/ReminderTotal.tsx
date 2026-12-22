@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import React from 'react';
 
 /** One count of the history, e.g. "SMS enviados". */
-export function SmsTotal({
+export function ReminderTotal({
   title,
   value,
   dot,

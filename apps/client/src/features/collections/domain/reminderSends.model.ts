@@ -1,4 +1,4 @@
-export interface SmsReminderTotals {
+export interface ReminderTotals {
   sent: number;
   failed: number;
 }

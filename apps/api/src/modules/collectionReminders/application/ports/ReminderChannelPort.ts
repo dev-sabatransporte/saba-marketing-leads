@@ -1,6 +1,7 @@
 import type { ReminderRule } from '../../domain/ReminderRule';
 import type {
   ReminderSends,
+  ReminderTotals,
   UpcomingReminders,
 } from '../../domain/ReminderSends';
 
@@ -26,6 +27,7 @@ export interface ReminderChannelPort {
   ): Promise<ReminderRule>;
   /** Sends the saved template to Saba's test recipient and returns who that is. */
   sendTest(slug: string, credential: string): Promise<string>;
+  readTotals(credential: string): Promise<ReminderTotals>;
   listSends(page: number, credential: string): Promise<ReminderSends>;
   /** Who gets today's send of a stage: nobody if it or the channel is off. */
   listUpcoming(
