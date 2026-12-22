@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import type { SmsReminders } from '../../domain/smsReminders.model';
 import { SMS_REMINDERS_QUERY_KEY } from '../queries/useSmsReminders.query';
+import { UPCOMING_SMS_QUERY_KEY } from '../queries/useUpcomingSms.query';
 
 /**
  * A change to the reminders. The API answers with what Saba saved, so it is
@@ -26,6 +27,9 @@ export function useSmsRemindersChange<TInput, TSaved>(
         SMS_REMINDERS_QUERY_KEY,
         (reminders) => reminders && merge(reminders, saved)
       );
+      // Who gets today's send, and its text, depend on any of these changes.
+      // Not awaited: the change is already saved.
+      void queryClient.invalidateQueries({ queryKey: UPCOMING_SMS_QUERY_KEY });
     },
   });
 }

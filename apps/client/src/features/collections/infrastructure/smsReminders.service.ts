@@ -1,6 +1,11 @@
 import type { TUpdateSmsReminderRule } from '@repo/schemas';
 import type { Safe } from '@repo/utils';
 import type {
+  SmsReminderSends,
+  SmsReminderTotals,
+  UpcomingSmsReminders,
+} from '../domain/smsReminderSends.model';
+import type {
   SmsReminderRule,
   SmsReminders,
   SmsReminderTemplate,
@@ -8,8 +13,11 @@ import type {
 import type { SmsRemindersApi } from './smsReminders.interfaces';
 import {
   toRuleDomain,
+  toSendsDomain,
   toSmsRemindersDomain,
   toTemplateDomain,
+  toTotalsDomain,
+  toUpcomingDomain,
 } from './smsReminders.transform';
 
 function data<T>(result: Safe<T>): T {
@@ -52,5 +60,19 @@ export class SmsRemindersServiceClass {
   /** Returns the number the test went to. */
   async sendTest(slug: string): Promise<string> {
     return data(await this.remindersApi.sendSmsTest(slug)).to;
+  }
+
+  async getTotals(): Promise<SmsReminderTotals> {
+    return toTotalsDomain(data(await this.remindersApi.getSmsTotals()));
+  }
+
+  async getSends(page: number): Promise<SmsReminderSends> {
+    return toSendsDomain(data(await this.remindersApi.getSmsSends(page)));
+  }
+
+  async getUpcoming(slug: string, page: number): Promise<UpcomingSmsReminders> {
+    return toUpcomingDomain(
+      data(await this.remindersApi.getUpcomingSms(slug, page))
+    );
   }
 }

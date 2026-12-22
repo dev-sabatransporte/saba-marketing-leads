@@ -2,9 +2,12 @@ import type {
   TSaveSmsReminderTemplate,
   TSmsReminderChannel,
   TSmsReminderRule,
+  TSmsReminderSends,
   TSmsReminders,
   TSmsReminderTemplate,
   TSmsReminderTest,
+  TSmsReminderTotals,
+  TUpcomingSmsReminders,
   TUpdateSmsReminderChannel,
   TUpdateSmsReminderRule,
 } from '@repo/schemas';
@@ -25,4 +28,10 @@ export interface SmsRemindersApi {
     data: TSaveSmsReminderTemplate
   ): Promise<Safe<TSmsReminderTemplate>>;
   sendSmsTest(slug: string): Promise<Safe<TSmsReminderTest>>;
+  getSmsTotals(): Promise<Safe<TSmsReminderTotals>>;
+  getSmsSends(page: number): Promise<Safe<TSmsReminderSends>>;
+  getUpcomingSms(
+    slug: string,
+    page: number
+  ): Promise<Safe<TUpcomingSmsReminders>>;
 }
