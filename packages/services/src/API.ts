@@ -1,5 +1,6 @@
 import { AssistantService } from './components/assistant';
 import { AuthService } from './components/auth';
+import { CollectionsService } from './components/collections';
 import { HealthService } from './components/health';
 import { LeadsService } from './components/leads';
 import { WhatsAppService } from './components/whatsapp';
@@ -24,6 +25,7 @@ export interface APIConfig {
 export interface APIService {
   assistant: AssistantService;
   auth: AuthService;
+  collections: CollectionsService;
   health: HealthService;
   leads: LeadsService;
   whatsapp: WhatsAppService;
@@ -49,6 +51,7 @@ export class API {
     this.v1 = Object.freeze({
       assistant: new AssistantService(this.httpClient),
       auth: new AuthService(this.httpClient),
+      collections: new CollectionsService(this.httpClient),
       health: new HealthService(this.httpClient),
       leads: new LeadsService(this.httpClient),
       whatsapp: new WhatsAppService(this.httpClient),

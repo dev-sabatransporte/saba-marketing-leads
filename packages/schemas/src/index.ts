@@ -1,5 +1,6 @@
 export * from './assistant';
 export * from './auth';
+export * from './collections';
 export * from './health';
 export * from './lead';
 export * from './lengthLimits';
