@@ -81,6 +81,24 @@ describe('navigationFor', () => {
     });
   });
 
+  it('adds the push reminders to Collections with collections:push_reminders', () => {
+    expect(
+      menuFor(['collections:access', 'collections:push_reminders'])
+    ).toEqual({
+      General: ['/'],
+      Cobranza: ['/collections', '/collections/reminders/push'],
+    });
+  });
+
+  it('does not show the push reminders without Collections access', () => {
+    expect(menuFor(['marketing:access', 'collections:push_reminders'])).toEqual(
+      {
+        General: ['/'],
+        Mercadeo: ['/marketing/chats', '/marketing/leads'],
+      }
+    );
+  });
+
   it('shows both sections with both accesses', () => {
     expect(menuFor(['collections:access', 'marketing:access'])).toEqual({
       General: ['/'],
