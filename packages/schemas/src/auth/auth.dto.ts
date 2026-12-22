@@ -13,6 +13,8 @@ export type TStaffRole = z.infer<typeof staffRoleSchema>;
  * its Accesos catalog (per role or per person, a person's deny wins), staff only.
  * Either section access lets the person into the panel:
  * - `collections:access`: key `marketing_leads.collections.access` (Cobranza).
+ * - `collections:sms_reminders`: key `marketing_leads.collections.sms_reminders`,
+ *   only on top of Cobranza access; configures the SMS payment reminders.
  * - `marketing:access`: key `marketing_leads.panel.access` (Mercadeo: chats,
  *   leads and the assistant).
  * - `assistant:manage`: key `marketing_leads.assistant.manage`, only on top of
@@ -20,6 +22,7 @@ export type TStaffRole = z.infer<typeof staffRoleSchema>;
  */
 export const PERMISSIONS = [
   'collections:access',
+  'collections:sms_reminders',
   'marketing:access',
   'assistant:manage',
 ] as const;
