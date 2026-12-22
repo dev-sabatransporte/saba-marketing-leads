@@ -44,7 +44,7 @@ export class ReminderTestNotSentException extends DomainException {
   }
 }
 
-/** Saba took too long: the SMS may have gone out anyway. */
+/** Saba took too long: the test may have gone out anyway. */
 export class ReminderTestUnconfirmedException extends DomainException {
   constructor(cause?: unknown) {
     super('COLLECTION_REMINDERS_TEST_UNCONFIRMED', cause);

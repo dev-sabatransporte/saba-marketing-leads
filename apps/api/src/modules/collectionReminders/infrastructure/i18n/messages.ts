@@ -13,5 +13,5 @@ export const collectionRemindersMessages = {
   COLLECTION_REMINDERS_TEST_NOT_SENT:
     'No se pudo enviar la prueba. Intenta de nuevo en unos minutos.',
   COLLECTION_REMINDERS_TEST_UNCONFIRMED:
-    'Saba tardó en responder y la prueba pudo haber salido. Revisa el teléfono de prueba antes de repetirla.',
+    'Saba tardó en responder y la prueba pudo haber salido. Revisa si llegó antes de repetirla.',
 } as const;

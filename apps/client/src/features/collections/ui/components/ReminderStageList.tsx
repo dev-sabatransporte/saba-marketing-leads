@@ -6,15 +6,15 @@ import {
 } from '@repo/ui/components/card';
 import { cn } from '@repo/ui/lib/utils';
 import React from 'react';
-import type { SmsReminderStage } from '../../domain/smsReminders.model';
+import type { ReminderRule } from '../../domain/reminders.model';
 
 /** The stages with their time and state; the chosen one opens beside it. */
-export function SmsStageList({
+export function ReminderStageList({
   stages,
   selectedSlug,
   onSelect,
 }: {
-  stages: SmsReminderStage[];
+  stages: ReminderRule[];
   selectedSlug: string | undefined;
   onSelect: (slug: string) => void;
 }): React.JSX.Element {

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useSaveSmsTemplate } from '../../application/mutations/useSaveSmsTemplate.mutation';
-import { useSendSmsTest } from '../../application/mutations/useSendSmsTest.mutation';
+import { useSendReminderTest } from '../../application/mutations/useSendReminderTest.mutation';
 import type { SmsReminderStage } from '../../domain/smsReminders.model';
 import { SmsTemplateForm } from '../components/SmsTemplateForm';
 
@@ -17,7 +17,7 @@ export function SmsTemplateCard({
   controls: React.ReactNode;
 }): React.JSX.Element {
   const { save, isSaved, error } = useSaveSmsTemplate(stage.slug);
-  const test = useSendSmsTest(stage.slug);
+  const test = useSendReminderTest('sms', stage.slug);
 
   async function saveMessage(message: string): Promise<string | null> {
     // The error is shown from the mutation state.

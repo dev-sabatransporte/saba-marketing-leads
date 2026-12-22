@@ -1,68 +1,77 @@
 import {
-  smsReminderChannelResponseSchema,
-  smsReminderRuleResponseSchema,
-  smsReminderSendsResponseSchema,
+  emailReminderPreviewResponseSchema,
+  emailRemindersResponseSchema,
+  emailReminderTemplateResponseSchema,
+  reminderChannelResponseSchema,
+  reminderRuleResponseSchema,
+  reminderSendsResponseSchema,
+  reminderTestResponseSchema,
   smsRemindersResponseSchema,
   smsReminderTemplateResponseSchema,
-  smsReminderTestResponseSchema,
   smsReminderTotalsResponseSchema,
+  type TEmailReminderPreview,
+  type TEmailReminders,
+  type TEmailReminderTemplate,
+  type TPreviewEmailReminder,
+  type TReminderChannel,
+  type TReminderChannelName,
+  type TReminderRule,
+  type TReminderSends,
+  type TReminderTest,
+  type TSaveEmailReminderTemplate,
   type TSaveSmsReminderTemplate,
-  type TSmsReminderChannel,
-  type TSmsReminderRule,
-  type TSmsReminderSends,
   type TSmsReminders,
   type TSmsReminderTemplate,
-  type TSmsReminderTest,
   type TSmsReminderTotals,
-  type TUpcomingSmsReminders,
-  type TUpdateSmsReminderChannel,
-  type TUpdateSmsReminderRule,
-  upcomingSmsRemindersResponseSchema,
+  type TUpcomingReminders,
+  type TUpdateReminderChannel,
+  type TUpdateReminderRule,
+  upcomingRemindersResponseSchema,
 } from '@repo/schemas';
 import type { Safe } from '@repo/utils';
 import type { HttpClient, HttpRequestOptions } from '../http';
 
 /** CollectionsService — settings, test sends and history of the payment reminders. */
 export class CollectionsService {
-  private readonly smsPath = '/v1/collections/reminders/sms';
-
   constructor(private readonly httpClient: HttpClient) {}
 
   async getSmsReminders(
     options?: HttpRequestOptions
   ): Promise<Safe<TSmsReminders>> {
     return await this.httpClient.get(
-      this.smsPath,
+      this.channelPath('sms'),
       undefined,
       options,
       smsRemindersResponseSchema
     );
   }
 
-  async updateSmsChannel(
-    data: TUpdateSmsReminderChannel,
+  async updateReminderChannel(
+    channel: TReminderChannelName,
+    data: TUpdateReminderChannel,
     options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderChannel>> {
+  ): Promise<Safe<TReminderChannel>> {
     return await this.httpClient.patch(
-      this.smsPath,
+      this.channelPath(channel),
       data,
       undefined,
       options,
-      smsReminderChannelResponseSchema
+      reminderChannelResponseSchema
     );
   }
 
-  async updateSmsRule(
+  async updateReminderRule(
+    channel: TReminderChannelName,
     slug: string,
-    data: TUpdateSmsReminderRule,
+    data: TUpdateReminderRule,
     options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderRule>> {
+  ): Promise<Safe<TReminderRule>> {
     return await this.httpClient.patch(
-      this.stagePath(slug),
+      this.stagePath(channel, slug),
       data,
       undefined,
       options,
-      smsReminderRuleResponseSchema
+      reminderRuleResponseSchema
     );
   }
 
@@ -72,7 +81,7 @@ export class CollectionsService {
     options?: HttpRequestOptions
   ): Promise<Safe<TSmsReminderTemplate>> {
     return await this.httpClient.put(
-      `${this.stagePath(slug)}/template`,
+      `${this.stagePath('sms', slug)}/template`,
       data,
       undefined,
       options,
@@ -80,16 +89,17 @@ export class CollectionsService {
     );
   }
 
-  async sendSmsTest(
+  async sendReminderTest(
+    channel: TReminderChannelName,
     slug: string,
     options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderTest>> {
+  ): Promise<Safe<TReminderTest>> {
     return await this.httpClient.post(
-      `${this.stagePath(slug)}/test`,
+      `${this.stagePath(channel, slug)}/test`,
       undefined,
       undefined,
       options,
-      smsReminderTestResponseSchema
+      reminderTestResponseSchema
     );
   }
 
@@ -97,39 +107,85 @@ export class CollectionsService {
     options?: HttpRequestOptions
   ): Promise<Safe<TSmsReminderTotals>> {
     return await this.httpClient.get(
-      `${this.smsPath}/totals`,
+      `${this.channelPath('sms')}/totals`,
       undefined,
       options,
       smsReminderTotalsResponseSchema
     );
   }
 
-  async getSmsSends(
+  async getReminderSends(
+    channel: TReminderChannelName,
     page: number,
     options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderSends>> {
+  ): Promise<Safe<TReminderSends>> {
     return await this.httpClient.get(
-      `${this.smsPath}/sends`,
+      `${this.channelPath(channel)}/sends`,
       { page },
       options,
-      smsReminderSendsResponseSchema
+      reminderSendsResponseSchema
     );
   }
 
-  async getUpcomingSms(
+  async getUpcomingReminders(
+    channel: TReminderChannelName,
     slug: string,
     page: number,
     options?: HttpRequestOptions
-  ): Promise<Safe<TUpcomingSmsReminders>> {
+  ): Promise<Safe<TUpcomingReminders>> {
     return await this.httpClient.get(
-      `${this.stagePath(slug)}/upcoming`,
+      `${this.stagePath(channel, slug)}/upcoming`,
       { page },
       options,
-      upcomingSmsRemindersResponseSchema
+      upcomingRemindersResponseSchema
     );
   }
 
-  private stagePath(slug: string): string {
-    return `${this.smsPath}/stages/${encodeURIComponent(slug)}`;
+  async getEmailReminders(
+    options?: HttpRequestOptions
+  ): Promise<Safe<TEmailReminders>> {
+    return await this.httpClient.get(
+      this.channelPath('email'),
+      undefined,
+      options,
+      emailRemindersResponseSchema
+    );
+  }
+
+  async saveEmailTemplate(
+    slug: string,
+    data: TSaveEmailReminderTemplate,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TEmailReminderTemplate>> {
+    return await this.httpClient.put(
+      `${this.stagePath('email', slug)}/template`,
+      data,
+      undefined,
+      options,
+      emailReminderTemplateResponseSchema
+    );
+  }
+
+  /** Renders a draft; saves nothing. */
+  async previewEmail(
+    slug: string,
+    data: TPreviewEmailReminder,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TEmailReminderPreview>> {
+    return await this.httpClient.post(
+      `${this.stagePath('email', slug)}/preview`,
+      data,
+      undefined,
+      options,
+      emailReminderPreviewResponseSchema
+    );
+  }
+
+  private channelPath(channel: TReminderChannelName): string {
+    return `/v1/collections/reminders/${channel}`;
+  }
+
+  private stagePath(channel: TReminderChannelName, slug: string): string {
+    return `${this.channelPath(channel)}/stages/${encodeURIComponent(slug)}`;
   }
 }

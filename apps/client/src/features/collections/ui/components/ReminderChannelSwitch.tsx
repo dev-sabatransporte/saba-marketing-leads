@@ -3,16 +3,20 @@
 import { Label } from '@repo/ui/components/label';
 import { Switch } from '@repo/ui/components/switch';
 import React from 'react';
-import { useSetSmsChannel } from '../../application/mutations/useSetSmsChannel.mutation';
+import { useSetReminderChannel } from '../../application/mutations/useSetReminderChannel.mutation';
+import type { ReminderChannel } from '../../domain/reminders.model';
+import { CHANNEL_TEXTS } from '../channelTexts';
 import { ChangeError } from './ChangeError';
 
 /** The switch of the whole channel; saves as soon as it is flipped. */
-export function SmsChannelSwitch({
+export function ReminderChannelSwitch({
+  channel,
   enabled,
 }: {
+  channel: ReminderChannel;
   enabled: boolean;
 }): React.JSX.Element {
-  const { setEnabled, isSaving, error } = useSetSmsChannel();
+  const { setEnabled, isSaving, error } = useSetReminderChannel(channel);
   const id = React.useId();
 
   return (
@@ -25,7 +29,7 @@ export function SmsChannelSwitch({
           onCheckedChange={(value) => setEnabled(value)}
         />
         <Label htmlFor={id} className="text-xs">
-          {enabled ? 'Servicio SMS activo' : 'Servicio SMS inactivo'}
+          {`Servicio ${CHANNEL_TEXTS[channel].name} ${enabled ? 'activo' : 'inactivo'}`}
         </Label>
       </div>
       <ChangeError error={error} />

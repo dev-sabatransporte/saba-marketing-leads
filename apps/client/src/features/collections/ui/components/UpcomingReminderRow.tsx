@@ -2,20 +2,25 @@ import { TableCell, TableRow } from '@repo/ui/components/table';
 import React from 'react';
 import {
   formatDay,
-  type UpcomingSmsReminder,
-} from '../../domain/smsReminderSends.model';
+  type UpcomingReminder,
+} from '../../domain/reminderSends.model';
 
-export function UpcomingSmsRow({
+export function UpcomingReminderRow({
   reminder,
 }: {
-  reminder: UpcomingSmsReminder;
+  reminder: UpcomingReminder;
 }): React.JSX.Element {
-  const { clientName, message, recipient, installmentNumber, dueDate } =
+  const { clientName, message, intro, recipient, installmentNumber, dueDate } =
     reminder;
   return (
     <TableRow>
       <TableCell className="font-medium">{clientName ?? '—'}</TableCell>
-      <TableCell className="max-w-md break-words">{message ?? '—'}</TableCell>
+      <TableCell className="max-w-md">
+        <div className="break-words">{message ?? '—'}</div>
+        {intro && (
+          <div className="truncate text-muted-foreground text-xs">{intro}</div>
+        )}
+      </TableCell>
       <TableCell className="whitespace-nowrap tabular-nums">
         {recipient ?? '—'}
       </TableCell>

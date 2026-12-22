@@ -4,19 +4,19 @@ import { Input } from '@repo/ui/components/input';
 import { Label } from '@repo/ui/components/label';
 import { Switch } from '@repo/ui/components/switch';
 import React from 'react';
-import type { UpdateSmsRule } from '../../application/mutations/useUpdateSmsRule.mutation';
-import type { SmsReminderRule } from '../../domain/smsReminders.model';
+import type { UpdateReminderRule } from '../../application/mutations/useUpdateReminderRule.mutation';
+import type { ReminderRule } from '../../domain/reminders.model';
 
 /** When the chosen stage goes out and whether it does; each saves alone. */
-export function SmsStageControls({
+export function ReminderStageControls({
   rule,
   time,
   toggle,
 }: {
-  rule: SmsReminderRule;
+  rule: ReminderRule;
   // Apart, so saving the time does not disable the switch just being clicked.
-  time: UpdateSmsRule;
-  toggle: UpdateSmsRule;
+  time: UpdateReminderRule;
+  toggle: UpdateReminderRule;
 }): React.JSX.Element {
   const timeId = React.useId();
   const toggleId = React.useId();

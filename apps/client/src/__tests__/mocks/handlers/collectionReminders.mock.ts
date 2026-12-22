@@ -1,11 +1,14 @@
 import type {
-  TSmsReminderSends,
+  TEmailReminders,
+  TPreviewEmailReminder,
+  TReminderSends,
   TSmsReminders,
-  TUpcomingSmsReminders,
+  TUpcomingReminders,
 } from '@repo/schemas';
 import { HttpResponse, http } from 'msw';
 import { BACKEND_URL } from '@/__tests__/mocks/backendUrl';
 
+export const emailRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/email`;
 export const smsRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/sms`;
 
 export function smsRemindersFixture(): TSmsReminders {
@@ -30,7 +33,31 @@ export function smsRemindersFixture(): TSmsReminders {
   };
 }
 
-export function smsSendsFixture(): TSmsReminderSends {
+export function emailRemindersFixture(): TEmailReminders {
+  return {
+    enabled: true,
+    stages: [
+      {
+        slug: 'due_minus_7',
+        label: '7 días antes',
+        enabled: true,
+        sendTime: '09:00',
+        subject: 'Tu cuota vence en 7 días',
+        intro: 'Te recordamos tu cuota.',
+      },
+      {
+        slug: 'due_day',
+        label: 'Día del pago',
+        enabled: false,
+        sendTime: '14:30',
+        subject: 'Tu cuota vence hoy',
+        intro: '',
+      },
+    ],
+  };
+}
+
+export function smsSendsFixture(): TReminderSends {
   return {
     total: 2,
     items: [
@@ -38,6 +65,7 @@ export function smsSendsFixture(): TSmsReminderSends {
         id: 'log-2',
         clientName: 'Ana Pérez',
         installmentNumber: 3,
+        recipient: null,
         message: 'Hoy vence tu pago de $120.00.',
         messageRebuilt: false,
         status: 'failed',
@@ -48,6 +76,7 @@ export function smsSendsFixture(): TSmsReminderSends {
         id: 'log-1',
         clientName: null,
         installmentNumber: 2,
+        recipient: null,
         message: 'Tu pago vence en 7 días.',
         messageRebuilt: true,
         status: 'sent',
@@ -58,7 +87,7 @@ export function smsSendsFixture(): TSmsReminderSends {
   };
 }
 
-export function upcomingSmsFixture(): TUpcomingSmsReminders {
+export function upcomingSmsFixture(): TUpcomingReminders {
   return {
     date: '2026-12-22',
     total: 1,
@@ -72,12 +101,71 @@ export function upcomingSmsFixture(): TUpcomingSmsReminders {
         installmentNumber: 5,
         dueDate: '2026-12-29',
         message: 'Hola Luis, tu pago #5 vence en 7 días.',
+        intro: null,
+      },
+    ],
+  };
+}
+
+export function emailSendsFixture(): TReminderSends {
+  return {
+    total: 1,
+    items: [
+      {
+        id: 'log-3',
+        clientName: 'Ana Pérez',
+        installmentNumber: 3,
+        recipient: 'ana@example.com',
+        message: 'Tu cuota vence hoy',
+        messageRebuilt: true,
+        status: 'sent',
+        error: null,
+        sentAt: '2026-12-21T18:03:00+00:00',
+      },
+    ],
+  };
+}
+
+export function upcomingEmailsFixture(): TUpcomingReminders {
+  return {
+    date: '2026-12-22',
+    total: 1,
+    alreadySent: 0,
+    missingContact: 2,
+    items: [
+      {
+        id: 'ins-1',
+        clientName: 'Luis Rojas',
+        recipient: 'luis@example.com',
+        installmentNumber: 5,
+        dueDate: '2026-12-29',
+        message: 'Vence en una semana',
+        intro: 'Evita recargos.',
       },
     ],
   };
 }
 
 export const collectionRemindersHandlers = [
+  http.get(`${emailRemindersUrl}/sends`, () =>
+    HttpResponse.json({ success: true, data: emailSendsFixture() })
+  ),
+  http.get(`${emailRemindersUrl}/stages/:slug/upcoming`, () =>
+    HttpResponse.json({ success: true, data: upcomingEmailsFixture() })
+  ),
+  http.get(emailRemindersUrl, () =>
+    HttpResponse.json({ success: true, data: emailRemindersFixture() })
+  ),
+  http.post(
+    `${emailRemindersUrl}/stages/:slug/preview`,
+    async ({ request }) => {
+      const draft = (await request.json()) as TPreviewEmailReminder;
+      return HttpResponse.json({
+        success: true,
+        data: { subject: draft.subject, html: `<p>${draft.intro}</p>` },
+      });
+    }
+  ),
   http.get(`${smsRemindersUrl}/totals`, () =>
     HttpResponse.json({ success: true, data: { sent: 1234, failed: 7 } })
   ),

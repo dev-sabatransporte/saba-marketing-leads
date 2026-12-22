@@ -3,16 +3,11 @@
 import { type UseQueryResult, useQuery } from '@tanstack/react-query';
 import type { SmsReminders } from '../../domain/smsReminders.model';
 import { SmsRemindersService } from '../../infrastructure';
-
-export const SMS_REMINDERS_QUERY_KEY = [
-  'collections',
-  'reminders',
-  'sms',
-] as const;
+import { remindersQueryKey } from './remindersQueryKeys';
 
 export function useSmsReminders(): UseQueryResult<SmsReminders> {
   return useQuery({
-    queryKey: SMS_REMINDERS_QUERY_KEY,
+    queryKey: remindersQueryKey('sms'),
     queryFn: () => SmsRemindersService.get(),
   });
 }

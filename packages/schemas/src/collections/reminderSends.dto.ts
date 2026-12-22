@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { buildSafeResponseSchema } from '../utils';
 
 /** Rows of a page, in the history and in the list of today's sends. */
-export const SMS_SENDS_PAGE_SIZE = 20;
+export const REMINDER_SENDS_PAGE_SIZE = 20;
 
 /** Query string of both lists. The top is Saba's. */
-export const smsSendsQuerySchema = z.object({
+export const reminderSendsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
 });
 
@@ -17,10 +17,13 @@ export const smsReminderTotalsSchema = z.object({
 export type TSmsReminderTotals = z.infer<typeof smsReminderTotalsSchema>;
 
 /** One reminder that already went out, or tried to. */
-export const smsReminderSendSchema = z.object({
+export const reminderSendSchema = z.object({
   id: z.string(),
   clientName: z.string().nullable(),
   installmentNumber: z.number().nullable(),
+  /** Only in email: Saba keeps the phones to itself. */
+  recipient: z.string().nullable(),
+  /** The text of the SMS or the subject of the email. */
   message: z.string().nullable(),
   /** An old send without its text: Saba rebuilt it from today's template. */
   messageRebuilt: z.boolean(),
@@ -29,10 +32,10 @@ export const smsReminderSendSchema = z.object({
   error: z.string().nullable(),
   sentAt: z.string(),
 });
-export type TSmsReminderSend = z.infer<typeof smsReminderSendSchema>;
+export type TReminderSend = z.infer<typeof reminderSendSchema>;
 
 /** One customer who gets today's reminder of a stage. */
-export const upcomingSmsReminderSchema = z.object({
+export const upcomingReminderSchema = z.object({
   /** Of the installment: a customer may have more than one. */
   id: z.string(),
   clientName: z.string().nullable(),
@@ -40,28 +43,31 @@ export const upcomingSmsReminderSchema = z.object({
   installmentNumber: z.number().nullable(),
   /** `YYYY-MM-DD`. */
   dueDate: z.string().nullable(),
+  /** The text of the SMS or the subject of the email. */
   message: z.string().nullable(),
+  /** Only in email. */
+  intro: z.string().nullable(),
 });
-export type TUpcomingSmsReminder = z.infer<typeof upcomingSmsReminderSchema>;
+export type TUpcomingReminder = z.infer<typeof upcomingReminderSchema>;
 
-/** `GET /collections/reminders/sms/sends`, newest first. */
-export const smsReminderSendsSchema = z.object({
+/** `GET /collections/reminders/:channel/sends`, newest first. */
+export const reminderSendsSchema = z.object({
   total: z.number().int(),
-  items: z.array(smsReminderSendSchema),
+  items: z.array(reminderSendSchema),
 });
-export type TSmsReminderSends = z.infer<typeof smsReminderSendsSchema>;
+export type TReminderSends = z.infer<typeof reminderSendsSchema>;
 
-/** `GET /collections/reminders/sms/stages/:slug/upcoming`. */
-export const upcomingSmsRemindersSchema = z.object({
+/** `GET /collections/reminders/:channel/stages/:slug/upcoming`. */
+export const upcomingRemindersSchema = z.object({
   /** Today in Caracas, `YYYY-MM-DD`. */
   date: z.string(),
   total: z.number().int(),
-  /** Left out of the list: already got it today, or have no phone. */
+  /** Left out of the list: already got it today, or have no phone or email. */
   alreadySent: z.number().int(),
   missingContact: z.number().int(),
-  items: z.array(upcomingSmsReminderSchema),
+  items: z.array(upcomingReminderSchema),
 });
-export type TUpcomingSmsReminders = z.infer<typeof upcomingSmsRemindersSchema>;
+export type TUpcomingReminders = z.infer<typeof upcomingRemindersSchema>;
 
 export const smsReminderTotalsResponseSchema = buildSafeResponseSchema(
   smsReminderTotalsSchema
@@ -70,16 +76,15 @@ export type TSmsReminderTotalsResponse = z.infer<
   typeof smsReminderTotalsResponseSchema
 >;
 
-export const smsReminderSendsResponseSchema = buildSafeResponseSchema(
-  smsReminderSendsSchema
-);
-export type TSmsReminderSendsResponse = z.infer<
-  typeof smsReminderSendsResponseSchema
+export const reminderSendsResponseSchema =
+  buildSafeResponseSchema(reminderSendsSchema);
+export type TReminderSendsResponse = z.infer<
+  typeof reminderSendsResponseSchema
 >;
 
-export const upcomingSmsRemindersResponseSchema = buildSafeResponseSchema(
-  upcomingSmsRemindersSchema
+export const upcomingRemindersResponseSchema = buildSafeResponseSchema(
+  upcomingRemindersSchema
 );
-export type TUpcomingSmsRemindersResponse = z.infer<
-  typeof upcomingSmsRemindersResponseSchema
+export type TUpcomingRemindersResponse = z.infer<
+  typeof upcomingRemindersResponseSchema
 >;
