@@ -104,6 +104,28 @@ describe('Home', () => {
     expect(within(marketing).getByText('26')).toBeInTheDocument();
   });
 
+  it('opens the page of a channel from its figures, only with its permission', async () => {
+    renderHomeWith([
+      'collections:access',
+      'collections:sms_reminders',
+      'collections:push_reminders',
+    ]);
+
+    const collections = await findCard('Cobranza');
+    expect(await within(collections).findByText('120')).toBeInTheDocument();
+    const hrefs = within(collections)
+      .getAllByRole('link', { name: /ver recordatorios/i })
+      .map((link) => link.getAttribute('href'));
+    // Sent and failed of each channel; none of email.
+    expect(hrefs).toEqual([
+      '/collections/reminders/sms',
+      '/collections/reminders/sms',
+      '/collections/reminders/push',
+      '/collections/reminders/push',
+    ]);
+    expect(figure(collections, 'Emails enviados')).toBe('85');
+  });
+
   it('warns in the Collections card and keeps the rest when Saba fails', async () => {
     server.use(failing(remindersTodayUrl));
     renderHomeWith(['collections:access', 'marketing:access']);

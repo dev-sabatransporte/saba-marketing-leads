@@ -12,7 +12,12 @@ const CHANNELS: { channel: keyof RemindersToday; name: string }[] = [
   { channel: 'push', name: 'Push' },
 ];
 
-export function RemindersTodayIndicators(): React.JSX.Element {
+/** `links`: the way into each channel, already behind its permission. */
+export function RemindersTodayIndicators({
+  links,
+}: {
+  links: Record<keyof RemindersToday, React.ReactNode>;
+}): React.JSX.Element {
   const { data, error } = useRemindersToday();
   const titleId = React.useId();
 
@@ -32,10 +37,12 @@ export function RemindersTodayIndicators(): React.JSX.Element {
               <Indicator
                 label={`${name} enviados`}
                 value={data?.[channel].sent ?? null}
+                link={links[channel]}
               />
               <Indicator
                 label={`${name} fallidos`}
                 value={data?.[channel].failed ?? null}
+                link={links[channel]}
               />
             </React.Fragment>
           ))}
