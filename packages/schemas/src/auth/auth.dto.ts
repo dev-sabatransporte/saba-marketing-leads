@@ -17,6 +17,8 @@ export type TStaffRole = z.infer<typeof staffRoleSchema>;
  *   only on top of Cobranza access; configures the SMS payment reminders.
  * - `collections:email_reminders`: key `marketing_leads.collections.email_reminders`,
  *   the same for the email ones.
+ * - `collections:push_reminders`: key `marketing_leads.collections.push_reminders`,
+ *   the same for the push ones.
  * - `marketing:access`: key `marketing_leads.panel.access` (Mercadeo: chats,
  *   leads and the assistant).
  * - `assistant:manage`: key `marketing_leads.assistant.manage`, only on top of
@@ -26,6 +28,7 @@ export const PERMISSIONS = [
   'collections:access',
   'collections:sms_reminders',
   'collections:email_reminders',
+  'collections:push_reminders',
   'marketing:access',
   'assistant:manage',
 ] as const;
