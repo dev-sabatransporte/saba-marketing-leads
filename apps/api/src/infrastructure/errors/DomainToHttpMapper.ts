@@ -19,6 +19,15 @@ export const domainErrorHttpStatus: Record<DomainErrorCode, HttpStatus> = {
   // 424 and not 5xx (published as INTERNAL_ERROR) nor 401 (the BFF would log
   // the agent out): the session may be fine, it is Saba that did not answer.
   AUTH_UNAVAILABLE: HttpStatus.FAILED_DEPENDENCY,
+  // Same reasons as SABA_CUSTOMERS_*: 424 names Saba as the problem and never logs out.
+  COLLECTION_REMINDERS_UNAVAILABLE: HttpStatus.FAILED_DEPENDENCY,
+  COLLECTION_REMINDERS_SESSION_NOT_RECOGNIZED: HttpStatus.FAILED_DEPENDENCY,
+  COLLECTION_REMINDERS_TEST_NOT_SENT: HttpStatus.FAILED_DEPENDENCY,
+  COLLECTION_REMINDERS_TEST_UNCONFIRMED: HttpStatus.FAILED_DEPENDENCY,
+  COLLECTION_REMINDERS_FORBIDDEN: HttpStatus.FORBIDDEN,
+  COLLECTION_REMINDERS_CHANNEL_DISABLED: HttpStatus.CONFLICT,
+  COLLECTION_REMINDERS_STAGE_NOT_FOUND: HttpStatus.NOT_FOUND,
+  COLLECTION_REMINDERS_CHANGE_REJECTED: HttpStatus.BAD_REQUEST,
   LEADS_DUPLICATE_EMAIL: HttpStatus.CONFLICT,
   // 424 and not 5xx: the panel has to be able to say the problem is Saba.
   SABA_CUSTOMERS_UNAVAILABLE: HttpStatus.FAILED_DEPENDENCY,

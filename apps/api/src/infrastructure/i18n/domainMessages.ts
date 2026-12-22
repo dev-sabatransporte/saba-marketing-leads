@@ -1,5 +1,6 @@
 import { assistantMessages } from '../../modules/assistant/infrastructure/i18n/messages';
 import { authMessages } from '../../modules/auth/infrastructure/i18n/messages';
+import { collectionRemindersMessages } from '../../modules/collectionReminders/infrastructure/i18n/messages';
 import { leadsMessages } from '../../modules/leads/infrastructure/i18n/messages';
 import { sabaCustomersMessages } from '../../modules/sabaCustomers/infrastructure/i18n/messages';
 import { whatsappMessages } from '../../modules/whatsapp/infrastructure/i18n/messages';
@@ -13,6 +14,7 @@ import { whatsappMessages } from '../../modules/whatsapp/infrastructure/i18n/mes
 export type DomainErrorCode =
   | keyof typeof assistantMessages
   | keyof typeof authMessages
+  | keyof typeof collectionRemindersMessages
   | keyof typeof leadsMessages
   | keyof typeof sabaCustomersMessages
   | keyof typeof whatsappMessages;
@@ -20,6 +22,7 @@ export type DomainErrorCode =
 export const domainMessages: Record<DomainErrorCode, string> = {
   ...assistantMessages,
   ...authMessages,
+  ...collectionRemindersMessages,
   ...leadsMessages,
   ...sabaCustomersMessages,
   ...whatsappMessages,
