@@ -21,6 +21,7 @@ import {
   type TReminderChannelName,
   type TReminderRule,
   type TReminderSends,
+  type TReminderSendsFilters,
   type TReminderTest,
   type TReminderTotals,
   type TReminderTotalsChannel,
@@ -124,10 +125,25 @@ export class CollectionsService {
   async getReminderSends(
     channel: TReminderChannelName,
     page: number,
+    filters: TReminderSendsFilters = {},
     options?: HttpRequestOptions
   ): Promise<Safe<TReminderSends>> {
     return await this.httpClient.get(
       `${this.channelPath(channel)}/sends`,
+      { page, ...filters },
+      options,
+      reminderSendsResponseSchema
+    );
+  }
+
+  /** One customer's sends, in the three channels. */
+  async getCustomerReminderSends(
+    applicationId: string,
+    page: number,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TReminderSends>> {
+    return await this.httpClient.get(
+      `/v1/collections/reminders/applications/${encodeURIComponent(applicationId)}/sends`,
       { page },
       options,
       reminderSendsResponseSchema

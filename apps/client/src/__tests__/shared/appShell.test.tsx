@@ -37,9 +37,9 @@ function asUserWith(permissions: TPermission[]): void {
   server.use(sessionUserWith(permissions));
 }
 
-function renderShell(): void {
+function renderShell(defaultOpen = true): void {
   render(
-    <SessionAppShell defaultOpen>
+    <SessionAppShell defaultOpen={defaultOpen}>
       <p>contenido</p>
     </SessionAppShell>
   );
@@ -100,13 +100,70 @@ describe('AppShell', () => {
     pathname = '/collections/reminders/sms';
     renderShell();
 
-    expect(
-      await screen.findByRole('link', { name: 'Recordatorios por SMS' })
-    ).toHaveAttribute('data-active', 'true');
+    expect(await screen.findByRole('link', { name: 'SMS' })).toHaveAttribute(
+      'data-active',
+      'true'
+    );
     expect(screen.getByRole('link', { name: 'Resumen' })).toHaveAttribute(
       'data-active',
       'false'
     );
+  });
+
+  it('unfolds the reminders under one name, and folds them back', async () => {
+    asUserWith([
+      'collections:access',
+      'collections:sms_reminders',
+      'collections:push_reminders',
+    ]);
+    renderShell();
+
+    const submenu = await screen.findByRole('button', {
+      name: 'Notificaciones',
+    });
+    expect(submenu).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: 'SMS' })).not.toBeInTheDocument();
+
+    await userEvent.click(submenu);
+    expect(submenu).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'SMS' })).toHaveAttribute(
+      'href',
+      '/collections/reminders/sms'
+    );
+    expect(screen.getByRole('link', { name: 'Push' })).toHaveAttribute(
+      'href',
+      '/collections/reminders/push'
+    );
+    expect(
+      screen.queryByRole('link', { name: 'Email' })
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(submenu);
+    expect(screen.queryByRole('link', { name: 'SMS' })).not.toBeInTheDocument();
+  });
+
+  it('highlights the submenu while it hides the current page', async () => {
+    asUserWith(['collections:access', 'collections:sms_reminders']);
+    pathname = '/collections/reminders/sms';
+    renderShell();
+
+    const submenu = await screen.findByRole('button', {
+      name: 'Notificaciones',
+    });
+    expect(submenu).toHaveAttribute('data-active', 'false');
+    await userEvent.click(submenu);
+    expect(submenu).toHaveAttribute('data-active', 'true');
+  });
+
+  it('opens the sidebar to unfold a submenu when only icons show', async () => {
+    asUserWith(['collections:access', 'collections:sms_reminders']);
+    renderShell(false);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Notificaciones' })
+    );
+
+    expect(screen.getByRole('link', { name: 'SMS' })).toBeInTheDocument();
   });
 
   it('shows both sections to whoever has both accesses', async () => {

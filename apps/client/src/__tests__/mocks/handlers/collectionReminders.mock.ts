@@ -13,6 +13,9 @@ export const emailRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/email`
 export const pushRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/push`;
 export const smsRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/sms`;
 
+export const CUSTOMER_APPLICATION_ID = '3f2b8c1a-5d4e-4f6a-9b7c-0d1e2f3a4b5c';
+export const customerSendsUrl = `${BACKEND_URL}/v1/collections/reminders/applications/:applicationId/sends`;
+
 export function smsRemindersFixture(): TSmsReminders {
   return {
     enabled: true,
@@ -110,6 +113,9 @@ export function smsSendsFixture(): TReminderSends {
     items: [
       {
         id: 'log-2',
+        channel: 'sms',
+        applicationId: CUSTOMER_APPLICATION_ID,
+        stageLabel: 'Día del pago',
         clientName: 'Ana Pérez',
         installmentNumber: 3,
         recipient: null,
@@ -121,6 +127,9 @@ export function smsSendsFixture(): TReminderSends {
       },
       {
         id: 'log-1',
+        channel: 'sms',
+        applicationId: null,
+        stageLabel: '7 días antes',
         clientName: null,
         installmentNumber: 2,
         recipient: null,
@@ -161,6 +170,9 @@ export function emailSendsFixture(): TReminderSends {
     items: [
       {
         id: 'log-3',
+        channel: 'email',
+        applicationId: CUSTOMER_APPLICATION_ID,
+        stageLabel: 'Día del pago',
         clientName: 'Ana Pérez',
         installmentNumber: 3,
         recipient: 'ana@example.com',
@@ -169,6 +181,29 @@ export function emailSendsFixture(): TReminderSends {
         status: 'sent',
         error: null,
         sentAt: '2026-12-21T18:03:00+00:00',
+      },
+    ],
+  };
+}
+
+/** One customer, in the three channels. */
+export function customerSendsFixture(): TReminderSends {
+  const [sms] = smsSendsFixture().items;
+  const [email] = emailSendsFixture().items;
+  if (!sms || !email) throw new Error('empty fixture');
+  return {
+    total: 3,
+    items: [
+      sms,
+      email,
+      {
+        ...sms,
+        id: 'log-4',
+        channel: 'push',
+        stageLabel: null,
+        message: 'Tu cuota — Hola Ana',
+        status: 'sent',
+        error: null,
       },
     ],
   };
@@ -196,6 +231,9 @@ export function upcomingEmailsFixture(): TUpcomingReminders {
 }
 
 export const collectionRemindersHandlers = [
+  http.get(customerSendsUrl, () =>
+    HttpResponse.json({ success: true, data: customerSendsFixture() })
+  ),
   http.get(`${pushRemindersUrl}/totals`, () =>
     HttpResponse.json({ success: true, data: { sent: 4321, failed: 8 } })
   ),

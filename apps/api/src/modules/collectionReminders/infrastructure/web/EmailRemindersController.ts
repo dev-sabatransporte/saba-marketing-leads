@@ -19,6 +19,7 @@ import {
   emailReminderTemplateResponseSchema,
   previewEmailReminderSchema,
   reminderChannelResponseSchema,
+  reminderPageQuerySchema,
   reminderRuleResponseSchema,
   reminderSendsQuerySchema,
   reminderSendsResponseSchema,
@@ -60,6 +61,7 @@ import {
 } from './ReminderChannelPresenter';
 
 class StageParamsDto extends createZodDto(reminderStageParamsSchema) {}
+class PageQueryDto extends createZodDto(reminderPageQuerySchema) {}
 class SendsQueryDto extends createZodDto(reminderSendsQuerySchema) {}
 class UpdateChannelDto extends createZodDto(updateReminderChannelSchema) {}
 class UpdateRuleDto extends createZodDto(updateReminderRuleSchema) {}
@@ -106,15 +108,21 @@ export class EmailRemindersController {
   @Get('sends')
   @ApiOperation({
     summary: 'Historial de emails, del más nuevo al más viejo',
-    description: 'De 20 en 20.',
+    description:
+      'De 20 en 20. `from` y `to` son días de Caracas (AAAA-MM-DD), los dos incluidos.',
   })
   @ApiQuery({ name: 'page', type: Number, required: false })
+  @ApiQuery({ name: 'from', type: String, required: false })
+  @ApiQuery({ name: 'to', type: String, required: false })
+  @ApiQuery({ name: 'status', enum: ['sent', 'failed'], required: false })
   @ZodApiResponse(HttpStatus.OK, reminderSendsResponseSchema)
   async listSends(
-    @Query() { page }: SendsQueryDto,
+    @Query() { page, ...filters }: SendsQueryDto,
     @SessionToken() token: string
   ): Promise<TReminderSendsResponse> {
-    return toSendsResponse(await this.reminders.listSends(page, token));
+    return toSendsResponse(
+      await this.reminders.listSends(page, filters, token)
+    );
   }
 
   @Get('stages/:slug/upcoming')
@@ -128,7 +136,7 @@ export class EmailRemindersController {
   @ZodApiResponse(HttpStatus.OK, upcomingRemindersResponseSchema)
   async listUpcoming(
     @Param() { slug }: StageParamsDto,
-    @Query() { page }: SendsQueryDto,
+    @Query() { page }: PageQueryDto,
     @SessionToken() token: string
   ): Promise<TUpcomingRemindersResponse> {
     return toUpcomingResponse(

@@ -1,3 +1,5 @@
+import type { ReminderChannel } from './reminders.model';
+
 export interface ReminderTotals {
   sent: number;
   failed: number;
@@ -6,8 +8,13 @@ export interface ReminderTotals {
 /** One reminder that already went out, or tried to. */
 export interface ReminderSend {
   id: string;
+  channel: ReminderChannel;
+  /** Of the customer: opens all their sends. */
+  applicationId: string | null;
   clientName: string | null;
   installmentNumber: number | null;
+  /** `null` if the stage no longer exists. */
+  stageLabel: string | null;
   /** Only in email: Saba keeps the phones to itself. */
   recipient: string | null;
   /** The text of the SMS or the push, or the subject of the email. */
@@ -17,6 +24,21 @@ export interface ReminderSend {
   status: 'sent' | 'failed';
   error: string | null;
   sentAt: string;
+}
+
+/** Days in Caracas, `YYYY-MM-DD`, both included. */
+export interface ReminderSendsFilters {
+  from?: string;
+  to?: string;
+  status?: ReminderSend['status'];
+}
+
+export function hasFilters({
+  from,
+  to,
+  status,
+}: ReminderSendsFilters): boolean {
+  return Boolean(from || to || status);
 }
 
 export interface ReminderSends {

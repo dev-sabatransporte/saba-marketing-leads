@@ -18,7 +18,8 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import React from 'react';
-import { isNavItemActive, navigationFor } from './navigation';
+import { isNavItemActive, isSubmenu, navigationFor } from './navigation';
+import { SidebarSubmenu } from './SidebarSubmenu';
 
 /**
  * The panel's sidebar: logo, navigation and, at the bottom, whatever it gets in
@@ -66,27 +67,31 @@ export function AppSidebar({
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isNavItemActive(
-                        item.href,
-                        pathname,
-                        item.exact
-                      )}
-                      tooltip={item.label}
-                    >
-                      <Link
-                        href={item.href}
-                        onClick={() => isMobile && setOpenMobile(false)}
+                {group.items.map((item) =>
+                  isSubmenu(item) ? (
+                    <SidebarSubmenu key={item.label} submenu={item} />
+                  ) : (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isNavItemActive(
+                          item.href,
+                          pathname,
+                          item.exact
+                        )}
+                        tooltip={item.label}
                       >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                        <Link
+                          href={item.href}
+                          onClick={() => isMobile && setOpenMobile(false)}
+                        >
+                          <item.icon />
+                          <span>{item.label}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                )}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

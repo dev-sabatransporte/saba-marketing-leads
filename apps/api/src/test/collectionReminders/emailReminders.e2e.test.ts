@@ -318,6 +318,8 @@ describe('email payment reminders', () => {
           logs: [
             {
               id: 'log-1',
+              channel: 'email',
+              stage_label: 'Día del pago',
               application_id: 'app-1',
               client_name: 'Ana Pérez',
               installment_number: 3,
@@ -340,8 +342,11 @@ describe('email payment reminders', () => {
       items: [
         {
           id: 'log-1',
+          channel: 'email',
+          applicationId: 'app-1',
           clientName: 'Ana Pérez',
           installmentNumber: 3,
+          stageLabel: 'Día del pago',
           recipient: 'ana@example.com',
           message: 'Vence hoy',
           messageRebuilt: false,
@@ -351,6 +356,20 @@ describe('email payment reminders', () => {
         },
       ],
     });
+  });
+
+  it('filters the sends by day and status in Saba', async () => {
+    const calls = stubSaba({
+      'GET /logs?page=1&page_size=20&from=2026-12-01&to=2026-12-22&status=failed':
+        { body: { ok: true, total: 0, logs: [] } },
+    });
+
+    await send(
+      'get',
+      `${BASE}/sends?from=2026-12-01&to=2026-12-22&status=failed`
+    ).expect(200);
+
+    expect(calls).toHaveLength(1);
   });
 
   it('lists who gets the email of a stage today, with its intro', async () => {

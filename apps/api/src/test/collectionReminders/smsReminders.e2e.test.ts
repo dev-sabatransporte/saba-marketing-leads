@@ -315,7 +315,7 @@ describe('SMS payment reminders', () => {
     expect(response.body.data).toEqual({ sent: 120, failed: 3 });
   });
 
-  it('lists the sends, without the ids of Saba', async () => {
+  it('lists the sends, with the application of each customer', async () => {
     const log = {
       id: 'log-1',
       channel: 'sms',
@@ -344,8 +344,11 @@ describe('SMS payment reminders', () => {
       items: [
         {
           id: 'log-1',
+          channel: 'sms',
+          applicationId: 'app-1',
           clientName: 'Ana Pérez',
           installmentNumber: 3,
+          stageLabel: 'Día del pago',
           recipient: null,
           message: 'Hoy vence tu pago',
           messageRebuilt: false,
@@ -355,6 +358,38 @@ describe('SMS payment reminders', () => {
         },
       ],
     });
+  });
+
+  it.each([
+    [
+      'from=2026-12-01&to=2026-12-22&status=failed',
+      'page=1&page_size=20&from=2026-12-01&to=2026-12-22&status=failed',
+    ],
+    ['status=sent&page=3', 'page=3&page_size=20&status=sent'],
+    [
+      'from=2026-12-22&to=2026-12-22',
+      'page=1&page_size=20&from=2026-12-22&to=2026-12-22',
+    ],
+  ])('filters the sends in Saba: %s', async (query, asked) => {
+    const calls = stubSaba({
+      [`GET /logs?${asked}`]: { body: { ok: true, total: 0, logs: [] } },
+    });
+
+    await send('get', `${BASE}/sends?${query}`).expect(200);
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    'from=22/12/2026',
+    'to=2026-02-30',
+    'from=2026-12-22&to=2026-12-01',
+    'status=pending',
+    'page=0',
+  ])('rejects the filter %s without asking Saba', async (query) => {
+    const calls = stubSaba({});
+    await send('get', `${BASE}/sends?${query}`).expect(400);
+    expect(calls).toEqual([]);
   });
 
   it('lists who gets the send of a stage today, from the first page', async () => {

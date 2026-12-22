@@ -373,6 +373,9 @@ describe('push payment reminders', () => {
           logs: [
             {
               id: 'log-1',
+              channel: 'push',
+              application_id: 'app-1',
+              stage_label: 'Día del pago',
               client_name: 'Ana Pérez',
               installment_number: 3,
               message_body: 'Vence hoy — Paga ya',
@@ -393,6 +396,20 @@ describe('push payment reminders', () => {
       total: 21,
       items: [{ recipient: null, message: 'Vence hoy — Paga ya' }],
     });
+  });
+
+  it('filters the sends by day and status in Saba', async () => {
+    const calls = stubSaba({
+      'GET /logs?page=1&page_size=20&from=2026-12-01&to=2026-12-22&status=failed':
+        { body: { ok: true, total: 0, logs: [] } },
+    });
+
+    await send(
+      'get',
+      `${BASE}/sends?from=2026-12-01&to=2026-12-22&status=failed`
+    ).expect(200);
+
+    expect(calls).toHaveLength(1);
   });
 
   it('lists who gets the push of a stage today, with how many devices', async () => {

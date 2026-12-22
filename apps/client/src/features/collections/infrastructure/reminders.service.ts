@@ -1,6 +1,7 @@
 import type { TUpdateReminderRule } from '@repo/schemas';
 import type {
   ReminderSends,
+  ReminderSendsFilters,
   ReminderTotals,
   UpcomingReminders,
 } from '../domain/reminderSends.model';
@@ -55,10 +56,23 @@ export class RemindersServiceClass {
 
   async getSends(
     channel: ReminderChannel,
+    page: number,
+    filters: ReminderSendsFilters
+  ): Promise<ReminderSends> {
+    return toSendsDomain(
+      unwrap(await this.remindersApi.getReminderSends(channel, page, filters))
+    );
+  }
+
+  /** One customer's sends, in the three channels. */
+  async getCustomerSends(
+    applicationId: string,
     page: number
   ): Promise<ReminderSends> {
     return toSendsDomain(
-      unwrap(await this.remindersApi.getReminderSends(channel, page))
+      unwrap(
+        await this.remindersApi.getCustomerReminderSends(applicationId, page)
+      )
     );
   }
 

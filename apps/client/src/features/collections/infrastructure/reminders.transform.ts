@@ -25,8 +25,11 @@ export function toSendsDomain(dto: TReminderSends): ReminderSends {
     total: dto.total,
     items: dto.items.map((send) => ({
       id: send.id,
+      channel: send.channel,
+      applicationId: send.applicationId,
       clientName: send.clientName,
       installmentNumber: send.installmentNumber,
+      stageLabel: send.stageLabel,
       recipient: send.recipient,
       message: send.message,
       messageRebuilt: send.messageRebuilt,

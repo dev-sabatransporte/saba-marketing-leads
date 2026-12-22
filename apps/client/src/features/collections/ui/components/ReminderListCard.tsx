@@ -30,6 +30,7 @@ export function ReminderListCard({
   onPageChange,
   error,
   empty,
+  filters,
   children,
 }: {
   title: string;
@@ -43,6 +44,8 @@ export function ReminderListCard({
   onPageChange: (page: number) => void;
   error: Error | null;
   empty: { title: string; description: string };
+  /** Above the table, also when it is empty. */
+  filters?: React.ReactNode;
   /** The rows of the page. */
   children: React.ReactNode;
 }): React.JSX.Element {
@@ -67,6 +70,7 @@ export function ReminderListCard({
         )}
       </CardHeader>
       <CardContent className="p-4">
+        {filters}
         {error && <AlertBanner message={error.message} />}
         {total === undefined && !error && (
           <p className="text-muted-foreground text-sm">Cargando…</p>

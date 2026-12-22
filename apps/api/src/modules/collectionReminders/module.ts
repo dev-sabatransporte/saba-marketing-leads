@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { loadSabaApiConfig } from '../../infrastructure/saba/sabaApi';
+import { HttpSabaCustomerSends } from './infrastructure/external/HttpSabaCustomerSends';
 import { HttpSabaEmailReminders } from './infrastructure/external/HttpSabaEmailReminders';
 import { HttpSabaPushReminders } from './infrastructure/external/HttpSabaPushReminders';
 import { HttpSabaSmsReminders } from './infrastructure/external/HttpSabaSmsReminders';
+import { CustomerSendsController } from './infrastructure/web/CustomerSendsController';
 import { EmailRemindersController } from './infrastructure/web/EmailRemindersController';
 import { PushRemindersController } from './infrastructure/web/PushRemindersController';
 import { SmsRemindersController } from './infrastructure/web/SmsRemindersController';
@@ -14,6 +16,7 @@ import { COLLECTION_REMINDERS_TOKENS } from './tokens';
     SmsRemindersController,
     EmailRemindersController,
     PushRemindersController,
+    CustomerSendsController,
   ],
   providers: [
     {
@@ -31,6 +34,10 @@ import { COLLECTION_REMINDERS_TOKENS } from './tokens';
     {
       provide: COLLECTION_REMINDERS_TOKENS.PushReminders,
       useClass: HttpSabaPushReminders,
+    },
+    {
+      provide: COLLECTION_REMINDERS_TOKENS.CustomerSends,
+      useClass: HttpSabaCustomerSends,
     },
   ],
 })

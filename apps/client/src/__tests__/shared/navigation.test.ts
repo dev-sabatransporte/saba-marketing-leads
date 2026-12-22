@@ -1,5 +1,9 @@
 import type { TPermission } from '@repo/schemas';
-import { isNavItemActive, navigationFor } from '@/shared/ui/layouts/navigation';
+import {
+  isNavItemActive,
+  isSubmenu,
+  navigationFor,
+} from '@/shared/ui/layouts/navigation';
 
 describe('isNavItemActive', () => {
   it.each([
@@ -13,14 +17,16 @@ describe('isNavItemActive', () => {
   });
 });
 
-/** `{ group: [item hrefs] }`, so each case reads as the menu it builds. */
+/** `{ group: [hrefs] }`, with those of a submenu in their place, so each case reads as the menu it builds. */
 function menuFor(
   permissions: readonly TPermission[]
 ): Record<string, string[]> {
   return Object.fromEntries(
     navigationFor(permissions).map((group) => [
       group.label,
-      group.items.map((item) => item.href),
+      group.items.flatMap((item) =>
+        isSubmenu(item) ? item.links.map((link) => link.href) : [item.href]
+      ),
     ])
   );
 }
@@ -97,6 +103,18 @@ describe('navigationFor', () => {
         Mercadeo: ['/marketing/chats', '/marketing/leads'],
       }
     );
+  });
+
+  it('keeps the submenu only with the links it can open', () => {
+    const labels = (permissions: TPermission[]) =>
+      navigationFor(permissions)
+        .flatMap((group) => group.items)
+        .map((item) => item.label);
+
+    expect(
+      labels(['collections:access', 'collections:push_reminders'])
+    ).toEqual(['Inicio', 'Resumen', 'Notificaciones']);
+    expect(labels(['collections:access'])).toEqual(['Inicio', 'Resumen']);
   });
 
   it('shows both sections with both accesses', () => {

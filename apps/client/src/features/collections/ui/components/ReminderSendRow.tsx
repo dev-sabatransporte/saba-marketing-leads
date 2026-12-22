@@ -6,14 +6,18 @@ import {
   type ReminderSend,
 } from '../../domain/reminderSends.model';
 
+/** What went out, when and how it ended, after the first cells of each table. */
 export function ReminderSendRow({
   send,
+  children,
 }: {
   send: ReminderSend;
+  /** The first cells. */
+  children: React.ReactNode;
 }): React.JSX.Element {
   return (
     <TableRow>
-      <TableCell className="font-medium">{send.clientName ?? '—'}</TableCell>
+      {children}
       <TableCell className="max-w-md">
         <div className="break-words">
           {send.recipient ?? send.message ?? '—'}

@@ -2,6 +2,9 @@ import type { TPermission } from '@repo/schemas';
 import { HttpResponse, http } from 'msw';
 import React from 'react';
 import {
+  CUSTOMER_APPLICATION_ID,
+  customerSendsFixture,
+  customerSendsUrl,
   smsRemindersFixture,
   smsRemindersUrl,
   smsSendsFixture,
@@ -459,6 +462,135 @@ describe('SMS reminders page', () => {
       await screen.findByText('Mostrando 21–40 de 41 SMS')
     ).toBeInTheDocument();
     await waitFor(() => expect(pages).toEqual(['1', '2']));
+  });
+
+  it('filters the history by day and status, from the first page', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(`${smsRemindersUrl}/sends`, ({ request }) => {
+        const { search, searchParams } = new URL(request.url);
+        asked.push(search);
+        return HttpResponse.json({
+          success: true,
+          data: searchParams.has('status')
+            ? { total: 0, items: [] }
+            : { ...smsSendsFixture(), total: 41 },
+        });
+      })
+    );
+    renderAs(MANAGER);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Página siguiente' })
+    );
+    await screen.findByText('Mostrando 21–40 de 41 SMS');
+    fireEvent.change(screen.getByLabelText('Desde'), {
+      target: { value: '2026-12-01' },
+    });
+    fireEvent.change(screen.getByLabelText('Hasta'), {
+      target: { value: '2026-12-22' },
+    });
+    await userEvent.selectOptions(screen.getByLabelText('Estado'), 'Fallido');
+    await userEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+
+    expect(
+      await screen.findByText('Ningún envío con esos filtros')
+    ).toBeInTheDocument();
+    expect(asked).toEqual([
+      '?page=1',
+      '?page=2',
+      '?page=1&from=2026-12-01&to=2026-12-22&status=failed',
+    ]);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Limpiar filtros' })
+    );
+    expect(await screen.findByText('Ana Pérez')).toBeInTheDocument();
+    expect(screen.getByLabelText('Desde')).toHaveValue('');
+    expect(screen.getByLabelText('Estado')).toHaveValue('');
+  });
+
+  it('does not ask for days in the wrong order', async () => {
+    let asked = 0;
+    server.use(
+      http.get(`${smsRemindersUrl}/sends`, () => {
+        asked += 1;
+        return HttpResponse.json({ success: true, data: smsSendsFixture() });
+      })
+    );
+    renderAs(MANAGER);
+
+    await screen.findByText('Ana Pérez');
+    fireEvent.change(screen.getByLabelText('Desde'), {
+      target: { value: '2026-12-22' },
+    });
+    fireEvent.change(screen.getByLabelText('Hasta'), {
+      target: { value: '2026-12-01' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+
+    expect(
+      await screen.findByText(
+        'La fecha final no puede ser anterior a la inicial.'
+      )
+    ).toBeInTheDocument();
+    expect(asked).toBe(1);
+  });
+
+  it('opens the sends of a customer in the three channels, page by page', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(customerSendsUrl, ({ request, params }) => {
+        const page = new URL(request.url).searchParams.get('page');
+        asked.push(`${params.applicationId} ${page}`);
+        return HttpResponse.json({
+          success: true,
+          data: { ...customerSendsFixture(), total: 23 },
+        });
+      })
+    );
+    renderAs(MANAGER);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Ana Pérez' })
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Ana Pérez' });
+    const push = (await within(dialog).findByText('Push')).closest('tr');
+    expect(push).toHaveTextContent(/^Push—Tu cuota — Hola Ana.*Enviado$/);
+    expect(within(dialog).getByText('SMS').closest('tr')).toHaveTextContent(
+      /^SMSDía del pagoHoy vence.*Fallido$/
+    );
+    expect(within(dialog).getByText('Email').closest('tr')).toHaveTextContent(
+      /ana@example\.com/
+    );
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Página siguiente' })
+    );
+    expect(
+      await within(dialog).findByText('Mostrando 21–23 de 23 envíos')
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(asked).toEqual([
+        `${CUSTOMER_APPLICATION_ID} 1`,
+        `${CUSTOMER_APPLICATION_ID} 2`,
+      ])
+    );
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cerrar' })
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not open a send without a customer', async () => {
+    renderAs(MANAGER);
+
+    expect(await screen.findByText('Cliente sin nombre')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Cliente sin nombre' })
+    ).not.toBeInTheDocument();
   });
 
   it('shows who gets the chosen stage today, and asks again after a change', async () => {

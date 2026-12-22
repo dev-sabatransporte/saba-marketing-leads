@@ -2,7 +2,7 @@
 
 Los permisos los **otorga Saba** y los **hace cumplir esta API**. Saba los deriva de su catálogo de permisos ("Accesos"), asignados por rol o como excepción por persona (un `deny` por persona gana al rol), y solo a usuarios con rol de staff. Hoy hay seis:
 
-- `collections:access`, de la clave `marketing_leads.collections.access`: acceso al apartado de **Cobranza**.
+- `collections:access`, de la clave `marketing_leads.collections.access`: acceso al apartado de **Cobranza**. Solo, sin el permiso de ningún canal, abre los envíos de un cliente en los tres canales (`/collections/reminders/applications/:applicationId/sends`), igual que en Saba.
 - `collections:sms_reminders`, de la clave `marketing_leads.collections.sms_reminders`: solo cuenta junto con `collections:access` y solo controla los recordatorios de pago por SMS (`/collections/reminders/sms`).
 - `collections:email_reminders`, de la clave `marketing_leads.collections.email_reminders`: igual, para los recordatorios por email (`/collections/reminders/email`).
 - `collections:push_reminders`, de la clave `marketing_leads.collections.push_reminders`: igual, para los recordatorios por push (`/collections/reminders/push`).
