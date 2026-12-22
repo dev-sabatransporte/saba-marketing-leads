@@ -5,10 +5,13 @@ export interface SmsReminderTotals {
 }
 
 /** One reminder that already went out, or tried to. */
-export interface SmsReminderSend {
+export interface ReminderSend {
   id: string;
   clientName: string | null;
   installmentNumber: number | null;
+  /** Only in email: Saba keeps the phones to itself. */
+  recipient: string | null;
+  /** The text of the SMS or the subject of the email. */
   message: string | null;
   /** An old send without its text: Saba rebuilt it from today's template. */
   messageRebuilt: boolean;
@@ -17,14 +20,14 @@ export interface SmsReminderSend {
   sentAt: string;
 }
 
-export interface SmsReminderSends {
+export interface ReminderSends {
   total: number;
   /** Newest first. */
-  items: SmsReminderSend[];
+  items: ReminderSend[];
 }
 
 /** One customer who gets today's reminder of a stage. */
-export interface UpcomingSmsReminder {
+export interface UpcomingReminder {
   /** The installment's id. */
   id: string;
   clientName: string | null;
@@ -32,14 +35,17 @@ export interface UpcomingSmsReminder {
   installmentNumber: number | null;
   /** `YYYY-MM-DD`. */
   dueDate: string | null;
+  /** The text of the SMS or the subject of the email. */
   message: string | null;
+  /** Only in email. */
+  intro: string | null;
 }
 
-export interface UpcomingSmsReminders {
+export interface UpcomingReminders {
   /** Today in Caracas, `YYYY-MM-DD`. */
   date: string;
   total: number;
   alreadySent: number;
   missingContact: number;
-  items: UpcomingSmsReminder[];
+  items: UpcomingReminder[];
 }

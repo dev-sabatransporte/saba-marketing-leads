@@ -346,6 +346,7 @@ describe('SMS payment reminders', () => {
           id: 'log-1',
           clientName: 'Ana Pérez',
           installmentNumber: 3,
+          recipient: null,
           message: 'Hoy vence tu pago',
           messageRebuilt: false,
           status: 'failed',
@@ -406,6 +407,7 @@ describe('SMS payment reminders', () => {
           installmentNumber: 3,
           dueDate: '2026-12-22',
           message: 'Hoy vence tu pago',
+          intro: null,
         },
       ],
     });
