@@ -33,7 +33,7 @@ export function RemindersPanel<TStage extends ReminderRule>({
     controls: React.ReactNode;
   }) => React.ReactNode;
 }): React.JSX.Element {
-  const channelName = CHANNEL_TEXTS[channel].name;
+  const { name: channelName, offNote } = CHANNEL_TEXTS[channel];
   const time = useUpdateReminderRule(channel);
   const toggle = useUpdateReminderRule(channel);
   const [chosenSlug, setChosenSlug] = React.useState<string>();
@@ -66,7 +66,7 @@ export function RemindersPanel<TStage extends ReminderRule>({
       {error && <AlertBanner message={error.message} />}
       {reminders && !reminders.enabled && (
         <AlertBanner
-          message={`El servicio ${channelName} está apagado: no sale ningún recordatorio ni prueba hasta que lo enciendas.`}
+          message={`El servicio ${channelName} está apagado: no sale ningún recordatorio ni prueba hasta que lo enciendas.${offNote ? ` ${offNote}` : ''}`}
           variant="warning"
         />
       )}
