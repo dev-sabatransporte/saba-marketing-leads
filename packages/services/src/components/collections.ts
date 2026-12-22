@@ -6,12 +6,8 @@ import {
   reminderRuleResponseSchema,
   reminderSendsResponseSchema,
   reminderTestResponseSchema,
-  smsReminderChannelResponseSchema,
-  smsReminderRuleResponseSchema,
-  smsReminderSendsResponseSchema,
   smsRemindersResponseSchema,
   smsReminderTemplateResponseSchema,
-  smsReminderTestResponseSchema,
   smsReminderTotalsResponseSchema,
   type TEmailReminderPreview,
   type TEmailReminders,
@@ -24,21 +20,13 @@ import {
   type TReminderTest,
   type TSaveEmailReminderTemplate,
   type TSaveSmsReminderTemplate,
-  type TSmsReminderChannel,
-  type TSmsReminderRule,
-  type TSmsReminderSends,
   type TSmsReminders,
   type TSmsReminderTemplate,
-  type TSmsReminderTest,
   type TSmsReminderTotals,
   type TUpcomingReminders,
-  type TUpcomingSmsReminders,
   type TUpdateReminderChannel,
   type TUpdateReminderRule,
-  type TUpdateSmsReminderChannel,
-  type TUpdateSmsReminderRule,
   upcomingRemindersResponseSchema,
-  upcomingSmsRemindersResponseSchema,
 } from '@repo/schemas';
 import type { Safe } from '@repo/utils';
 import type { HttpClient, HttpRequestOptions } from '../http';
@@ -190,71 +178,6 @@ export class CollectionsService {
       undefined,
       options,
       emailReminderPreviewResponseSchema
-    );
-  }
-
-  async updateSmsChannel(
-    data: TUpdateSmsReminderChannel,
-    options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderChannel>> {
-    return await this.httpClient.patch(
-      this.channelPath('sms'),
-      data,
-      undefined,
-      options,
-      smsReminderChannelResponseSchema
-    );
-  }
-
-  async updateSmsRule(
-    slug: string,
-    data: TUpdateSmsReminderRule,
-    options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderRule>> {
-    return await this.httpClient.patch(
-      this.stagePath('sms', slug),
-      data,
-      undefined,
-      options,
-      smsReminderRuleResponseSchema
-    );
-  }
-
-  async sendSmsTest(
-    slug: string,
-    options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderTest>> {
-    return await this.httpClient.post(
-      `${this.stagePath('sms', slug)}/test`,
-      undefined,
-      undefined,
-      options,
-      smsReminderTestResponseSchema
-    );
-  }
-
-  async getSmsSends(
-    page: number,
-    options?: HttpRequestOptions
-  ): Promise<Safe<TSmsReminderSends>> {
-    return await this.httpClient.get(
-      `${this.channelPath('sms')}/sends`,
-      { page },
-      options,
-      smsReminderSendsResponseSchema
-    );
-  }
-
-  async getUpcomingSms(
-    slug: string,
-    page: number,
-    options?: HttpRequestOptions
-  ): Promise<Safe<TUpcomingSmsReminders>> {
-    return await this.httpClient.get(
-      `${this.stagePath('sms', slug)}/upcoming`,
-      { page },
-      options,
-      upcomingSmsRemindersResponseSchema
     );
   }
 
