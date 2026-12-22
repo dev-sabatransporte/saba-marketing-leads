@@ -1,0 +1,78 @@
+export interface SmsReminderTotals {
+  sent: number;
+  failed: number;
+}
+
+/** One reminder that already went out, or tried to. */
+export interface ReminderSend {
+  id: string;
+  clientName: string | null;
+  installmentNumber: number | null;
+  /** Only in email: Saba keeps the phones to itself. */
+  recipient: string | null;
+  /** The text of the SMS or the subject of the email. */
+  message: string | null;
+  /** An old send without its text: Saba rebuilt it from today's template. */
+  messageRebuilt: boolean;
+  status: 'sent' | 'failed';
+  error: string | null;
+  sentAt: string;
+}
+
+export interface ReminderSends {
+  total: number;
+  items: ReminderSend[];
+}
+
+/** One customer who gets today's reminder of a stage. */
+export interface UpcomingReminder {
+  id: string;
+  clientName: string | null;
+  recipient: string | null;
+  installmentNumber: number | null;
+  /** `YYYY-MM-DD`. */
+  dueDate: string | null;
+  message: string | null;
+  /** Only in email. */
+  intro: string | null;
+}
+
+export interface UpcomingReminders {
+  /** Today in Caracas, `YYYY-MM-DD`. */
+  date: string;
+  total: number;
+  alreadySent: number;
+  missingContact: number;
+  items: UpcomingReminder[];
+}
+
+const sentAtFormat = new Intl.DateTimeFormat('es-VE', {
+  timeZone: 'America/Caracas',
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+export function formatSentAt(iso: string): string {
+  return sentAtFormat.format(new Date(iso));
+}
+
+/** `2026-12-22` → `22/12/2026`. Not through `Date`: it would move the day. */
+export function formatDay(ymd: string): string {
+  return ymd.slice(0, 10).split('-').reverse().join('/');
+}
+
+/** Today's list in one line: when it goes out and who was left out. */
+export function describeUpcoming(
+  { date, alreadySent, missingContact }: UpcomingReminders,
+  sendTime: string,
+  /** What they lack, e.g. "teléfono". */
+  contactName: string
+): string {
+  return [
+    `Hoy ${formatDay(date)}, a las ${sendTime} (Caracas)`,
+    alreadySent > 0 && `${alreadySent} ya enviados hoy`,
+    missingContact > 0 && `${missingContact} sin ${contactName}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
