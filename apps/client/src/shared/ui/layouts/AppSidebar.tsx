@@ -70,7 +70,11 @@ export function AppSidebar({
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
                       asChild
-                      isActive={isNavItemActive(item.href, pathname)}
+                      isActive={isNavItemActive(
+                        item.href,
+                        pathname,
+                        item.exact
+                      )}
                       tooltip={item.label}
                     >
                       <Link

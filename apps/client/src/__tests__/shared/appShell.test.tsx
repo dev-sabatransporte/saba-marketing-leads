@@ -95,6 +95,20 @@ describe('AppShell', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('highlights only the SMS reminders on their screen, not the summary', async () => {
+    asUserWith(['collections:access', 'collections:sms_reminders']);
+    pathname = '/collections/reminders/sms';
+    renderShell();
+
+    expect(
+      await screen.findByRole('link', { name: 'Recordatorios por SMS' })
+    ).toHaveAttribute('data-active', 'true');
+    expect(screen.getByRole('link', { name: 'Resumen' })).toHaveAttribute(
+      'data-active',
+      'false'
+    );
+  });
+
   it('shows both sections to whoever has both accesses', async () => {
     asUserWith(['collections:access', 'marketing:access']);
     renderShell();
