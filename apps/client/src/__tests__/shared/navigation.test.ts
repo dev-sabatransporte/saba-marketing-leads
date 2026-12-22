@@ -63,6 +63,24 @@ describe('navigationFor', () => {
     });
   });
 
+  it('adds the email reminders to Collections with collections:email_reminders', () => {
+    expect(
+      menuFor(['collections:access', 'collections:email_reminders'])
+    ).toEqual({
+      General: ['/'],
+      Cobranza: ['/collections', '/collections/reminders/email'],
+    });
+  });
+
+  it('does not show the email reminders without Collections access', () => {
+    expect(
+      menuFor(['marketing:access', 'collections:email_reminders'])
+    ).toEqual({
+      General: ['/'],
+      Mercadeo: ['/marketing/chats', '/marketing/leads'],
+    });
+  });
+
   it('shows both sections with both accesses', () => {
     expect(menuFor(['collections:access', 'marketing:access'])).toEqual({
       General: ['/'],

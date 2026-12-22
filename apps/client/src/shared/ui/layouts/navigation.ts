@@ -2,6 +2,7 @@ import type { TPermission } from '@repo/schemas';
 import {
   LayoutDashboard,
   type LucideIcon,
+  Mail,
   MessageSquare,
   MessageSquareText,
   Settings,
@@ -42,6 +43,12 @@ export const NAVIGATION: NavigationGroup[] = [
         href: '/collections/reminders/sms',
         icon: MessageSquareText,
         permission: 'collections:sms_reminders',
+      },
+      {
+        label: 'Recordatorios por email',
+        href: '/collections/reminders/email',
+        icon: Mail,
+        permission: 'collections:email_reminders',
       },
     ],
   },
