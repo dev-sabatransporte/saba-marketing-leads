@@ -44,6 +44,13 @@ export class ReminderTestNotSentException extends DomainException {
   }
 }
 
+/** A push test goes to the agent's own devices, and Saba has none of theirs. */
+export class ReminderTestNoDevicesException extends DomainException {
+  constructor(cause?: unknown) {
+    super('COLLECTION_REMINDERS_NO_DEVICES', cause);
+  }
+}
+
 /** Saba took too long: the test may have gone out anyway. */
 export class ReminderTestUnconfirmedException extends DomainException {
   constructor(cause?: unknown) {

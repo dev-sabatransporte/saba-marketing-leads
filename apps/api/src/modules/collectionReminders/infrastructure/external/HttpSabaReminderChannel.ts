@@ -24,6 +24,7 @@ import {
   RemindersForbiddenException,
   RemindersSessionNotRecognizedException,
   RemindersUnavailableException,
+  ReminderTestNoDevicesException,
   ReminderTestNotSentException,
   ReminderTestUnconfirmedException,
 } from '../../domain/exceptions/collectionRemindersExceptions';
@@ -143,9 +144,17 @@ async function toException(response: Response): Promise<DomainException> {
         ? new ReminderChannelDisabledException(cause)
         : new RemindersForbiddenException(cause);
     case 404:
+      if (code === 'no_push_devices') {
+        return new ReminderTestNoDevicesException(cause);
+      }
       // Without a code it is not about a stage: that Saba lacks the endpoints.
       return code
         ? new ReminderStageNotFoundException(cause)
+        : new RemindersUnavailableException(cause);
+    case 502:
+      // Without the code it is a gateway in front of Saba, not the push provider.
+      return code === 'push_rejected'
+        ? new ReminderTestNotSentException(cause)
         : new RemindersUnavailableException(cause);
     default:
       return new RemindersUnavailableException(cause);

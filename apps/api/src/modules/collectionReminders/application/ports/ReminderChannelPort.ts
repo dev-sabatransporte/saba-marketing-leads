@@ -25,7 +25,10 @@ export interface ReminderChannelPort {
     patch: ReminderRulePatch,
     credential: string
   ): Promise<ReminderRule>;
-  /** Sends the saved template to Saba's test recipient and returns who that is. */
+  /**
+   * Sends the saved template to Saba's test recipient, or to the agent's own
+   * devices in push, and returns where it went.
+   */
   sendTest(slug: string, credential: string): Promise<string>;
   readTotals(credential: string): Promise<ReminderTotals>;
   listSends(page: number, credential: string): Promise<ReminderSends>;
