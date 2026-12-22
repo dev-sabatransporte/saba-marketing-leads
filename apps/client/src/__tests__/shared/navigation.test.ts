@@ -47,6 +47,22 @@ describe('navigationFor', () => {
     });
   });
 
+  it('adds the SMS reminders to Collections with collections:sms_reminders', () => {
+    expect(
+      menuFor(['collections:access', 'collections:sms_reminders'])
+    ).toEqual({
+      General: ['/'],
+      Cobranza: ['/collections', '/collections/reminders/sms'],
+    });
+  });
+
+  it('does not show the SMS reminders without Collections access', () => {
+    expect(menuFor(['marketing:access', 'collections:sms_reminders'])).toEqual({
+      General: ['/'],
+      Mercadeo: ['/marketing/chats', '/marketing/leads'],
+    });
+  });
+
   it('shows both sections with both accesses', () => {
     expect(menuFor(['collections:access', 'marketing:access'])).toEqual({
       General: ['/'],

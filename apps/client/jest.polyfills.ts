@@ -86,3 +86,12 @@ define({
 const { fetch, Headers, FormData, Request, Response } = require('undici');
 
 define({ fetch, Headers, FormData, Request, Response });
+
+/** jsdom has no layout; Radix's Switch measures itself inside a `<form>`. */
+const ignore = (): void => undefined;
+class ResizeObserverStub implements ResizeObserver {
+  observe = ignore;
+  unobserve = ignore;
+  disconnect = ignore;
+}
+globalThis.ResizeObserver ??= ResizeObserverStub;

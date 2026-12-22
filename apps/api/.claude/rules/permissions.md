@@ -1,12 +1,13 @@
 # Permisos
 
-Los permisos los **otorga Saba** y los **hace cumplir esta API**. Saba los deriva de su catálogo de permisos ("Accesos"), asignados por rol o como excepción por persona (un `deny` por persona gana al rol), y solo a usuarios con rol de staff. Hoy hay tres:
+Los permisos los **otorga Saba** y los **hace cumplir esta API**. Saba los deriva de su catálogo de permisos ("Accesos"), asignados por rol o como excepción por persona (un `deny` por persona gana al rol), y solo a usuarios con rol de staff. Hoy hay cuatro:
 
 - `collections:access`, de la clave `marketing_leads.collections.access`: acceso al apartado de **Cobranza**.
+- `collections:sms_reminders`, de la clave `marketing_leads.collections.sms_reminders`: solo cuenta junto con `collections:access` y solo controla los recordatorios de pago por SMS (`/collections/reminders/sms`).
 - `marketing:access`, de la clave `marketing_leads.panel.access`: acceso al apartado de **Mercadeo** (chats, leads y asistente).
 - `assistant:manage`, de la clave `marketing_leads.assistant.manage`: solo cuenta junto con `marketing:access` (sola no deja entrar) y solo controla los ajustes globales del asistente de WhatsApp (interruptor y límites, `/assistant/settings`) y su resumen semanal.
 
-Los dos primeros son **permisos de apartado**: con cualquiera de ellos se inicia sesión (eso lo decide Saba en login, refresh y `GET /api/marketing/session`), pero cada ruta sigue exigiendo el de su apartado. Quien entra solo con Cobranza recibe 403 en chats, leads y asistente. El catálogo vive en `packages/schemas` (`PERMISSIONS`); un permiso que Saba mande y este repo no conozca se ignora.
+`collections:access` y `marketing:access` son **permisos de apartado**: con cualquiera de ellos se inicia sesión (eso lo decide Saba en login, refresh y `GET /api/marketing/session`), pero cada ruta sigue exigiendo el de su apartado. Quien entra solo con Cobranza recibe 403 en chats, leads y asistente. El catálogo vive en `packages/schemas` (`PERMISSIONS`); un permiso que Saba mande y este repo no conozca se ignora.
 
 Nunca se decide un permiso en el frontend: la API le informa sus permisos efectivos (`GET /me`) solo para que pinte la interfaz, y no confía en lo que el cliente diga.
 

@@ -1,6 +1,11 @@
 import React from 'react';
 
-export type PillTone = 'internal' | 'external' | 'active' | 'inactive';
+export type PillTone =
+  | 'internal'
+  | 'external'
+  | 'active'
+  | 'inactive'
+  | 'failed';
 
 /** The prototype's tones, resolved with the design system tokens. */
 const TONES: Record<PillTone, { container: string; dot: string }> = {
@@ -13,6 +18,7 @@ const TONES: Record<PillTone, { container: string; dot: string }> = {
     container: 'bg-success-50 text-success-700',
     dot: 'bg-success-600',
   },
+  failed: { container: 'bg-error-100 text-error-600', dot: 'bg-error-600' },
   inactive: { container: 'bg-gray-200 text-gray-600', dot: 'bg-gray-500' },
 };
 

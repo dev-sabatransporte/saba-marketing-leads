@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   MessageSquare,
+  MessageSquareText,
   Settings,
   Users,
   Wallet,
@@ -12,6 +13,8 @@ export interface NavigationItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  /** Highlighted only on its own page: other items live under its path. */
+  exact?: boolean;
   /** Shown only to whoever has it; the API enforces it anyway. */
   permission?: TPermission;
 }
@@ -32,7 +35,15 @@ export const NAVIGATION: NavigationGroup[] = [
   {
     label: 'Cobranza',
     permission: 'collections:access',
-    items: [{ label: 'Resumen', href: '/collections', icon: Wallet }],
+    items: [
+      { label: 'Resumen', href: '/collections', icon: Wallet, exact: true },
+      {
+        label: 'Recordatorios por SMS',
+        href: '/collections/reminders/sms',
+        icon: MessageSquareText,
+        permission: 'collections:sms_reminders',
+      },
+    ],
   },
   {
     label: 'Mercadeo',
@@ -70,8 +81,12 @@ export function navigationFor(
 }
 
 /** `/marketing/chats/123` still highlights "Chats"; `/` only highlights itself. */
-export function isNavItemActive(href: string, pathname: string): boolean {
-  return href === '/'
-    ? pathname === '/'
+export function isNavItemActive(
+  href: string,
+  pathname: string,
+  exact = href === '/'
+): boolean {
+  return exact
+    ? pathname === href
     : pathname === href || pathname.startsWith(`${href}/`);
 }
