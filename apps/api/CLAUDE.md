@@ -31,7 +31,7 @@ Los estándares del backend viven por tema (se cargan por referencia):
 
 ## Estado actual
 
-- Módulos: `health` (sondas de dependencias), `leads` (referencia de CRUD con Drizzle, test unitario con repositorio fake y e2e contra Postgres real), `auth` (login y sesiones contra Saba, `AuthGuard` + `PermissionsGuard` globales), `whatsapp` y `sabaCustomers`; ver `docs/api_modules.md`.
+- Módulos: `health` (sondas de dependencias), `leads` (referencia de CRUD con Drizzle, test unitario con repositorio fake y e2e contra Postgres real), `auth` (login y sesiones contra Saba, `AuthGuard` + `PermissionsGuard` globales), `whatsapp`, `sabaCustomers` y `collectionReminders` (recordatorios de pago, sin tablas propias); ver `docs/api_modules.md`.
 - Infra cableada: pool de Drizzle + agregador de esquema (`db-schema.ts`), migraciones con reversa obligatoria (`scripts/migrate.ts`, `scripts/rollback.ts`), throttling, filtros de errores de dominio/HTTP, logging estructurado con correlation id, Swagger desde Zod.
 - `Dockerfile` con targets `runner` y `migrator`.
 

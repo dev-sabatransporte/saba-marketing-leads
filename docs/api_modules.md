@@ -11,6 +11,7 @@ Todo módulo nuevo se registra acá antes o en el mismo PR que su implementació
 | `whatsapp` | `whatsapp_contacts`, `whatsapp_conversations`, `whatsapp_messages`, `whatsapp_webhook_events`, `whatsapp_accounts` | `WHATSAPP_TOKENS.AssistantChannel` (`AssistantChannelPort`); evento `InboundMessageStored` |
 | `assistant` | `assistant_settings`, `assistant_runs` | — |
 | `sabaCustomers` | Ninguna. **No lee tablas de Saba:** le pregunta al servidor de Saba por HTTP | `SABA_CUSTOMERS_TOKENS.Reader` (`SabaCustomersReaderPort`) |
+| `collectionReminders` | Ninguna. **No lee tablas de Saba:** lee y edita los recordatorios de pago por HTTP | — |
 
 ## `whatsapp`
 
@@ -35,6 +36,13 @@ Todo módulo nuevo se registra acá antes o en el mismo PR que su implementació
 - Cliente HTTP del servidor Node de Saba (`SABA_API_URL`): `GET /api/marketing/customers/by-phone?phone=` devuelve hasta 5 perfiles con identidad y últimas solicitudes, el más probable primero. La normalización de teléfonos y qué es "información importante" viven en Saba (`services/marketing/customerLookup.js`), no acá.
 - Va con la service key y el token de sesión del agente: Saba vuelve a validar la sesión y `marketing_leads.panel.access`. 401 → `SABA_CUSTOMERS_SESSION_NOT_RECOGNIZED` (424), 403 → `SABA_CUSTOMERS_FORBIDDEN` (403); caída, timeout, service key rechazada o respuesta inesperada → `SABA_CUSTOMERS_UNAVAILABLE` (424).
 - Lo usa `whatsapp` al **abrir un chat** (`GET /whatsapp/conversations/:id/saba-customer`). Ya no hay vínculo automático al recibir mensajes; `whatsapp_contacts.saba_profile_id` queda para un vínculo manual futuro.
+
+## `collectionReminders`
+
+- Configuración de los Recordatorios de pago (spec: issue #75), por ahora solo SMS. Es de Saba: el cron de Saba lee lo que aquí se guarda y es Saba quien envía. Cliente HTTP de `/api/marketing/collections/reminders/sms` (en el repo de Saba, `routes/marketingCobranzaRemindersRouter.js`), con la service key y el token del agente; Saba vuelve a validar los permisos y guarda quién hizo cada cambio.
+- Todo `/collections/reminders/sms` exige `collections:access` **y** `collections:sms_reminders`. `GET` junta interruptor, etapas y plantillas (tres llamadas a Saba); `PATCH` cambia el interruptor; `PATCH /stages/:slug`, encendida u hora (`HH:MM`, hora de Caracas); `PUT /stages/:slug/template`, el mensaje; `POST /stages/:slug/test` envía la plantilla **guardada** al número de prueba de Saba y devuelve a dónde fue (10 por minuto: cada prueba es un SMS pagado).
+- El límite de 160 caracteres se mide con las variables llenas con los datos de ejemplo (`fillSmsReminder` en `packages/schemas`, los mismos datos que usa Saba). Lo revisan el formulario y esta API; la última palabra la tiene Saba.
+- Errores: caída, timeout, service key rechazada, respuesta inesperada o endpoint inexistente → `COLLECTION_REMINDERS_UNAVAILABLE` (424); 401 → `COLLECTION_REMINDERS_SESSION_NOT_RECOGNIZED` (424, para no cerrar la sesión del panel); 403 → `COLLECTION_REMINDERS_FORBIDDEN` (403), o `COLLECTION_REMINDERS_CHANNEL_DISABLED` (409) si es una prueba con el canal apagado; 400 → `COLLECTION_REMINDERS_CHANGE_REJECTED` (400); etapa desconocida → `COLLECTION_REMINDERS_STAGE_NOT_FOUND` (404); prueba que el proveedor no aceptó → `COLLECTION_REMINDERS_TEST_NOT_SENT` (424); prueba sin respuesta a tiempo, que pudo haber salido → `COLLECTION_REMINDERS_TEST_UNCONFIRMED` (424).
 
 ## `assistant`
 
