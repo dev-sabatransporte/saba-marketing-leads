@@ -6,8 +6,9 @@ import React from 'react';
 import { useSessionUser } from '../../application/queries/useSessionUser.query';
 
 /**
- * Wraps a whole section (Cobranza, Mercadeo): whoever lacks its access is sent
- * to Home instead of landing on a screen the API would reject piece by piece.
+ * Wraps a whole section (Cobranza, Mercadeo) or one of its screens: whoever
+ * lacks its access is sent to Home instead of landing on a screen the API would
+ * reject piece by piece.
  * Nothing renders until the session user arrives.
  */
 export function SectionGate({
