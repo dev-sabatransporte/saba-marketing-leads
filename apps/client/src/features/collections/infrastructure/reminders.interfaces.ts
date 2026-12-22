@@ -3,6 +3,7 @@ import type {
   TReminderChannelName,
   TReminderRule,
   TReminderSends,
+  TReminderSendsFilters,
   TReminderTest,
   TReminderTotals,
   TReminderTotalsChannel,
@@ -32,7 +33,8 @@ export interface RemindersApi {
   ): Promise<Safe<TReminderTotals>>;
   getReminderSends(
     channel: TReminderChannelName,
-    page: number
+    page: number,
+    filters: TReminderSendsFilters
   ): Promise<Safe<TReminderSends>>;
   getUpcomingReminders(
     channel: TReminderChannelName,

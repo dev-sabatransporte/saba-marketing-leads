@@ -19,6 +19,21 @@ export interface ReminderSend {
   sentAt: string;
 }
 
+/** Days in Caracas, `YYYY-MM-DD`, both included. */
+export interface ReminderSendsFilters {
+  from?: string;
+  to?: string;
+  status?: ReminderSend['status'];
+}
+
+export function hasFilters({
+  from,
+  to,
+  status,
+}: ReminderSendsFilters): boolean {
+  return Boolean(from || to || status);
+}
+
 export interface ReminderSends {
   total: number;
   items: ReminderSend[];
