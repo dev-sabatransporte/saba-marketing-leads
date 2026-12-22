@@ -9,13 +9,6 @@ export const smsSendsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
 });
 
-/** SMS reminders since the first one. Saba does not log the tests. */
-export const smsReminderTotalsSchema = z.object({
-  sent: z.number().int(),
-  failed: z.number().int(),
-});
-export type TSmsReminderTotals = z.infer<typeof smsReminderTotalsSchema>;
-
 /** One reminder that already went out, or tried to. */
 export const smsReminderSendSchema = z.object({
   id: z.string(),
@@ -62,13 +55,6 @@ export const upcomingSmsRemindersSchema = z.object({
   items: z.array(upcomingSmsReminderSchema),
 });
 export type TUpcomingSmsReminders = z.infer<typeof upcomingSmsRemindersSchema>;
-
-export const smsReminderTotalsResponseSchema = buildSafeResponseSchema(
-  smsReminderTotalsSchema
-);
-export type TSmsReminderTotalsResponse = z.infer<
-  typeof smsReminderTotalsResponseSchema
->;
 
 export const smsReminderSendsResponseSchema = buildSafeResponseSchema(
   smsReminderSendsSchema
