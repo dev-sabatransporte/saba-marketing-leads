@@ -17,7 +17,11 @@ import type {
   ReminderTotals,
   UpcomingReminders,
 } from '../../domain/ReminderSends';
-import { HttpSabaReminderClient, pageQuery } from './HttpSabaReminderClient';
+import {
+  countsSchema,
+  HttpSabaReminderClient,
+  pageQuery,
+} from './HttpSabaReminderClient';
 
 // Saba server contract: mapped here to this repo's domain.
 const channelSchema = z.object({ enabled: z.boolean() });
@@ -35,10 +39,7 @@ const ruleResponse = z.object({ rule: ruleSchema });
 const testResponse = z.object({ to: z.string() });
 
 const summaryResponse = z.object({
-  total: z.record(
-    z.string(),
-    z.object({ sent: z.number(), failed: z.number() })
-  ),
+  total: z.record(z.string(), countsSchema),
 });
 const upcomingResponse = z.object({
   date: z.string(),
