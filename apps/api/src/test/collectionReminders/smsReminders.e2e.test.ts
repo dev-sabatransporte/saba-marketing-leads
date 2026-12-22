@@ -39,6 +39,9 @@ const RULE = {
 
 const ROUTES: [HttpMethod, string, object][] = [
   ['get', BASE, {}],
+  ['get', `${BASE}/totals`, {}],
+  ['get', `${BASE}/sends`, {}],
+  ['get', `${BASE}/stages/due_day/upcoming`, {}],
   ['patch', BASE, { enabled: true }],
   ['patch', `${BASE}/stages/due_day`, { enabled: true }],
   ['put', `${BASE}/stages/due_day/template`, { message: 'Hola' }],
@@ -279,6 +282,8 @@ describe('SMS payment reminders', () => {
   });
 
   it.each<[HttpMethod, string, object]>([
+    ['get', `${BASE}/sends?page=0`, {}],
+    ['get', `${BASE}/stages/due_day/upcoming?page=x`, {}],
     ['patch', BASE, {}],
     ['patch', `${BASE}/stages/due_day`, {}],
     ['patch', `${BASE}/stages/due_day`, { sendTime: '24:00' }],
@@ -288,6 +293,122 @@ describe('SMS payment reminders', () => {
     const calls = stubSaba({});
     await send(method, path, body).expect(400);
     expect(calls).toEqual([]);
+  });
+
+  it('reads the totals of SMS only', async () => {
+    stubSaba({
+      'GET /summary': {
+        body: {
+          ok: true,
+          date: '2026-12-22',
+          today: { sms: { sent: 1, failed: 0 } },
+          total: {
+            sms: { sent: 120, failed: 3 },
+            email: { sent: 9, failed: 9 },
+          },
+        },
+      },
+    });
+
+    const response = await send('get', `${BASE}/totals`).expect(200);
+
+    expect(response.body.data).toEqual({ sent: 120, failed: 3 });
+  });
+
+  it('lists the sends, without the ids of Saba', async () => {
+    const log = {
+      id: 'log-1',
+      channel: 'sms',
+      application_id: 'app-1',
+      client_name: 'Ana Pérez',
+      installment_number: 3,
+      slug: 'due_day',
+      stage_label: 'Día del pago',
+      message_body: 'Hoy vence tu pago',
+      message_body_reconstructed: false,
+      recipient: null,
+      status: 'failed',
+      error: 'número inválido',
+      created_at: '2026-12-21T13:30:00+00:00',
+    };
+    stubSaba({
+      'GET /logs?page=2&page_size=20': {
+        body: { ok: true, total: 21, page: 2, page_size: 20, logs: [log] },
+      },
+    });
+
+    const response = await send('get', `${BASE}/sends?page=2`).expect(200);
+
+    expect(response.body.data).toEqual({
+      total: 21,
+      items: [
+        {
+          id: 'log-1',
+          clientName: 'Ana Pérez',
+          installmentNumber: 3,
+          message: 'Hoy vence tu pago',
+          messageRebuilt: false,
+          status: 'failed',
+          error: 'número inválido',
+          sentAt: '2026-12-21T13:30:00+00:00',
+        },
+      ],
+    });
+  });
+
+  it('lists who gets the send of a stage today, from the first page', async () => {
+    stubSaba({
+      'GET /rules/due_day/upcoming?page=1&page_size=20': {
+        body: {
+          ok: true,
+          date: '2026-12-22',
+          channel_enabled: true,
+          rule_enabled: true,
+          send_hour: 9,
+          send_minute: 0,
+          page: 1,
+          page_size: 20,
+          total: 1,
+          already_sent: 2,
+          missing_contact: 1,
+          upcoming: [
+            {
+              application_id: 'app-1',
+              installment_id: 'ins-1',
+              client_name: 'Ana Pérez',
+              installment_number: 3,
+              due_date: '2026-12-22',
+              recipient: '04120000000',
+              devices: null,
+              message_body: 'Hoy vence tu pago',
+              intro_text: null,
+            },
+          ],
+        },
+      },
+    });
+
+    const response = await send(
+      'get',
+      `${BASE}/stages/due_day/upcoming`
+    ).expect(200);
+
+    expect(response.body.data).toEqual({
+      date: '2026-12-22',
+      total: 1,
+      alreadySent: 2,
+      missingContact: 1,
+      items: [
+        {
+          id: 'ins-1',
+          clientName: 'Ana Pérez',
+          recipient: '04120000000',
+          installmentNumber: 3,
+          dueDate: '2026-12-22',
+          message: 'Hoy vence tu pago',
+        },
+      ],
+    });
   });
 
   it('sends the test and says where it went', async () => {

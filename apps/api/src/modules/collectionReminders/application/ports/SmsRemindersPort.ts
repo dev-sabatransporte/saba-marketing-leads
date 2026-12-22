@@ -1,4 +1,9 @@
 import type {
+  SmsReminderSends,
+  SmsReminderTotals,
+  UpcomingSmsReminders,
+} from '../../domain/SmsReminderSends';
+import type {
   SmsReminderRule,
   SmsReminders,
   SmsReminderTemplate,
@@ -30,4 +35,12 @@ export interface SmsRemindersPort {
   ): Promise<SmsReminderTemplate>;
   /** Sends the saved template to Saba's test number and returns that number. */
   sendTest(slug: string, credential: string): Promise<string>;
+  readTotals(credential: string): Promise<SmsReminderTotals>;
+  listSends(page: number, credential: string): Promise<SmsReminderSends>;
+  /** Who gets today's send of a stage: nobody if it or the channel is off. */
+  listUpcoming(
+    slug: string,
+    page: number,
+    credential: string
+  ): Promise<UpcomingSmsReminders>;
 }

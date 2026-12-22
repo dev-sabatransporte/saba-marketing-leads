@@ -9,22 +9,30 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import {
   saveSmsReminderTemplateSchema,
   smsReminderChannelResponseSchema,
   smsReminderRuleResponseSchema,
+  smsReminderSendsResponseSchema,
   smsReminderStageParamsSchema,
   smsRemindersResponseSchema,
   smsReminderTemplateResponseSchema,
   smsReminderTestResponseSchema,
+  smsReminderTotalsResponseSchema,
+  smsSendsQuerySchema,
   type TSmsReminderChannelResponse,
   type TSmsReminderRuleResponse,
+  type TSmsReminderSendsResponse,
   type TSmsRemindersResponse,
   type TSmsReminderTemplateResponse,
   type TSmsReminderTestResponse,
+  type TSmsReminderTotalsResponse,
+  type TUpcomingSmsRemindersResponse,
+  upcomingSmsRemindersResponseSchema,
   updateSmsReminderChannelSchema,
   updateSmsReminderRuleSchema,
 } from '@repo/schemas';
@@ -40,12 +48,16 @@ import { COLLECTION_REMINDERS_TOKENS } from '../../tokens';
 import {
   toChannelResponse,
   toRuleResponse,
+  toSendsResponse,
   toSmsRemindersResponse,
   toTemplateResponse,
   toTestResponse,
+  toTotalsResponse,
+  toUpcomingResponse,
 } from './SmsRemindersPresenter';
 
 class StageParamsDto extends createZodDto(smsReminderStageParamsSchema) {}
+class SendsQueryDto extends createZodDto(smsSendsQuerySchema) {}
 class UpdateChannelDto extends createZodDto(updateSmsReminderChannelSchema) {}
 class UpdateRuleDto extends createZodDto(updateSmsReminderRuleSchema) {}
 class SaveTemplateDto extends createZodDto(saveSmsReminderTemplateSchema) {}
@@ -84,6 +96,48 @@ export class SmsRemindersController {
   ): Promise<TSmsReminderChannelResponse> {
     return toChannelResponse(
       await this.reminders.setEnabled(body.enabled, token)
+    );
+  }
+
+  @Get('totals')
+  @ApiOperation({ summary: 'Total histórico de SMS enviados y fallidos' })
+  @ZodApiResponse(HttpStatus.OK, smsReminderTotalsResponseSchema)
+  async readTotals(
+    @SessionToken() token: string
+  ): Promise<TSmsReminderTotalsResponse> {
+    return toTotalsResponse(await this.reminders.readTotals(token));
+  }
+
+  @Get('sends')
+  @ApiOperation({
+    summary: 'Historial de SMS, del más nuevo al más viejo',
+    description: 'De 20 en 20.',
+  })
+  @ApiQuery({ name: 'page', type: Number, required: false })
+  @ZodApiResponse(HttpStatus.OK, smsReminderSendsResponseSchema)
+  async listSends(
+    @Query() { page }: SendsQueryDto,
+    @SessionToken() token: string
+  ): Promise<TSmsReminderSendsResponse> {
+    return toSendsResponse(await this.reminders.listSends(page, token));
+  }
+
+  @Get('stages/:slug/upcoming')
+  @ApiOperation({
+    summary: 'Quiénes reciben hoy el SMS de una etapa, y con qué mensaje',
+    description:
+      'De 20 en 20. Con el canal o la etapa apagados la lista sale vacía.',
+  })
+  @ApiParam({ name: 'slug', type: String })
+  @ApiQuery({ name: 'page', type: Number, required: false })
+  @ZodApiResponse(HttpStatus.OK, upcomingSmsRemindersResponseSchema)
+  async listUpcoming(
+    @Param() { slug }: StageParamsDto,
+    @Query() { page }: SendsQueryDto,
+    @SessionToken() token: string
+  ): Promise<TUpcomingSmsRemindersResponse> {
+    return toUpcomingResponse(
+      await this.reminders.listUpcoming(slug, page, token)
     );
   }
 

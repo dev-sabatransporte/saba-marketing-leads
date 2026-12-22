@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { SMS_SENDS_PAGE_SIZE } from '@repo/schemas';
 import { z } from 'zod';
 import type { DomainException } from '../../../../infrastructure/errors/DomainException';
 import {
@@ -23,6 +24,11 @@ import {
   ReminderTestNotSentException,
   ReminderTestUnconfirmedException,
 } from '../../domain/exceptions/collectionRemindersExceptions';
+import type {
+  SmsReminderSends,
+  SmsReminderTotals,
+  UpcomingSmsReminders,
+} from '../../domain/SmsReminderSends';
 import type {
   SmsReminderRule,
   SmsReminders,
@@ -50,6 +56,46 @@ const ruleResponse = z.object({ rule: ruleSchema });
 const templatesResponse = z.object({ templates: z.array(templateSchema) });
 const templateResponse = z.object({ template: templateSchema });
 const testResponse = z.object({ to: z.string() });
+const summaryResponse = z.object({
+  total: z.object({
+    sms: z.object({ sent: z.number(), failed: z.number() }),
+  }),
+});
+const logsResponse = z.object({
+  total: z.number(),
+  logs: z.array(
+    z.object({
+      id: z.string(),
+      client_name: z.string().nullable(),
+      installment_number: z.number().nullable(),
+      message_body: z.string().nullable(),
+      message_body_reconstructed: z.boolean(),
+      status: z.enum(['sent', 'failed']),
+      error: z.string().nullable(),
+      created_at: z.string(),
+    })
+  ),
+});
+const upcomingResponse = z.object({
+  date: z.string(),
+  total: z.number(),
+  already_sent: z.number(),
+  missing_contact: z.number(),
+  upcoming: z.array(
+    z.object({
+      installment_id: z.string(),
+      client_name: z.string().nullable(),
+      recipient: z.string().nullable(),
+      installment_number: z.number().nullable(),
+      due_date: z.string().nullable(),
+      message_body: z.string().nullable(),
+    })
+  ),
+});
+
+function pageQuery(page: number): string {
+  return `?page=${page}&page_size=${SMS_SENDS_PAGE_SIZE}`;
+}
 
 function twoDigits(value: number): string {
   return String(value).padStart(2, '0');
@@ -190,6 +236,65 @@ export class HttpSabaSmsReminders implements SmsRemindersPort {
       throw new ReminderTestNotSentException('HTTP 500');
     }
     return (await this.parse(response, testResponse)).to;
+  }
+
+  async readTotals(credential: string): Promise<SmsReminderTotals> {
+    const { total } = await this.ask(
+      credential,
+      'GET',
+      '/summary',
+      summaryResponse
+    );
+    return total.sms;
+  }
+
+  async listSends(page: number, credential: string): Promise<SmsReminderSends> {
+    const { total, logs } = await this.ask(
+      credential,
+      'GET',
+      `${SMS}/logs${pageQuery(page)}`,
+      logsResponse
+    );
+    return {
+      total,
+      items: logs.map((log) => ({
+        id: log.id,
+        clientName: log.client_name,
+        installmentNumber: log.installment_number,
+        message: log.message_body,
+        messageRebuilt: log.message_body_reconstructed,
+        status: log.status,
+        error: log.error,
+        sentAt: log.created_at,
+      })),
+    };
+  }
+
+  async listUpcoming(
+    slug: string,
+    page: number,
+    credential: string
+  ): Promise<UpcomingSmsReminders> {
+    const answer = await this.ask(
+      credential,
+      'GET',
+      `${SMS}/rules/${slug}/upcoming${pageQuery(page)}`,
+      upcomingResponse
+    );
+    return {
+      date: answer.date,
+      total: answer.total,
+      alreadySent: answer.already_sent,
+      missingContact: answer.missing_contact,
+      items: answer.upcoming.map((row) => ({
+        id: row.installment_id,
+        clientName: row.client_name,
+        recipient: row.recipient,
+        installmentNumber: row.installment_number,
+        dueDate: row.due_date,
+        message: row.message_body,
+      })),
+    };
   }
 
   private async ask<T>(

@@ -1,10 +1,18 @@
 import type {
   TSmsReminderChannelResponse,
   TSmsReminderRuleResponse,
+  TSmsReminderSendsResponse,
   TSmsRemindersResponse,
   TSmsReminderTemplateResponse,
   TSmsReminderTestResponse,
+  TSmsReminderTotalsResponse,
+  TUpcomingSmsRemindersResponse,
 } from '@repo/schemas';
+import type {
+  SmsReminderSends,
+  SmsReminderTotals,
+  UpcomingSmsReminders,
+} from '../../domain/SmsReminderSends';
 import type {
   SmsReminderRule,
   SmsReminders,
@@ -37,4 +45,22 @@ export function toTemplateResponse(
 
 export function toTestResponse(to: string): TSmsReminderTestResponse {
   return { success: true, data: { to } };
+}
+
+export function toTotalsResponse(
+  totals: SmsReminderTotals
+): TSmsReminderTotalsResponse {
+  return { success: true, data: totals };
+}
+
+export function toSendsResponse(
+  sends: SmsReminderSends
+): TSmsReminderSendsResponse {
+  return { success: true, data: sends };
+}
+
+export function toUpcomingResponse(
+  upcoming: UpcomingSmsReminders
+): TUpcomingSmsRemindersResponse {
+  return { success: true, data: upcoming };
 }
