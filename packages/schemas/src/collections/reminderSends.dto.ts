@@ -47,12 +47,20 @@ export const reminderApplicationParamsSchema = z.object({
   applicationId: z.guid('Esa solicitud no existe.'),
 });
 
-/** Reminders of one channel since the first one. Saba does not log the tests. */
+/** Reminders of one channel, in a period. Saba does not log the tests. */
 export const reminderTotalsSchema = z.object({
   sent: z.number().int(),
   failed: z.number().int(),
 });
 export type TReminderTotals = z.infer<typeof reminderTotalsSchema>;
+
+/** `GET /collections/reminders/today`: today in Caracas, per channel. */
+export const remindersTodaySchema = z.object({
+  sms: reminderTotalsSchema,
+  email: reminderTotalsSchema,
+  push: reminderTotalsSchema,
+});
+export type TRemindersToday = z.infer<typeof remindersTodaySchema>;
 
 /** One reminder that already went out, or tried to. */
 export const reminderSendSchema = z.object({
@@ -123,6 +131,12 @@ export const reminderTotalsResponseSchema =
   buildSafeResponseSchema(reminderTotalsSchema);
 export type TReminderTotalsResponse = z.infer<
   typeof reminderTotalsResponseSchema
+>;
+
+export const remindersTodayResponseSchema =
+  buildSafeResponseSchema(remindersTodaySchema);
+export type TRemindersTodayResponse = z.infer<
+  typeof remindersTodayResponseSchema
 >;
 
 export const reminderSendsResponseSchema =

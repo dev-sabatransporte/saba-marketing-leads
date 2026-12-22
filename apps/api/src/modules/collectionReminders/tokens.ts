@@ -4,4 +4,5 @@ export const COLLECTION_REMINDERS_TOKENS = {
   EmailReminders: Symbol('EmailRemindersPort'),
   CustomerSends: Symbol('CustomerSendsPort'),
   PushReminders: Symbol('PushRemindersPort'),
+  RemindersToday: Symbol('RemindersTodayPort'),
 } as const;

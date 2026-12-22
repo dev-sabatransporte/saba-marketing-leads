@@ -29,6 +29,7 @@ import { COLLECTION_REMINDERS_TOKENS } from '../../tokens';
 const REMINDERS_PATH = '/collections/reminders';
 
 // Saba server contract: mapped here to this repo's domain.
+export const countsSchema = z.object({ sent: z.number(), failed: z.number() });
 const logsResponse = z.object({
   total: z.number(),
   logs: z.array(

@@ -7,6 +7,7 @@ import { MarketingIndicatorsService } from '../../infrastructure';
 export const homeQueryKeys = {
   inboxCounts: () => ['home', 'inboxCounts'] as const,
   assistantWeek: () => ['home', 'assistantWeek'] as const,
+  remindersToday: () => ['home', 'remindersToday'] as const,
 };
 
 export function useInboxCounts(): UseQueryResult<InboxCounts, Error> {

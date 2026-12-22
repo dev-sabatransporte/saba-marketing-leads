@@ -3,10 +3,12 @@ import { loadSabaApiConfig } from '../../infrastructure/saba/sabaApi';
 import { HttpSabaCustomerSends } from './infrastructure/external/HttpSabaCustomerSends';
 import { HttpSabaEmailReminders } from './infrastructure/external/HttpSabaEmailReminders';
 import { HttpSabaPushReminders } from './infrastructure/external/HttpSabaPushReminders';
+import { HttpSabaRemindersToday } from './infrastructure/external/HttpSabaRemindersToday';
 import { HttpSabaSmsReminders } from './infrastructure/external/HttpSabaSmsReminders';
 import { CustomerSendsController } from './infrastructure/web/CustomerSendsController';
 import { EmailRemindersController } from './infrastructure/web/EmailRemindersController';
 import { PushRemindersController } from './infrastructure/web/PushRemindersController';
+import { RemindersTodayController } from './infrastructure/web/RemindersTodayController';
 import { SmsRemindersController } from './infrastructure/web/SmsRemindersController';
 import { COLLECTION_REMINDERS_TOKENS } from './tokens';
 
@@ -17,6 +19,7 @@ import { COLLECTION_REMINDERS_TOKENS } from './tokens';
     EmailRemindersController,
     PushRemindersController,
     CustomerSendsController,
+    RemindersTodayController,
   ],
   providers: [
     {
@@ -38,6 +41,10 @@ import { COLLECTION_REMINDERS_TOKENS } from './tokens';
     {
       provide: COLLECTION_REMINDERS_TOKENS.CustomerSends,
       useClass: HttpSabaCustomerSends,
+    },
+    {
+      provide: COLLECTION_REMINDERS_TOKENS.RemindersToday,
+      useClass: HttpSabaRemindersToday,
     },
   ],
 })

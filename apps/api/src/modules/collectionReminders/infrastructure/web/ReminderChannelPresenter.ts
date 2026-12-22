@@ -2,6 +2,7 @@ import type {
   TReminderChannelResponse,
   TReminderRuleResponse,
   TReminderSendsResponse,
+  TRemindersTodayResponse,
   TReminderTestResponse,
   TReminderTotalsResponse,
   TUpcomingRemindersResponse,
@@ -9,6 +10,7 @@ import type {
 import type { ReminderRule } from '../../domain/ReminderRule';
 import type {
   ReminderSends,
+  RemindersToday,
   ReminderTotals,
   UpcomingReminders,
 } from '../../domain/ReminderSends';
@@ -39,4 +41,10 @@ export function toTotalsResponse(
   totals: ReminderTotals
 ): TReminderTotalsResponse {
   return { success: true, data: totals };
+}
+
+export function toTodayResponse(
+  today: RemindersToday
+): TRemindersTodayResponse {
+  return { success: true, data: today };
 }

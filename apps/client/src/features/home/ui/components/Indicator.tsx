@@ -4,13 +4,19 @@ import React from 'react';
 export function Indicator({
   label,
   value,
+  link,
 }: {
   label: string;
   value: number | null;
+  /** An `IndicatorLink` to the page behind the figure. */
+  link?: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border p-3">
-      <dt className="text-muted-foreground text-xs">{label}</dt>
+    <div className="relative flex flex-col gap-1 rounded-lg border p-3">
+      <dt className="flex items-center justify-between gap-2 text-muted-foreground text-xs">
+        {label}
+        {link}
+      </dt>
       <dd className="font-semibold text-2xl tabular-nums">
         {value === null ? '—' : value}
       </dd>

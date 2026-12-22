@@ -7,6 +7,7 @@ import {
   reminderChannelResponseSchema,
   reminderRuleResponseSchema,
   reminderSendsResponseSchema,
+  remindersTodayResponseSchema,
   reminderTestResponseSchema,
   reminderTotalsResponseSchema,
   smsRemindersResponseSchema,
@@ -22,6 +23,7 @@ import {
   type TReminderRule,
   type TReminderSends,
   type TReminderSendsFilters,
+  type TRemindersToday,
   type TReminderTest,
   type TReminderTotals,
   type TReminderTotalsChannel,
@@ -119,6 +121,18 @@ export class CollectionsService {
       undefined,
       options,
       reminderTotalsResponseSchema
+    );
+  }
+
+  /** Today's sends in the three channels. */
+  async getRemindersToday(
+    options?: HttpRequestOptions
+  ): Promise<Safe<TRemindersToday>> {
+    return await this.httpClient.get(
+      '/v1/collections/reminders/today',
+      undefined,
+      options,
+      remindersTodayResponseSchema
     );
   }
 

@@ -31,6 +31,7 @@ export interface ReminderChannelPort {
    * devices in push, and returns where it went.
    */
   sendTest(slug: string, credential: string): Promise<string>;
+  /** Since the first reminder. */
   readTotals(credential: string): Promise<ReminderTotals>;
   listSends(
     page: number,
