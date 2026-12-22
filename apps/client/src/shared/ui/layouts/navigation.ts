@@ -7,11 +7,12 @@ import {
   MessageSquare,
   MessageSquareText,
   Settings,
+  Smartphone,
   Users,
   Wallet,
 } from 'lucide-react';
 
-export interface NavigationItem {
+export interface NavigationLink {
   label: string;
   href: string;
   icon: LucideIcon;
@@ -20,6 +21,15 @@ export interface NavigationItem {
   /** Shown only to whoever has it; the API enforces it anyway. */
   permission?: TPermission;
 }
+
+/** Links that unfold under one name. Without any of them it disappears. */
+export interface NavigationSubmenu {
+  label: string;
+  icon: LucideIcon;
+  links: NavigationLink[];
+}
+
+export type NavigationItem = NavigationLink | NavigationSubmenu;
 
 export interface NavigationGroup {
   label: string;
@@ -40,22 +50,28 @@ export const NAVIGATION: NavigationGroup[] = [
     items: [
       { label: 'Resumen', href: '/collections', icon: Wallet, exact: true },
       {
-        label: 'Recordatorios por SMS',
-        href: '/collections/reminders/sms',
-        icon: MessageSquareText,
-        permission: 'collections:sms_reminders',
-      },
-      {
-        label: 'Recordatorios por email',
-        href: '/collections/reminders/email',
-        icon: Mail,
-        permission: 'collections:email_reminders',
-      },
-      {
-        label: 'Recordatorios por push',
-        href: '/collections/reminders/push',
+        label: 'Notificaciones',
         icon: Bell,
-        permission: 'collections:push_reminders',
+        links: [
+          {
+            label: 'SMS',
+            href: '/collections/reminders/sms',
+            icon: MessageSquareText,
+            permission: 'collections:sms_reminders',
+          },
+          {
+            label: 'Email',
+            href: '/collections/reminders/email',
+            icon: Mail,
+            permission: 'collections:email_reminders',
+          },
+          {
+            label: 'Push',
+            href: '/collections/reminders/push',
+            icon: Smartphone,
+            permission: 'collections:push_reminders',
+          },
+        ],
       },
     ],
   },
@@ -82,14 +98,30 @@ function allows(
   return !permission || permissions.includes(permission);
 }
 
-/** The menu for these permissions: groups left without items disappear. */
+export function isSubmenu(item: NavigationItem): item is NavigationSubmenu {
+  return 'links' in item;
+}
+
+function visibleItem(
+  item: NavigationItem,
+  permissions: readonly TPermission[]
+): NavigationItem[] {
+  if (!isSubmenu(item))
+    return allows(permissions, item.permission) ? [item] : [];
+  const links = item.links.filter((link) =>
+    allows(permissions, link.permission)
+  );
+  return links.length > 0 ? [{ ...item, links }] : [];
+}
+
+/** The menu for these permissions: what is left without items disappears. */
 export function navigationFor(
   permissions: readonly TPermission[]
 ): NavigationGroup[] {
   return NAVIGATION.filter((group) => allows(permissions, group.permission))
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => allows(permissions, item.permission)),
+      items: group.items.flatMap((item) => visibleItem(item, permissions)),
     }))
     .filter((group) => group.items.length > 0);
 }
