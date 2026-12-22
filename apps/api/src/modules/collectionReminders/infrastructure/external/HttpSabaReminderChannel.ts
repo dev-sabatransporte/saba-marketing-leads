@@ -1,30 +1,12 @@
-import { Inject, Injectable } from '@nestjs/common';
-import {
-  REMINDER_SENDS_PAGE_SIZE,
-  type TReminderChannelName,
-} from '@repo/schemas';
+import { Injectable } from '@nestjs/common';
+import type { TReminderChannelName } from '@repo/schemas';
 import { z } from 'zod';
-import type { DomainException } from '../../../../infrastructure/errors/DomainException';
-import {
-  INVALID_SERVICE_KEY_CODE,
-  SABA_TIMEOUT_MS,
-  type SabaApiConfig,
-  sabaErrorCode,
-  sabaHeaders,
-  sabaUrl,
-} from '../../../../infrastructure/saba/sabaApi';
 import type {
   ReminderChannelPort,
   ReminderRulePatch,
 } from '../../application/ports/ReminderChannelPort';
 import {
-  ReminderChangeRejectedException,
-  ReminderChannelDisabledException,
-  ReminderStageNotFoundException,
-  RemindersForbiddenException,
-  RemindersSessionNotRecognizedException,
   RemindersUnavailableException,
-  ReminderTestNoDevicesException,
   ReminderTestNotSentException,
   ReminderTestUnconfirmedException,
 } from '../../domain/exceptions/collectionRemindersExceptions';
@@ -34,9 +16,7 @@ import type {
   ReminderTotals,
   UpcomingReminders,
 } from '../../domain/ReminderSends';
-import { COLLECTION_REMINDERS_TOKENS } from '../../tokens';
-
-const REMINDERS_PATH = '/collections/reminders';
+import { HttpSabaReminderClient, pageQuery } from './HttpSabaReminderClient';
 
 // Saba server contract: mapped here to this repo's domain.
 const channelSchema = z.object({ enabled: z.boolean() });
@@ -59,22 +39,6 @@ const summaryResponse = z.object({
     z.object({ sent: z.number(), failed: z.number() })
   ),
 });
-const logsResponse = z.object({
-  total: z.number(),
-  logs: z.array(
-    z.object({
-      id: z.string(),
-      client_name: z.string().nullable(),
-      installment_number: z.number().nullable(),
-      recipient: z.string().nullable(),
-      message_body: z.string().nullable(),
-      message_body_reconstructed: z.boolean(),
-      status: z.enum(['sent', 'failed']),
-      error: z.string().nullable(),
-      created_at: z.string(),
-    })
-  ),
-});
 const upcomingResponse = z.object({
   date: z.string(),
   total: z.number(),
@@ -93,10 +57,6 @@ const upcomingResponse = z.object({
     })
   ),
 });
-
-function pageQuery(page: number): string {
-  return `?page=${page}&page_size=${REMINDER_SENDS_PAGE_SIZE}`;
-}
 
 function twoDigits(value: number): string {
   return String(value).padStart(2, '0');
@@ -129,47 +89,13 @@ function isTimeout(error: unknown): boolean {
   );
 }
 
-async function toException(response: Response): Promise<DomainException> {
-  const code = await sabaErrorCode(response);
-  const cause = `HTTP ${response.status} ${code ?? ''}`.trim();
-  switch (response.status) {
-    case 400:
-      return new ReminderChangeRejectedException(cause);
-    case 401:
-      return code === INVALID_SERVICE_KEY_CODE
-        ? new RemindersUnavailableException('Saba rechazó la service key')
-        : new RemindersSessionNotRecognizedException(cause);
-    case 403:
-      return code === 'channel_disabled'
-        ? new ReminderChannelDisabledException(cause)
-        : new RemindersForbiddenException(cause);
-    case 404:
-      if (code === 'no_push_devices') {
-        return new ReminderTestNoDevicesException(cause);
-      }
-      // Without a code it is not about a stage: that Saba lacks the endpoints.
-      return code
-        ? new ReminderStageNotFoundException(cause)
-        : new RemindersUnavailableException(cause);
-    case 502:
-      // Without the code it is a gateway in front of Saba, not the push provider.
-      return code === 'push_rejected'
-        ? new ReminderTestNotSentException(cause)
-        : new RemindersUnavailableException(cause);
-    default:
-      return new RemindersUnavailableException(cause);
-  }
-}
-
-/** The client of Saba's reminder endpoints: each channel adds its templates. */
+/** One channel's reminders in Saba: each channel adds its templates. */
 @Injectable()
-export abstract class HttpSabaReminderChannel implements ReminderChannelPort {
+export abstract class HttpSabaReminderChannel
+  extends HttpSabaReminderClient
+  implements ReminderChannelPort
+{
   protected abstract readonly channel: TReminderChannelName;
-
-  constructor(
-    @Inject(COLLECTION_REMINDERS_TOKENS.Config)
-    private readonly config: SabaApiConfig
-  ) {}
 
   /** The channel's path in Saba, e.g. `/sms`. */
   protected get path(): string {
@@ -236,26 +162,7 @@ export abstract class HttpSabaReminderChannel implements ReminderChannelPort {
   }
 
   async listSends(page: number, credential: string): Promise<ReminderSends> {
-    const { total, logs } = await this.ask(
-      credential,
-      'GET',
-      `${this.path}/logs${pageQuery(page)}`,
-      logsResponse
-    );
-    return {
-      total,
-      items: logs.map((log) => ({
-        id: log.id,
-        clientName: log.client_name,
-        installmentNumber: log.installment_number,
-        recipient: log.recipient,
-        message: log.message_body,
-        messageRebuilt: log.message_body_reconstructed,
-        status: log.status,
-        error: log.error,
-        sentAt: log.created_at,
-      })),
-    };
+    return this.askSends(credential, `${this.path}/logs`, page);
   }
 
   async listUpcoming(
@@ -306,49 +213,5 @@ export abstract class HttpSabaReminderChannel implements ReminderChannelPort {
         ...toTexts(bySlug.get(rule.slug)),
       })),
     };
-  }
-
-  protected async ask<T>(
-    credential: string,
-    method: string,
-    path: string,
-    schema: z.ZodType<T>,
-    body?: Record<string, unknown>
-  ): Promise<T> {
-    return this.parse(
-      await this.request(credential, method, path, body),
-      schema
-    );
-  }
-
-  private async request(
-    credential: string,
-    method: string,
-    path: string,
-    body?: Record<string, unknown>
-  ): Promise<Response> {
-    const headers = sabaHeaders(this.config, { accessToken: credential });
-    if (body) headers['Content-Type'] = 'application/json';
-    try {
-      return await fetch(sabaUrl(this.config, `${REMINDERS_PATH}${path}`), {
-        method,
-        headers,
-        body: body && JSON.stringify(body),
-        signal: AbortSignal.timeout(SABA_TIMEOUT_MS),
-      });
-    } catch (error: unknown) {
-      throw new RemindersUnavailableException(error);
-    }
-  }
-
-  private async parse<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
-    if (!response.ok) throw await toException(response);
-    const parsed = schema.safeParse(await response.json().catch(() => null));
-    if (!parsed.success) {
-      throw new RemindersUnavailableException(
-        'respuesta de Saba con otra forma'
-      );
-    }
-    return parsed.data;
   }
 }
