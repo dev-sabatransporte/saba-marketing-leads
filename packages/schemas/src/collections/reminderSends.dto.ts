@@ -23,7 +23,7 @@ export const reminderSendSchema = z.object({
   installmentNumber: z.number().nullable(),
   /** Only in email: Saba keeps the phones to itself. */
   recipient: z.string().nullable(),
-  /** The text of the SMS or the subject of the email. */
+  /** The text of the SMS or the push, or the subject of the email. */
   message: z.string().nullable(),
   /** An old send without its text: Saba rebuilt it from today's template. */
   messageRebuilt: z.boolean(),
@@ -39,11 +39,14 @@ export const upcomingReminderSchema = z.object({
   /** Of the installment: a customer may have more than one. */
   id: z.string(),
   clientName: z.string().nullable(),
+  /** Never in push. */
   recipient: z.string().nullable(),
+  /** How many devices get it. Only in push. */
+  devices: z.number().int().nullable(),
   installmentNumber: z.number().nullable(),
   /** `YYYY-MM-DD`. */
   dueDate: z.string().nullable(),
-  /** The text of the SMS or the subject of the email. */
+  /** The text of the SMS or the push, or the subject of the email. */
   message: z.string().nullable(),
   /** Only in email. */
   intro: z.string().nullable(),
@@ -62,7 +65,7 @@ export const upcomingRemindersSchema = z.object({
   /** Today in Caracas, `YYYY-MM-DD`. */
   date: z.string(),
   total: z.number().int(),
-  /** Left out of the list: already got it today, or have no phone or email. */
+  /** Left out of the list: already got it today, or have no phone, email or device. */
   alreadySent: z.number().int(),
   missingContact: z.number().int(),
   items: z.array(upcomingReminderSchema),

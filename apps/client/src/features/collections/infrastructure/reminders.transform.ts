@@ -47,6 +47,7 @@ export function toUpcomingDomain(dto: TUpcomingReminders): UpcomingReminders {
       id: reminder.id,
       clientName: reminder.clientName,
       recipient: reminder.recipient,
+      devices: reminder.devices,
       installmentNumber: reminder.installmentNumber,
       dueDate: reminder.dueDate,
       message: reminder.message,
