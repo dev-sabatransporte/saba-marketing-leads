@@ -14,6 +14,7 @@ export const pushRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/push`;
 export const smsRemindersUrl = `${BACKEND_URL}/v1/collections/reminders/sms`;
 
 export const CUSTOMER_APPLICATION_ID = '3f2b8c1a-5d4e-4f6a-9b7c-0d1e2f3a4b5c';
+export const customerSendsUrl = `${BACKEND_URL}/v1/collections/reminders/applications/:applicationId/sends`;
 
 export function smsRemindersFixture(): TSmsReminders {
   return {
@@ -185,6 +186,29 @@ export function emailSendsFixture(): TReminderSends {
   };
 }
 
+/** One customer, in the three channels. */
+export function customerSendsFixture(): TReminderSends {
+  const [sms] = smsSendsFixture().items;
+  const [email] = emailSendsFixture().items;
+  if (!sms || !email) throw new Error('empty fixture');
+  return {
+    total: 3,
+    items: [
+      sms,
+      email,
+      {
+        ...sms,
+        id: 'log-4',
+        channel: 'push',
+        stageLabel: null,
+        message: 'Tu cuota — Hola Ana',
+        status: 'sent',
+        error: null,
+      },
+    ],
+  };
+}
+
 export function upcomingEmailsFixture(): TUpcomingReminders {
   return {
     date: '2026-12-22',
@@ -207,6 +231,9 @@ export function upcomingEmailsFixture(): TUpcomingReminders {
 }
 
 export const collectionRemindersHandlers = [
+  http.get(customerSendsUrl, () =>
+    HttpResponse.json({ success: true, data: customerSendsFixture() })
+  ),
   http.get(`${pushRemindersUrl}/totals`, () =>
     HttpResponse.json({ success: true, data: { sent: 4321, failed: 8 } })
   ),

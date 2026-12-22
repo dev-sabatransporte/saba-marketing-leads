@@ -2,6 +2,9 @@ import type { TPermission } from '@repo/schemas';
 import { HttpResponse, http } from 'msw';
 import React from 'react';
 import {
+  CUSTOMER_APPLICATION_ID,
+  customerSendsFixture,
+  customerSendsUrl,
   smsRemindersFixture,
   smsRemindersUrl,
   smsSendsFixture,
@@ -532,6 +535,62 @@ describe('SMS reminders page', () => {
       )
     ).toBeInTheDocument();
     expect(asked).toBe(1);
+  });
+
+  it('opens the sends of a customer in the three channels, page by page', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(customerSendsUrl, ({ request, params }) => {
+        const page = new URL(request.url).searchParams.get('page');
+        asked.push(`${params.applicationId} ${page}`);
+        return HttpResponse.json({
+          success: true,
+          data: { ...customerSendsFixture(), total: 23 },
+        });
+      })
+    );
+    renderAs(MANAGER);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Ana Pérez' })
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Ana Pérez' });
+    const push = (await within(dialog).findByText('Push')).closest('tr');
+    expect(push).toHaveTextContent(/^Push—Tu cuota — Hola Ana.*Enviado$/);
+    expect(within(dialog).getByText('SMS').closest('tr')).toHaveTextContent(
+      /^SMSDía del pagoHoy vence.*Fallido$/
+    );
+    expect(within(dialog).getByText('Email').closest('tr')).toHaveTextContent(
+      /ana@example\.com/
+    );
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Página siguiente' })
+    );
+    expect(
+      await within(dialog).findByText('Mostrando 21–23 de 23 envíos')
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(asked).toEqual([
+        `${CUSTOMER_APPLICATION_ID} 1`,
+        `${CUSTOMER_APPLICATION_ID} 2`,
+      ])
+    );
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cerrar' })
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('does not open a send without a customer', async () => {
+    renderAs(MANAGER);
+
+    expect(await screen.findByText('Cliente sin nombre')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Cliente sin nombre' })
+    ).not.toBeInTheDocument();
   });
 
   it('shows who gets the chosen stage today, and asks again after a change', async () => {

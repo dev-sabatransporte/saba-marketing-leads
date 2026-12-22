@@ -64,6 +64,18 @@ export class RemindersServiceClass {
     );
   }
 
+  /** One customer's sends, in the three channels. */
+  async getCustomerSends(
+    applicationId: string,
+    page: number
+  ): Promise<ReminderSends> {
+    return toSendsDomain(
+      unwrap(
+        await this.remindersApi.getCustomerReminderSends(applicationId, page)
+      )
+    );
+  }
+
   async getUpcoming(
     channel: ReminderChannel,
     slug: string,

@@ -1,6 +1,8 @@
 import type { ReminderChannel } from '../domain/reminders.model';
 
 interface ChannelTexts {
+  /** On its own, e.g. in a table. */
+  label: string;
   /** As it reads in a sentence. */
   name: string;
   plural: string;
@@ -15,6 +17,7 @@ interface ChannelTexts {
 
 export const CHANNEL_TEXTS: Record<ReminderChannel, ChannelTexts> = {
   sms: {
+    label: 'SMS',
     name: 'SMS',
     plural: 'SMS',
     contactName: 'teléfono',
@@ -23,6 +26,7 @@ export const CHANNEL_TEXTS: Record<ReminderChannel, ChannelTexts> = {
     upcomingColumn: 'Mensaje a enviar',
   },
   email: {
+    label: 'Email',
     name: 'email',
     plural: 'emails',
     contactName: 'correo',
@@ -31,6 +35,7 @@ export const CHANNEL_TEXTS: Record<ReminderChannel, ChannelTexts> = {
     upcomingColumn: 'Email a enviar',
   },
   push: {
+    label: 'Push',
     name: 'push',
     plural: 'avisos push',
     contactName: 'dispositivo',

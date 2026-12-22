@@ -36,6 +36,10 @@ export interface RemindersApi {
     page: number,
     filters: TReminderSendsFilters
   ): Promise<Safe<TReminderSends>>;
+  getCustomerReminderSends(
+    applicationId: string,
+    page: number
+  ): Promise<Safe<TReminderSends>>;
   getUpcomingReminders(
     channel: TReminderChannelName,
     slug: string,

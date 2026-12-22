@@ -136,6 +136,20 @@ export class CollectionsService {
     );
   }
 
+  /** One customer's sends, in the three channels. */
+  async getCustomerReminderSends(
+    applicationId: string,
+    page: number,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TReminderSends>> {
+    return await this.httpClient.get(
+      `/v1/collections/reminders/applications/${encodeURIComponent(applicationId)}/sends`,
+      { page },
+      options,
+      reminderSendsResponseSchema
+    );
+  }
+
   async getUpcomingReminders(
     channel: TReminderChannelName,
     slug: string,
