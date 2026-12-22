@@ -1,4 +1,4 @@
-/** Reminders since the first one. Saba does not log the tests. */
+/** Reminders of one channel, in a period. Saba does not log the tests. */
 export interface ReminderTotals {
   sent: number;
   failed: number;
@@ -6,6 +6,9 @@ export interface ReminderTotals {
 
 export type ReminderChannelName = 'sms' | 'email' | 'push';
 export type ReminderSendStatus = 'sent' | 'failed';
+
+/** Today in Caracas. */
+export type RemindersToday = Record<ReminderChannelName, ReminderTotals>;
 
 /** Days in Caracas, `YYYY-MM-DD`, both included. */
 export interface ReminderSendsFilters {
