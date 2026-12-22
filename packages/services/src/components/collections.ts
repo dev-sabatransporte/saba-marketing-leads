@@ -2,6 +2,8 @@ import {
   emailReminderPreviewResponseSchema,
   emailRemindersResponseSchema,
   emailReminderTemplateResponseSchema,
+  pushRemindersResponseSchema,
+  pushReminderTemplateResponseSchema,
   reminderChannelResponseSchema,
   reminderRuleResponseSchema,
   reminderSendsResponseSchema,
@@ -13,6 +15,8 @@ import {
   type TEmailReminders,
   type TEmailReminderTemplate,
   type TPreviewEmailReminder,
+  type TPushReminders,
+  type TPushReminderTemplate,
   type TReminderChannel,
   type TReminderChannelName,
   type TReminderRule,
@@ -21,6 +25,7 @@ import {
   type TReminderTotals,
   type TReminderTotalsChannel,
   type TSaveEmailReminderTemplate,
+  type TSavePushReminderTemplate,
   type TSaveSmsReminderTemplate,
   type TSmsReminders,
   type TSmsReminderTemplate,
@@ -180,6 +185,31 @@ export class CollectionsService {
       undefined,
       options,
       emailReminderPreviewResponseSchema
+    );
+  }
+
+  async getPushReminders(
+    options?: HttpRequestOptions
+  ): Promise<Safe<TPushReminders>> {
+    return await this.httpClient.get(
+      this.channelPath('push'),
+      undefined,
+      options,
+      pushRemindersResponseSchema
+    );
+  }
+
+  async savePushTemplate(
+    slug: string,
+    data: TSavePushReminderTemplate,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TPushReminderTemplate>> {
+    return await this.httpClient.put(
+      `${this.stagePath('push', slug)}/template`,
+      data,
+      undefined,
+      options,
+      pushReminderTemplateResponseSchema
     );
   }
 
