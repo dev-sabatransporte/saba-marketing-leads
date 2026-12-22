@@ -4,7 +4,7 @@ import { Card } from '@repo/ui/components/card';
 import { CircleCheck, CircleX } from 'lucide-react';
 import React from 'react';
 import { useSmsTotals } from '../../application/queries/useSmsTotals.query';
-import type { SmsReminderTotals } from '../../domain/smsReminderSends.model';
+import type { SmsReminderTotals } from '../../domain/reminderSends.model';
 import { SmsTotal } from '../components/SmsTotal';
 
 export function SmsTotals(): React.JSX.Element {

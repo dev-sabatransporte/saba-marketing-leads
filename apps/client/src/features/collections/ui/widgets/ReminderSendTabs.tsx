@@ -2,9 +2,12 @@
 
 import { cn } from '@repo/ui/lib/utils';
 import React from 'react';
-import type { SmsReminderRule } from '../../domain/smsReminders.model';
-import { SmsSendsList } from './SmsSendsList';
-import { UpcomingSmsList } from './UpcomingSmsList';
+import type {
+  ReminderChannel,
+  ReminderRule,
+} from '../../domain/reminders.model';
+import { ReminderSendsList } from './ReminderSendsList';
+import { UpcomingRemindersList } from './UpcomingRemindersList';
 
 const VIEWS = [
   { id: 'sent', label: 'Enviados' },
@@ -12,11 +15,13 @@ const VIEWS = [
 ] as const;
 
 /** What already went out, or who gets the chosen stage today. */
-export function SmsSendTabs({
+export function ReminderSendTabs({
+  channel,
   rule,
   channelEnabled,
 }: {
-  rule: SmsReminderRule;
+  channel: ReminderChannel;
+  rule: ReminderRule;
   channelEnabled: boolean;
 }): React.JSX.Element {
   const [view, setView] = React.useState<(typeof VIEWS)[number]['id']>('sent');
@@ -40,10 +45,11 @@ export function SmsSendTabs({
         ))}
       </div>
       {view === 'sent' ? (
-        <SmsSendsList />
+        <ReminderSendsList channel={channel} />
       ) : (
-        <UpcomingSmsList
+        <UpcomingRemindersList
           key={rule.slug}
+          channel={channel}
           rule={rule}
           channelEnabled={channelEnabled}
         />

@@ -1,7 +1,7 @@
 import type {
-  TSmsReminderSends,
+  TReminderSends,
   TSmsReminders,
-  TUpcomingSmsReminders,
+  TUpcomingReminders,
 } from '@repo/schemas';
 import { HttpResponse, http } from 'msw';
 import { BACKEND_URL } from '@/__tests__/mocks/backendUrl';
@@ -30,7 +30,7 @@ export function smsRemindersFixture(): TSmsReminders {
   };
 }
 
-export function smsSendsFixture(): TSmsReminderSends {
+export function smsSendsFixture(): TReminderSends {
   return {
     total: 2,
     items: [
@@ -38,6 +38,7 @@ export function smsSendsFixture(): TSmsReminderSends {
         id: 'log-2',
         clientName: 'Ana Pérez',
         installmentNumber: 3,
+        recipient: null,
         message: 'Hoy vence tu pago de $120.00.',
         messageRebuilt: false,
         status: 'failed',
@@ -48,6 +49,7 @@ export function smsSendsFixture(): TSmsReminderSends {
         id: 'log-1',
         clientName: null,
         installmentNumber: 2,
+        recipient: null,
         message: 'Tu pago vence en 7 días.',
         messageRebuilt: true,
         status: 'sent',
@@ -58,7 +60,7 @@ export function smsSendsFixture(): TSmsReminderSends {
   };
 }
 
-export function upcomingSmsFixture(): TUpcomingSmsReminders {
+export function upcomingSmsFixture(): TUpcomingReminders {
   return {
     date: '2026-12-22',
     total: 1,
@@ -72,6 +74,7 @@ export function upcomingSmsFixture(): TUpcomingSmsReminders {
         installmentNumber: 5,
         dueDate: '2026-12-29',
         message: 'Hola Luis, tu pago #5 vence en 7 días.',
+        intro: null,
       },
     ],
   };

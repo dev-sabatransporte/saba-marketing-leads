@@ -1,4 +1,4 @@
-import { SMS_SENDS_PAGE_SIZE } from '@repo/schemas';
+import { REMINDER_SENDS_PAGE_SIZE } from '@repo/schemas';
 import {
   Card,
   CardContent,
@@ -20,10 +20,11 @@ import { AlertBanner } from '@/shared/ui/components/form/AlertBanner';
 import { TablePagination } from '@/shared/ui/components/TablePagination';
 
 /** A list that Saba pages: its card, its notices and its pages. */
-export function SmsListCard({
+export function ReminderListCard({
   title,
   description,
   columns,
+  pluralName,
   total,
   page,
   onPageChange,
@@ -34,6 +35,8 @@ export function SmsListCard({
   title: string;
   description?: string;
   columns: string[];
+  /** Of the rows, for the pagination. */
+  pluralName: string;
   /** `undefined` until it loads. */
   total: number | undefined;
   page: number;
@@ -43,7 +46,10 @@ export function SmsListCard({
   /** The rows of the page. */
   children: React.ReactNode;
 }): React.JSX.Element {
-  const pageCount = Math.max(1, Math.ceil((total ?? 0) / SMS_SENDS_PAGE_SIZE));
+  const pageCount = Math.max(
+    1,
+    Math.ceil((total ?? 0) / REMINDER_SENDS_PAGE_SIZE)
+  );
 
   // The list can get shorter while someone is on its last page.
   React.useEffect(() => {
@@ -82,10 +88,10 @@ export function SmsListCard({
               page={page}
               pageCount={pageCount}
               onChange={onPageChange}
-              from={(page - 1) * SMS_SENDS_PAGE_SIZE + 1}
-              until={Math.min(page * SMS_SENDS_PAGE_SIZE, total)}
+              from={(page - 1) * REMINDER_SENDS_PAGE_SIZE + 1}
+              until={Math.min(page * REMINDER_SENDS_PAGE_SIZE, total)}
               total={total}
-              pluralName="SMS"
+              pluralName={pluralName}
             />
           </>
         )}
