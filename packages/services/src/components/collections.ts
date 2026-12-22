@@ -1,22 +1,28 @@
 import {
   smsReminderChannelResponseSchema,
   smsReminderRuleResponseSchema,
+  smsReminderSendsResponseSchema,
   smsRemindersResponseSchema,
   smsReminderTemplateResponseSchema,
   smsReminderTestResponseSchema,
+  smsReminderTotalsResponseSchema,
   type TSaveSmsReminderTemplate,
   type TSmsReminderChannel,
   type TSmsReminderRule,
+  type TSmsReminderSends,
   type TSmsReminders,
   type TSmsReminderTemplate,
   type TSmsReminderTest,
+  type TSmsReminderTotals,
+  type TUpcomingSmsReminders,
   type TUpdateSmsReminderChannel,
   type TUpdateSmsReminderRule,
+  upcomingSmsRemindersResponseSchema,
 } from '@repo/schemas';
 import type { Safe } from '@repo/utils';
 import type { HttpClient, HttpRequestOptions } from '../http';
 
-/** CollectionsService — settings and test sends of the payment reminders. */
+/** CollectionsService — settings, test sends and history of the payment reminders. */
 export class CollectionsService {
   private readonly smsPath = '/v1/collections/reminders/sms';
 
@@ -84,6 +90,42 @@ export class CollectionsService {
       undefined,
       options,
       smsReminderTestResponseSchema
+    );
+  }
+
+  async getSmsTotals(
+    options?: HttpRequestOptions
+  ): Promise<Safe<TSmsReminderTotals>> {
+    return await this.httpClient.get(
+      `${this.smsPath}/totals`,
+      undefined,
+      options,
+      smsReminderTotalsResponseSchema
+    );
+  }
+
+  async getSmsSends(
+    page: number,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TSmsReminderSends>> {
+    return await this.httpClient.get(
+      `${this.smsPath}/sends`,
+      { page },
+      options,
+      smsReminderSendsResponseSchema
+    );
+  }
+
+  async getUpcomingSms(
+    slug: string,
+    page: number,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TUpcomingSmsReminders>> {
+    return await this.httpClient.get(
+      `${this.stagePath(slug)}/upcoming`,
+      { page },
+      options,
+      upcomingSmsRemindersResponseSchema
     );
   }
 
