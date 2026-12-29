@@ -2,15 +2,18 @@ import { cn } from '@repo/ui/lib/utils';
 import type { LucideIcon } from 'lucide-react';
 import React from 'react';
 
-/** One count of the history, e.g. "SMS enviados". */
-export function ReminderTotal({
+/** One count with its name, e.g. "SMS enviados". Goes inside a `dl`. */
+export function Figure({
   title,
   value,
+  hint,
   dot,
   icon: Icon,
 }: {
   title: string;
   value: string;
+  /** What the count covers. */
+  hint: string;
   /** Class with the color of the dot. */
   dot: string;
   icon: LucideIcon;
@@ -23,7 +26,7 @@ export function ReminderTotal({
         <Icon aria-hidden="true" className="ml-auto size-3.5 opacity-60" />
       </dt>
       <dd className="font-semibold text-lg tabular-nums">{value}</dd>
-      <dd className="text-muted-foreground text-xs">Total histórico</dd>
+      <dd className="text-muted-foreground text-xs">{hint}</dd>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { ErrorsModule } from './infrastructure/errors/ErrorsModule';
 import { LoggingModule } from './infrastructure/logging/LoggingModule';
 import { AssistantModule } from './modules/assistant/module';
 import { AuthModule } from './modules/auth/module';
+import { BulkSmsModule } from './modules/bulkSms/module';
 import { CollectionRemindersModule } from './modules/collectionReminders/module';
 import { HealthModule } from './modules/health/module';
 import { LeadsModule } from './modules/leads/module';
@@ -22,6 +23,7 @@ import { SecurityModule } from './security.module';
     LeadsModule,
     WhatsAppModule,
     AssistantModule,
+    BulkSmsModule,
     CollectionRemindersModule,
     HealthModule,
   ],

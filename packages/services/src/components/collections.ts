@@ -1,4 +1,7 @@
 import {
+  bulkSmsCampaignsResponseSchema,
+  bulkSmsPreviewResponseSchema,
+  bulkSmsRecipientsResponseSchema,
   emailReminderPreviewResponseSchema,
   emailRemindersResponseSchema,
   emailReminderTemplateResponseSchema,
@@ -12,6 +15,11 @@ import {
   reminderTotalsResponseSchema,
   smsRemindersResponseSchema,
   smsReminderTemplateResponseSchema,
+  startedBulkSmsResponseSchema,
+  type TBulkSmsCampaigns,
+  type TBulkSmsPreview,
+  type TBulkSmsRecipients,
+  type TBulkSmsRecipientsFilters,
   type TEmailReminderPreview,
   type TEmailReminders,
   type TEmailReminderTemplate,
@@ -32,6 +40,8 @@ import {
   type TSaveSmsReminderTemplate,
   type TSmsReminders,
   type TSmsReminderTemplate,
+  type TStartBulkSms,
+  type TStartedBulkSms,
   type TUpcomingReminders,
   type TUpdateReminderChannel,
   type TUpdateReminderRule,
@@ -40,7 +50,7 @@ import {
 import type { Safe } from '@repo/utils';
 import type { HttpClient, HttpRequestOptions } from '../http';
 
-/** CollectionsService — settings, test sends and history of the payment reminders. */
+/** CollectionsService — settings, test sends and history of the payment reminders, and bulk SMS. */
 export class CollectionsService {
   constructor(private readonly httpClient: HttpClient) {}
 
@@ -240,6 +250,57 @@ export class CollectionsService {
       undefined,
       options,
       pushReminderTemplateResponseSchema
+    );
+  }
+
+  async getBulkSmsPreview(
+    options?: HttpRequestOptions
+  ): Promise<Safe<TBulkSmsPreview>> {
+    return await this.httpClient.get(
+      '/v1/collections/bulk-sms/preview',
+      undefined,
+      options,
+      bulkSmsPreviewResponseSchema
+    );
+  }
+
+  /** Texts every customer with a delivered motorcycle; cannot be undone. */
+  async startBulkSms(
+    data: TStartBulkSms,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TStartedBulkSms>> {
+    return await this.httpClient.post(
+      '/v1/collections/bulk-sms/campaigns',
+      data,
+      undefined,
+      options,
+      startedBulkSmsResponseSchema
+    );
+  }
+
+  async getBulkSmsCampaigns(
+    page: number,
+    options?: HttpRequestOptions
+  ): Promise<Safe<TBulkSmsCampaigns>> {
+    return await this.httpClient.get(
+      '/v1/collections/bulk-sms/campaigns',
+      { page },
+      options,
+      bulkSmsCampaignsResponseSchema
+    );
+  }
+
+  async getBulkSmsRecipients(
+    campaignId: string,
+    page: number,
+    filters: TBulkSmsRecipientsFilters = {},
+    options?: HttpRequestOptions
+  ): Promise<Safe<TBulkSmsRecipients>> {
+    return await this.httpClient.get(
+      `/v1/collections/bulk-sms/campaigns/${encodeURIComponent(campaignId)}/recipients`,
+      { page, ...filters },
+      options,
+      bulkSmsRecipientsResponseSchema
     );
   }
 

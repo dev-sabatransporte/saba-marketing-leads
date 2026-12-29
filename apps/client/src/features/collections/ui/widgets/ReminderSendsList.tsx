@@ -10,7 +10,7 @@ import {
 } from '../../domain/reminderSends.model';
 import type { ReminderChannel } from '../../domain/reminders.model';
 import { CHANNEL_TEXTS } from '../channelTexts';
-import { ReminderListCard } from '../components/ReminderListCard';
+import { PagedListCard } from '../components/PagedListCard';
 import { ReminderSendRow } from '../components/ReminderSendRow';
 import { ReminderSendsFiltersForm } from '../components/ReminderSendsFiltersForm';
 import { CustomerSendsDialog } from './CustomerSendsDialog';
@@ -38,7 +38,7 @@ export function ReminderSendsList({
 
   return (
     <>
-      <ReminderListCard
+      <PagedListCard
         title={texts.sentTitle}
         columns={['Cliente', texts.sentColumn, 'Fecha de envío', 'Estado']}
         pluralName={texts.plural}
@@ -84,7 +84,7 @@ export function ReminderSendsList({
             </ReminderSendRow>
           );
         })}
-      </ReminderListCard>
+      </PagedListCard>
       {customer && (
         <CustomerSendsDialog
           {...customer}

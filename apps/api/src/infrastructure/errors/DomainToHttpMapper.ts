@@ -19,6 +19,14 @@ export const domainErrorHttpStatus: Record<DomainErrorCode, HttpStatus> = {
   // 424 and not 5xx (published as INTERNAL_ERROR) nor 401 (the BFF would log
   // the agent out): the session may be fine, it is Saba that did not answer.
   AUTH_UNAVAILABLE: HttpStatus.FAILED_DEPENDENCY,
+  // Same reasons as SABA_CUSTOMERS_*.
+  BULK_SMS_UNAVAILABLE: HttpStatus.FAILED_DEPENDENCY,
+  BULK_SMS_SESSION_NOT_RECOGNIZED: HttpStatus.FAILED_DEPENDENCY,
+  BULK_SMS_START_UNCONFIRMED: HttpStatus.FAILED_DEPENDENCY,
+  BULK_SMS_FORBIDDEN: HttpStatus.FORBIDDEN,
+  BULK_SMS_CAMPAIGN_NOT_FOUND: HttpStatus.NOT_FOUND,
+  BULK_SMS_REJECTED: HttpStatus.BAD_REQUEST,
+  BULK_SMS_WITHOUT_RECIPIENTS: HttpStatus.CONFLICT,
   // Same reasons as SABA_CUSTOMERS_*: 424 names Saba as the problem and never logs out.
   COLLECTION_REMINDERS_UNAVAILABLE: HttpStatus.FAILED_DEPENDENCY,
   COLLECTION_REMINDERS_SESSION_NOT_RECOGNIZED: HttpStatus.FAILED_DEPENDENCY,

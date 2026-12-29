@@ -10,6 +10,7 @@
  */
 
 import { assistantSettingsHandlers } from './handlers/assistantSettings.mock';
+import { bulkSmsHandlers } from './handlers/bulkSms.mock';
 import { chatsHandlers } from './handlers/chats.mock';
 import { collectionRemindersHandlers } from './handlers/collectionReminders.mock';
 import { healthHandlers } from './handlers/health.mock';
@@ -18,6 +19,7 @@ import { sessionHandlers } from './handlers/session.mock';
 
 export const handlers = [
   ...assistantSettingsHandlers,
+  ...bulkSmsHandlers,
   ...chatsHandlers,
   ...collectionRemindersHandlers,
   ...healthHandlers,

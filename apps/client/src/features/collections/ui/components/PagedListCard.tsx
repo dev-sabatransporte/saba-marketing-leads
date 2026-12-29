@@ -20,7 +20,7 @@ import { AlertBanner } from '@/shared/ui/components/form/AlertBanner';
 import { TablePagination } from '@/shared/ui/components/TablePagination';
 
 /** A list that Saba pages: its card, its notices and its pages. */
-export function ReminderListCard({
+export function PagedListCard({
   title,
   description,
   columns,

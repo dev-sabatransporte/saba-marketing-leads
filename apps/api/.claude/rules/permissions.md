@@ -1,11 +1,12 @@
 # Permisos
 
-Los permisos los **otorga Saba** y los **hace cumplir esta API**. Saba los deriva de su catálogo de permisos ("Accesos"), asignados por rol o como excepción por persona (un `deny` por persona gana al rol), y solo a usuarios con rol de staff. Hoy hay seis:
+Los permisos los **otorga Saba** y los **hace cumplir esta API**. Saba los deriva de su catálogo de permisos ("Accesos"), asignados por rol o como excepción por persona (un `deny` por persona gana al rol), y solo a usuarios con rol de staff. Hoy hay siete:
 
 - `collections:access`, de la clave `marketing_leads.collections.access`: acceso al apartado de **Cobranza**. Solo, sin el permiso de ningún canal, abre los envíos de un cliente en los tres canales (`/collections/reminders/applications/:applicationId/sends`) y las cifras de hoy (`/collections/reminders/today`), igual que en Saba.
 - `collections:sms_reminders`, de la clave `marketing_leads.collections.sms_reminders`: solo cuenta junto con `collections:access` y solo controla los recordatorios de pago por SMS (`/collections/reminders/sms`).
 - `collections:email_reminders`, de la clave `marketing_leads.collections.email_reminders`: igual, para los recordatorios por email (`/collections/reminders/email`).
 - `collections:push_reminders`, de la clave `marketing_leads.collections.push_reminders`: igual, para los recordatorios por push (`/collections/reminders/push`).
+- `collections:bulk_sms`, de la clave `marketing_leads.collections.bulk_sms`: solo cuenta junto con `collections:access` y solo controla iniciar un SMS masivo (`POST /collections/bulk-sms/campaigns`). La vista previa y las campañas (`/collections/bulk-sms`) piden solo `collections:access`.
 - `marketing:access`, de la clave `marketing_leads.panel.access`: acceso al apartado de **Mercadeo** (chats, leads y asistente).
 - `assistant:manage`, de la clave `marketing_leads.assistant.manage`: solo cuenta junto con `marketing:access` (sola no deja entrar) y solo controla los ajustes globales del asistente de WhatsApp (interruptor y límites, `/assistant/settings`) y su resumen semanal.
 
