@@ -11,7 +11,7 @@ import { TableCell } from '@repo/ui/components/table';
 import React from 'react';
 import { useCustomerSends } from '../../application/queries/useCustomerSends.query';
 import { CHANNEL_TEXTS } from '../channelTexts';
-import { ReminderListCard } from '../components/ReminderListCard';
+import { PagedListCard } from '../components/PagedListCard';
 import { ReminderSendRow } from '../components/ReminderSendRow';
 
 /** Every reminder of one customer, in the three channels. Mount it to open it. */
@@ -37,7 +37,7 @@ export function CustomerSendsDialog({
             viejo.
           </DialogDescription>
         </DialogHeader>
-        <ReminderListCard
+        <PagedListCard
           title="Envíos del cliente"
           columns={['Canal', 'Etapa', 'Envío', 'Fecha de envío', 'Estado']}
           pluralName="envíos"
@@ -56,7 +56,7 @@ export function CustomerSendsDialog({
               <TableCell>{send.stageLabel ?? '—'}</TableCell>
             </ReminderSendRow>
           ))}
-        </ReminderListCard>
+        </PagedListCard>
       </DialogContent>
     </Dialog>
   );

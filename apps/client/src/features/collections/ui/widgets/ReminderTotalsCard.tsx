@@ -6,7 +6,7 @@ import React from 'react';
 import { useReminderTotals } from '../../application/queries/useReminderTotals.query';
 import type { ReminderTotals } from '../../domain/reminderSends.model';
 import type { ReminderTotalsChannel } from '../../domain/reminders.model';
-import { ReminderTotal } from '../components/ReminderTotal';
+import { Figure } from '../components/Figure';
 
 const TITLES: Record<ReminderTotalsChannel, { sent: string; failed: string }> =
   {
@@ -29,13 +29,15 @@ export function ReminderTotalsCard({
   return (
     <Card className="py-0">
       <dl className="grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-        <ReminderTotal
+        <Figure
+          hint="Total histórico"
           title={TITLES[channel].sent}
           value={show('sent')}
           dot="bg-success-600"
           icon={CircleCheck}
         />
-        <ReminderTotal
+        <Figure
+          hint="Total histórico"
           title={TITLES[channel].failed}
           value={show('failed')}
           dot="bg-destructive"

@@ -8,7 +8,7 @@ import type {
   ReminderRule,
 } from '../../domain/reminders.model';
 import { CHANNEL_TEXTS } from '../channelTexts';
-import { ReminderListCard } from '../components/ReminderListCard';
+import { PagedListCard } from '../components/PagedListCard';
 import { UpcomingReminderRow } from '../components/UpcomingReminderRow';
 
 function whyEmpty(
@@ -41,7 +41,7 @@ export function UpcomingRemindersList({
   const goesOut = channelEnabled && rule.enabled;
 
   return (
-    <ReminderListCard
+    <PagedListCard
       title={`Por enviar · ${rule.label}`}
       description={
         upcoming && goesOut
@@ -68,6 +68,6 @@ export function UpcomingRemindersList({
       {upcoming?.items.map((reminder) => (
         <UpcomingReminderRow key={reminder.id} reminder={reminder} />
       ))}
-    </ReminderListCard>
+    </PagedListCard>
   );
 }
