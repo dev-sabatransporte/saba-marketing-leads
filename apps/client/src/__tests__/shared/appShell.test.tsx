@@ -100,9 +100,12 @@ describe('AppShell', () => {
     pathname = '/collections/reminders/sms';
     renderShell();
 
-    expect(await screen.findByRole('link', { name: 'SMS' })).toHaveAttribute(
+    expect(
+      await screen.findByRole('link', { name: 'Recordatorios por SMS' })
+    ).toHaveAttribute('data-active', 'true');
+    expect(screen.getByRole('link', { name: 'SMS masivo' })).toHaveAttribute(
       'data-active',
-      'true'
+      'false'
     );
     expect(screen.getByRole('link', { name: 'Resumen' })).toHaveAttribute(
       'data-active',
@@ -122,13 +125,22 @@ describe('AppShell', () => {
       name: 'Notificaciones',
     });
     expect(submenu).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('link', { name: 'SMS' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'SMS' })
+    ).not.toBeInTheDocument();
 
     await userEvent.click(submenu);
     expect(submenu).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('link', { name: 'SMS' })).toHaveAttribute(
+    const sms = screen.getByRole('button', { name: 'SMS' });
+    expect(sms).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(sms);
+    expect(sms).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('link', { name: 'Recordatorios por SMS' })
+    ).toHaveAttribute('href', '/collections/reminders/sms');
+    expect(screen.getByRole('link', { name: 'SMS masivo' })).toHaveAttribute(
       'href',
-      '/collections/reminders/sms'
+      '/collections/bulk-sms'
     );
     expect(screen.getByRole('link', { name: 'Push' })).toHaveAttribute(
       'href',
@@ -139,7 +151,9 @@ describe('AppShell', () => {
     ).not.toBeInTheDocument();
 
     await userEvent.click(submenu);
-    expect(screen.queryByRole('link', { name: 'SMS' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'SMS' })
+    ).not.toBeInTheDocument();
   });
 
   it('highlights the submenu while it hides the current page', async () => {
@@ -155,6 +169,20 @@ describe('AppShell', () => {
     expect(submenu).toHaveAttribute('data-active', 'true');
   });
 
+  it('unfolds both levels on the bulk SMS screen, and highlights SMS when folded', async () => {
+    asUserWith(['collections:access']);
+    pathname = '/collections/bulk-sms';
+    renderShell();
+
+    expect(
+      await screen.findByRole('link', { name: 'SMS masivo' })
+    ).toHaveAttribute('data-active', 'true');
+    const sms = screen.getByRole('button', { name: 'SMS' });
+    expect(sms).toHaveAttribute('data-active', 'false');
+    await userEvent.click(sms);
+    expect(sms).toHaveAttribute('data-active', 'true');
+  });
+
   it('opens the sidebar to unfold a submenu when only icons show', async () => {
     asUserWith(['collections:access', 'collections:sms_reminders']);
     renderShell(false);
@@ -163,7 +191,7 @@ describe('AppShell', () => {
       await screen.findByRole('button', { name: 'Notificaciones' })
     );
 
-    expect(screen.getByRole('link', { name: 'SMS' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'SMS' })).toBeInTheDocument();
   });
 
   it('shows both sections to whoever has both accesses', async () => {

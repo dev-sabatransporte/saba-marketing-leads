@@ -4,7 +4,6 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Mail,
-  Megaphone,
   MessageSquare,
   MessageSquareText,
   Settings,
@@ -16,18 +15,19 @@ import {
 export interface NavigationLink {
   label: string;
   href: string;
-  icon: LucideIcon;
+  /** Left out two levels down, where the label needs the width. */
+  icon?: LucideIcon;
   /** Highlighted only on its own page: other items live under its path. */
   exact?: boolean;
   /** Shown only to whoever has it; the API enforces it anyway. */
   permission?: TPermission;
 }
 
-/** Links that unfold under one name. Without any of them it disappears. */
+/** Links, or other submenus, that unfold under one name. Without any it disappears. */
 export interface NavigationSubmenu {
   label: string;
   icon: LucideIcon;
-  links: NavigationLink[];
+  items: NavigationItem[];
 }
 
 export type NavigationItem = NavigationLink | NavigationSubmenu;
@@ -53,12 +53,18 @@ export const NAVIGATION: NavigationGroup[] = [
       {
         label: 'Notificaciones',
         icon: Bell,
-        links: [
+        items: [
           {
             label: 'SMS',
-            href: '/collections/reminders/sms',
             icon: MessageSquareText,
-            permission: 'collections:sms_reminders',
+            items: [
+              {
+                label: 'Recordatorios por SMS',
+                href: '/collections/reminders/sms',
+                permission: 'collections:sms_reminders',
+              },
+              { label: 'SMS masivo', href: '/collections/bulk-sms' },
+            ],
           },
           {
             label: 'Email',
@@ -74,7 +80,6 @@ export const NAVIGATION: NavigationGroup[] = [
           },
         ],
       },
-      { label: 'SMS masivo', href: '/collections/bulk-sms', icon: Megaphone },
     ],
   },
   {
@@ -101,7 +106,7 @@ function allows(
 }
 
 export function isSubmenu(item: NavigationItem): item is NavigationSubmenu {
-  return 'links' in item;
+  return 'items' in item;
 }
 
 function visibleItem(
@@ -110,10 +115,8 @@ function visibleItem(
 ): NavigationItem[] {
   if (!isSubmenu(item))
     return allows(permissions, item.permission) ? [item] : [];
-  const links = item.links.filter((link) =>
-    allows(permissions, link.permission)
-  );
-  return links.length > 0 ? [{ ...item, links }] : [];
+  const items = item.items.flatMap((child) => visibleItem(child, permissions));
+  return items.length > 0 ? [{ ...item, items }] : [];
 }
 
 /** The menu for these permissions: what is left without items disappears. */
@@ -126,6 +129,16 @@ export function navigationFor(
       items: group.items.flatMap((item) => visibleItem(item, permissions)),
     }))
     .filter((group) => group.items.length > 0);
+}
+
+/** Whether the current page is this link, or one inside this submenu. */
+export function hasCurrentPage(
+  item: NavigationItem,
+  pathname: string
+): boolean {
+  return isSubmenu(item)
+    ? item.items.some((child) => hasCurrentPage(child, pathname))
+    : isNavItemActive(item.href, pathname, item.exact);
 }
 
 /** `/marketing/chats/123` still highlights "Chats"; `/` only highlights itself. */

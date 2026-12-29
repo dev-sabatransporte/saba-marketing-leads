@@ -2,6 +2,7 @@ import type { TPermission } from '@repo/schemas';
 import {
   isNavItemActive,
   isSubmenu,
+  type NavigationItem,
   navigationFor,
 } from '@/shared/ui/layouts/navigation';
 
@@ -17,6 +18,10 @@ describe('isNavItemActive', () => {
   });
 });
 
+function hrefsOf(item: NavigationItem): string[] {
+  return isSubmenu(item) ? item.items.flatMap(hrefsOf) : [item.href];
+}
+
 /** `{ group: [hrefs] }`, with those of a submenu in their place, so each case reads as the menu it builds. */
 function menuFor(
   permissions: readonly TPermission[]
@@ -24,9 +29,7 @@ function menuFor(
   return Object.fromEntries(
     navigationFor(permissions).map((group) => [
       group.label,
-      group.items.flatMap((item) =>
-        isSubmenu(item) ? item.links.map((link) => link.href) : [item.href]
-      ),
+      group.items.flatMap(hrefsOf),
     ])
   );
 }
@@ -80,8 +83,8 @@ describe('navigationFor', () => {
       General: ['/'],
       Cobranza: [
         '/collections',
-        '/collections/reminders/email',
         '/collections/bulk-sms',
+        '/collections/reminders/email',
       ],
     });
   });
@@ -102,8 +105,8 @@ describe('navigationFor', () => {
       General: ['/'],
       Cobranza: [
         '/collections',
-        '/collections/reminders/push',
         '/collections/bulk-sms',
+        '/collections/reminders/push',
       ],
     });
   });
@@ -117,18 +120,31 @@ describe('navigationFor', () => {
     );
   });
 
-  it('keeps the submenu only with the links it can open', () => {
+  it('keeps in each submenu only what it can open', () => {
+    const labelsOf = (item: NavigationItem): string[] =>
+      isSubmenu(item)
+        ? [item.label, ...item.items.flatMap(labelsOf)]
+        : [item.label];
     const labels = (permissions: TPermission[]) =>
       navigationFor(permissions)
         .flatMap((group) => group.items)
-        .map((item) => item.label);
+        .flatMap(labelsOf);
 
-    expect(
-      labels(['collections:access', 'collections:push_reminders'])
-    ).toEqual(['Inicio', 'Resumen', 'Notificaciones', 'SMS masivo']);
+    expect(labels(['collections:access', 'collections:sms_reminders'])).toEqual(
+      [
+        'Inicio',
+        'Resumen',
+        'Notificaciones',
+        'SMS',
+        'Recordatorios por SMS',
+        'SMS masivo',
+      ]
+    );
     expect(labels(['collections:access'])).toEqual([
       'Inicio',
       'Resumen',
+      'Notificaciones',
+      'SMS',
       'SMS masivo',
     ]);
   });

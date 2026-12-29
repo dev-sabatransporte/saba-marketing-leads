@@ -85,7 +85,7 @@ export function AppSidebar({
                           href={item.href}
                           onClick={() => isMobile && setOpenMobile(false)}
                         >
-                          <item.icon />
+                          {item.icon && <item.icon />}
                           <span>{item.label}</span>
                         </Link>
                       </SidebarMenuButton>
