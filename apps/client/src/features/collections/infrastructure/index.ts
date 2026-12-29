@@ -1,17 +1,22 @@
 import { getAPIClient } from '@/lib/api';
+import { BulkSmsServiceClass } from './bulkSms.service';
 import { EmailRemindersServiceClass } from './emailReminders.service';
 import { PushRemindersServiceClass } from './pushReminders.service';
 import { RemindersServiceClass } from './reminders.service';
 import { SmsRemindersServiceClass } from './smsReminders.service';
 
-const remindersApi = getAPIClient().v1.collections;
+const collectionsApi = getAPIClient().v1.collections;
 
-export const RemindersService = new RemindersServiceClass(remindersApi);
+export const BulkSmsService = new BulkSmsServiceClass(collectionsApi);
 
-export const SmsRemindersService = new SmsRemindersServiceClass(remindersApi);
+export const RemindersService = new RemindersServiceClass(collectionsApi);
+
+export const SmsRemindersService = new SmsRemindersServiceClass(collectionsApi);
 
 export const EmailRemindersService = new EmailRemindersServiceClass(
-  remindersApi
+  collectionsApi
 );
 
-export const PushRemindersService = new PushRemindersServiceClass(remindersApi);
+export const PushRemindersService = new PushRemindersServiceClass(
+  collectionsApi
+);
