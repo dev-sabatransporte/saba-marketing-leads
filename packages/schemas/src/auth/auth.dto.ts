@@ -19,6 +19,8 @@ export type TStaffRole = z.infer<typeof staffRoleSchema>;
  *   the same for the email ones.
  * - `collections:push_reminders`: key `marketing_leads.collections.push_reminders`,
  *   the same for the push ones.
+ * - `collections:bulk_sms`: key `marketing_leads.collections.bulk_sms`, only on
+ *   top of Cobranza access; starts a bulk SMS. Reading them only needs the access.
  * - `marketing:access`: key `marketing_leads.panel.access` (Mercadeo: chats,
  *   leads and the assistant).
  * - `assistant:manage`: key `marketing_leads.assistant.manage`, only on top of
@@ -29,6 +31,7 @@ export const PERMISSIONS = [
   'collections:sms_reminders',
   'collections:email_reminders',
   'collections:push_reminders',
+  'collections:bulk_sms',
   'marketing:access',
   'assistant:manage',
 ] as const;

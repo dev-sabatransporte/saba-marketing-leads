@@ -1,3 +1,4 @@
+export * from './bulkSms.dto';
 export * from './emailReminders.dto';
 export * from './pushReminders.dto';
 export * from './reminderSends.dto';
