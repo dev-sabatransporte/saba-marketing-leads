@@ -49,7 +49,7 @@ describe('navigationFor', () => {
   it('shows only Collections with collections:access', () => {
     expect(menuFor(['collections:access'])).toEqual({
       General: ['/'],
-      Cobranza: ['/collections'],
+      Cobranza: ['/collections', '/collections/bulk-sms'],
     });
   });
 
@@ -58,7 +58,11 @@ describe('navigationFor', () => {
       menuFor(['collections:access', 'collections:sms_reminders'])
     ).toEqual({
       General: ['/'],
-      Cobranza: ['/collections', '/collections/reminders/sms'],
+      Cobranza: [
+        '/collections',
+        '/collections/reminders/sms',
+        '/collections/bulk-sms',
+      ],
     });
   });
 
@@ -74,7 +78,11 @@ describe('navigationFor', () => {
       menuFor(['collections:access', 'collections:email_reminders'])
     ).toEqual({
       General: ['/'],
-      Cobranza: ['/collections', '/collections/reminders/email'],
+      Cobranza: [
+        '/collections',
+        '/collections/reminders/email',
+        '/collections/bulk-sms',
+      ],
     });
   });
 
@@ -92,7 +100,11 @@ describe('navigationFor', () => {
       menuFor(['collections:access', 'collections:push_reminders'])
     ).toEqual({
       General: ['/'],
-      Cobranza: ['/collections', '/collections/reminders/push'],
+      Cobranza: [
+        '/collections',
+        '/collections/reminders/push',
+        '/collections/bulk-sms',
+      ],
     });
   });
 
@@ -113,14 +125,18 @@ describe('navigationFor', () => {
 
     expect(
       labels(['collections:access', 'collections:push_reminders'])
-    ).toEqual(['Inicio', 'Resumen', 'Notificaciones']);
-    expect(labels(['collections:access'])).toEqual(['Inicio', 'Resumen']);
+    ).toEqual(['Inicio', 'Resumen', 'Notificaciones', 'SMS masivo']);
+    expect(labels(['collections:access'])).toEqual([
+      'Inicio',
+      'Resumen',
+      'SMS masivo',
+    ]);
   });
 
   it('shows both sections with both accesses', () => {
     expect(menuFor(['collections:access', 'marketing:access'])).toEqual({
       General: ['/'],
-      Cobranza: ['/collections'],
+      Cobranza: ['/collections', '/collections/bulk-sms'],
       Mercadeo: ['/marketing/chats', '/marketing/leads'],
     });
   });
@@ -128,7 +144,7 @@ describe('navigationFor', () => {
   it('does not show the settings without Marketing access', () => {
     expect(menuFor(['collections:access', 'assistant:manage'])).toEqual({
       General: ['/'],
-      Cobranza: ['/collections'],
+      Cobranza: ['/collections', '/collections/bulk-sms'],
     });
   });
 });

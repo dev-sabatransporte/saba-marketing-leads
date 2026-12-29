@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Mail,
+  Megaphone,
   MessageSquare,
   MessageSquareText,
   Settings,
@@ -73,6 +74,7 @@ export const NAVIGATION: NavigationGroup[] = [
           },
         ],
       },
+      { label: 'SMS masivo', href: '/collections/bulk-sms', icon: Megaphone },
     ],
   },
   {
